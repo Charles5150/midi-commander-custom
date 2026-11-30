@@ -6,7 +6,7 @@ La pedalera habla con un ordenador por USB y con el resto de tu equipo por su to
 
 ![Por dónde entra y sale el MIDI](../images/midi-routes-es.svg)
 
-Hay configuraciones listas en `python/templates/` que ponen los controles principales de un equipo bajo tus pies sin tener que configurar nada, o casi nada, en el equipo: el [Fractal FM3](#plantilla-para-fractal-audio-fm3), las Line 6 [HX Stomp](#plantilla-para-line-6-hx-stomp), [Helix](#plantilla-para-line-6-helix), [Helix Stadium](#plantilla-para-line-6-helix-stadium) y [POD Go](#plantilla-para-line-6-pod-go), los Neural DSP [Quad Cortex](#plantilla-para-neural-dsp-quad-cortex) y [Nano Cortex](#plantilla-para-neural-dsp-nano-cortex), el [Eventide H90](#plantilla-para-eventide-h90), los Strymon [TimeLine](#timeline), [BigSky](#bigsky), [Volante](#volante) e [Iridium](#iridium), los Meris [Enzo X, LVX y MercuryX](#plantillas-para-meris), el [Hotone Ampero II](#plantilla-para-hotone-ampero-ii), las IK Multimedia [TONEX Pedal y TONEX Board](#plantillas-para-ik-multimedia-tonex), la [Valeton GP-200](#plantilla-para-valeton-gp-200), la [Boss RC-600](#plantilla-para-boss-rc-600) y el [Kemper Player](#plantilla-para-kemper-profiler-player), y en el ordenador [MainStage](#apple-mainstage), [Gig Performer](#gig-performer), [Cantabile](#cantabile) y [Ableton Live](#ableton-live). Para usar una, ábrela con **Load CSV** en el configurador y pulsa **Flash to Device**, o desde un terminal:
+Hay configuraciones listas en `python/templates/` que ponen los controles principales de un equipo bajo tus pies sin tener que configurar nada, o casi nada, en el equipo: el [Fractal FM3](#plantilla-para-fractal-audio-fm3), las Line 6 [HX Stomp](#plantilla-para-line-6-hx-stomp), [Helix](#plantilla-para-line-6-helix), [Helix Stadium](#plantilla-para-line-6-helix-stadium) y [POD Go](#plantilla-para-line-6-pod-go), los Neural DSP [Quad Cortex](#plantilla-para-neural-dsp-quad-cortex) y [Nano Cortex](#plantilla-para-neural-dsp-nano-cortex), el [Eventide H90](#plantilla-para-eventide-h90), los Strymon [TimeLine](#timeline), [BigSky](#bigsky), [Volante](#volante) e [Iridium](#iridium), los Meris [Enzo X, LVX y MercuryX](#plantillas-para-meris), el [Hotone Ampero II](#plantilla-para-hotone-ampero-ii), las IK Multimedia [TONEX Pedal y TONEX Board](#plantillas-para-ik-multimedia-tonex), la [Valeton GP-200](#plantilla-para-valeton-gp-200), la [Boss RC-600](#plantilla-para-boss-rc-600) y el [Kemper Player](#plantilla-para-kemper-profiler-player), y en el ordenador [MainStage](#apple-mainstage), [Gig Performer](#gig-performer), [Cantabile](#cantabile) y [Ableton Live](#ableton-live); y, para ningún aparato en concreto, [diez pulsadores momentáneos](#diez-pulsadores-momentáneos). Para usar una, ábrela con **Load CSV** en el configurador y pulsa **Flash to Device**, o desde un terminal:
 
 ```bash
 .venv/bin/python python/CSV_to_Flash.py python/templates/FM3.csv
@@ -467,6 +467,17 @@ Para usar otro canal, cambia `CHANNEL` al principio de `python/make_kemper_playe
 
 - **Boss GX-100 y GX-10.** Atienden los Program Change, pero ninguno de sus controles tiene un CC propio: cada CC hay que ponerlo como SOURCE de un ASSIGN, en cada memoria, como en la [RC-600](#plantilla-para-boss-rc-600). La GX-10 no tiene ninguna toma MIDI, solo USB y Bluetooth, así que necesita una caja USB MIDI host, como la [POD Go](#plantilla-para-line-6-pod-go). Un Program Change elige una memoria según el PROGRAM MAP de la GX; con MAP SELECT en FIX, un CC#0 0, 1 o 2 antes llega a las 300 memorias.
 - **Fender Tone Master Pro.** Tiene MIDI DIN, y un preset es un CC#0 0–3 y luego un Program Change, 128 presets por banco. Su tabla de CC se ha corregido más de una vez desde el primer manual, y la actual no se ha podido comprobar, así que aún no tiene plantilla: el capítulo MIDI de su manual, en **Settings > I/O > MIDI**, dice qué hace cada CC. Su mapa de la comunidad OpenMIDI está en el menú **Device** del configurador, en [More devices](03-the-configurator.md#desde-el-mapa-midi-de-un-equipo).
+
+## Diez pulsadores momentáneos
+
+**`python/templates/Jam_Momentary.csv`** convierte la pedalera en diez pulsadores momentáneos sin más, para un sintetizador, el MIDI Learn de un DAW o una jam en la que nada debe quedarse enganchado, cambiar de banco ni recordar nada. Cada pulsador envía su propio CC por el canal 3, 127 al pisar y 0 al soltar: 1 2 3 4 envían los CC 30–33, A B C D los CC 34–37, Bank Down el CC 38 y Bank Up el CC 39.
+
+- Todos los bancos tienen los mismos diez, así que un pisotón despistado nunca cambia lo que envía un pulsador.
+- Bank Down y Bank Up nunca cambian de banco (`Bank_Switch_Mode` `MIDI only`) y también son momentáneos (`Momentary_Hold`, firmware 1.42 o posterior); la pantalla muestra los diez.
+- Todo sale por el canal 3 (`Global_Channel`), también los pedales de expresión, en los CC 11 y 4.
+- `Edit_Lock` evita que los dos pulsadores de banco pisados a la vez abran el editor de la pedalera, y no se recuerda nada al apagarla.
+
+Aportada por Johnny Marnell.
 
 ## Plantillas para programas del ordenador
 

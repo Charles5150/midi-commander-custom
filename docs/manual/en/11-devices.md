@@ -6,7 +6,7 @@ The pedal talks to a computer over USB and to the rest of your gear through its 
 
 ![Where MIDI goes in and out](../images/midi-routes-en.svg)
 
-Ready-made configurations under `python/templates/` put a device's main controls under your feet with nothing, or next to nothing, to set up on the device: the [Fractal FM3](#fractal-audio-fm3-template), the Line 6 [HX Stomp](#line-6-hx-stomp-template), [Helix](#line-6-helix-template), [Helix Stadium](#line-6-helix-stadium-template) and [POD Go](#line-6-pod-go-template), the Neural DSP [Quad Cortex](#neural-dsp-quad-cortex-template) and [Nano Cortex](#neural-dsp-nano-cortex-template), the [Eventide H90](#eventide-h90-template), the Strymon [TimeLine](#timeline), [BigSky](#bigsky), [Volante](#volante) and [Iridium](#iridium), the Meris [Enzo X, LVX and MercuryX](#meris-templates), the [Hotone Ampero II](#hotone-ampero-ii-template), the IK Multimedia [TONEX Pedal and TONEX Board](#ik-multimedia-tonex-templates), the [Valeton GP-200](#valeton-gp-200-template), the [Boss RC-600](#boss-rc-600-template) and the [Kemper Player](#kemper-profiler-player-template), and on the computer [MainStage](#apple-mainstage), [Gig Performer](#gig-performer), [Cantabile](#cantabile) and [Ableton Live](#ableton-live). To use one, open it with **Load CSV** in the configurator and press **Flash to Device**, or from a terminal:
+Ready-made configurations under `python/templates/` put a device's main controls under your feet with nothing, or next to nothing, to set up on the device: the [Fractal FM3](#fractal-audio-fm3-template), the Line 6 [HX Stomp](#line-6-hx-stomp-template), [Helix](#line-6-helix-template), [Helix Stadium](#line-6-helix-stadium-template) and [POD Go](#line-6-pod-go-template), the Neural DSP [Quad Cortex](#neural-dsp-quad-cortex-template) and [Nano Cortex](#neural-dsp-nano-cortex-template), the [Eventide H90](#eventide-h90-template), the Strymon [TimeLine](#timeline), [BigSky](#bigsky), [Volante](#volante) and [Iridium](#iridium), the Meris [Enzo X, LVX and MercuryX](#meris-templates), the [Hotone Ampero II](#hotone-ampero-ii-template), the IK Multimedia [TONEX Pedal and TONEX Board](#ik-multimedia-tonex-templates), the [Valeton GP-200](#valeton-gp-200-template), the [Boss RC-600](#boss-rc-600-template) and the [Kemper Player](#kemper-profiler-player-template), and on the computer [MainStage](#apple-mainstage), [Gig Performer](#gig-performer), [Cantabile](#cantabile) and [Ableton Live](#ableton-live); and, for no device in particular, [ten momentary switches](#ten-momentary-switches). To use one, open it with **Load CSV** in the configurator and press **Flash to Device**, or from a terminal:
 
 ```bash
 .venv/bin/python python/CSV_to_Flash.py python/templates/FM3.csv
@@ -467,6 +467,17 @@ To use another channel, change `CHANNEL` at the top of `python/make_kemper_playe
 
 - **Boss GX-100 and GX-10.** They answer Program Changes, but none of their controls has a CC of its own: each CC has to be set as the SOURCE of an ASSIGN, in each memory, as on the [RC-600](#boss-rc-600-template). The GX-10 has no MIDI socket at all, only USB and Bluetooth, so it needs a USB MIDI host box, as the [POD Go](#line-6-pod-go-template) does. A Program Change selects a memory as the GX's PROGRAM MAP says; with MAP SELECT on FIX, CC#0 0, 1 or 2 before it reaches the 300 memories.
 - **Fender Tone Master Pro.** It has DIN MIDI, and a preset is CC#0 0–3 then a Program Change, 128 presets to a bank. Its CC chart has been corrected more than once since the first manual, and the current one could not be checked, so there is no template yet: its MIDI chapter, under **Settings > I/O > MIDI**, says which CC does what. Its map from the OpenMIDI community is in the configurator's **Device** menu, under [More devices](03-the-configurator.md#from-a-devices-midi-map).
+
+## Ten momentary switches
+
+**`python/templates/Jam_Momentary.csv`** turns the pedal into ten plain momentary switches, for a synth, a DAW's MIDI Learn or a jam where nothing should latch, change bank or remember anything. Each switch sends its own CC on channel 3, 127 as it goes down and 0 as it comes up: 1 2 3 4 send CC 30–33, A B C D CC 34–37, Bank Down CC 38 and Bank Up CC 39.
+
+- Every bank holds the same ten, so a stray press can never change what a switch sends.
+- Bank Down and Bank Up never change bank (`Bank_Switch_Mode` `MIDI only`) and are momentary too (`Momentary_Hold`, firmware 1.42 or later); the screen shows all ten.
+- Everything goes out on channel 3 (`Global_Channel`), the expression pedals included, on CC 11 and 4.
+- `Edit_Lock` keeps the two bank switches held together from opening the editor on the pedal, and nothing is remembered through power off.
+
+Contributed by Johnny Marnell.
 
 ## Templates for programs on the computer
 
