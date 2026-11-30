@@ -59,7 +59,7 @@ EXP_OUTPUT_CHOICES = (["CC", "PitchBend", "CC14", "Speed", "Wheel", "Arrows", "S
 # How a pedal takes over a CC left at another value (firmware 1.18)
 EXP_TAKEOVERS = {"JUMP": 0, "CATCHUP": 1, "SCALED": 2}
 # What the display shows while a pedal moves (firmware 1.29)
-EXP_DISPLAYS = {"OFF": 0, "NUMBER": 1, "BAR": 2}
+EXP_DISPLAYS = {"OFF": 0, "NUMBER": 1, "BAR": 2, "BAR+LABEL": 3, "DETAILS": 3}
 EXP_DEFAULTS = {
     "Min_ADC": "80", "Max_ADC": "3900", "Curve": "Linear", "Invert": "N",
     "Channel": "Global", "Toe_Button": "None", "Heel_Button": "None",
@@ -698,11 +698,14 @@ def expression_display(df) -> int:
             if text in ("", "NAN", "NONE", "N", "NO"):
                 text = "OFF"
             if text not in EXP_DISPLAYS:
-                raise ValueError(f"Expression pedal {pedal}: Display must be Off, Number or Bar, "
+                raise ValueError(f"Expression pedal {pedal}: Display must be Off, Number, Bar or Bar+Label, "
                                  f"not {row.get('Display')!r}")
             modes[int(pedal) - 1] = EXP_DISPLAYS[text]
     if modes == [0, 0]:
         return 0xFF
+    # Both pedals on Bar+Label would otherwise collide with the erased Off byte.
+    if modes == [3, 3]:
+        return 0x0F
     return 0xF0 | modes[0] | modes[1] << 2
 
 
@@ -857,13 +860,15 @@ LABEL_INSTANT_BIT = 0x80
 # And of its third (1.28): the lit toggle button sends its list again when
 # pressed, and stays on, rather than switch off.
 LABEL_RELOAD_BIT = 0x80
+# The fourth character holds the short list's CC release option.
+LABEL_OFF_AFTER_HOLD_BIT = 0x80
 
 
-def pack_label(value, reset=False, instant=False, reload=False) -> bytes:
+def pack_label(value, reset=False, instant=False, reload=False, off_after_hold=False) -> bytes:
     """Label cell -> LABEL_LEN display bytes (see display_text), space padded,
     with LABEL_RESET_BIT set in the first one when ``reset`` is true and
     LABEL_INSTANT_BIT in the second when ``instant`` is, and LABEL_RELOAD_BIT
-    in the third when ``reload`` is."""
+    in the third when ``reload`` is. The fourth carries ``off_after_hold``."""
     text = "" if value is None else str(value)
     if text.strip().lower() == "nan":
         text = ""
@@ -874,6 +879,8 @@ def pack_label(value, reset=False, instant=False, reload=False) -> bytes:
         out[1] |= LABEL_INSTANT_BIT
     if reload:
         out[2] |= LABEL_RELOAD_BIT
+    if off_after_hold:
+        out[3] |= LABEL_OFF_AFTER_HOLD_BIT
     return bytes(out)
 
 
@@ -1077,7 +1084,8 @@ def pack_config(sections: dict, has_double=None) -> bytes:
                     labels += pack_label(row.get("Label", ""),
                                          cbp.reset_on_bank_value(row.get("Reset_On_Bank", "")),
                                          cbp.instant_press_value(row.get("Instant_Press", "")),
-                                         cbp.reload_when_lit_value(row.get("Reload_When_Lit", "")))
+                                         cbp.reload_when_lit_value(row.get("Reload_When_Lit", "")),
+                                         cbp._yes_no(row.get("Off_After_Hold"), "Off_After_Hold"))
     out += cbp.pack_button_led_modes(light_modes, groups, holds, flashes, globals_)
     out += list(labels)
 

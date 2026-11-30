@@ -341,6 +341,20 @@ class RoundTripTest(unittest.TestCase):
         d = unpacker.unpack_command(bytes(p[4:8]))
         self.assertEqual((d["KeyMode_(Key)"], d["OnValue_(CC/PB)"]), ("Up", "4"))
 
+    def test_obsolete_and_unknown_globals_are_ignored_and_omitted_on_save(self):
+        from lib import webBridge
+
+        with open(SAMPLE_CSV, "rb") as f:
+            csv = f.read()
+        original = webBridge.csv_to_sections(csv)
+        for value in (b"Y", b"N"):
+            with self.subTest(value=value):
+                legacy = csv.replace(b"MIDI_Channel,", b"Bank_Name_Offset," + value + b"\nFuture_Field,42\nMIDI_Channel,", 1)
+                self.assertNotEqual(csv, legacy)
+                loaded = webBridge.csv_to_sections(legacy)
+                self.assertEqual(webBridge.pack(loaded), webBridge.pack(original))
+                self.assertEqual(webBridge.sections_to_csv(loaded), webBridge.sections_to_csv(original))
+
     def test_bank_jump_step(self):
         sections = read_config_csv(SAMPLE_CSV)
         g = sections["Global_Settings"].copy()
@@ -350,6 +364,15 @@ class RoundTripTest(unittest.TestCase):
         self.assertEqual(packed[11], 4)
         df = unpacker.unpack_config(packed)[0].set_index("Label")["Value"]
         self.assertEqual(df["Bank_Jump_Step"], "4")
+        g.loc[g["Label"] == "Bank_Jump_Step", "Value"] = "0"
+        disabled = pack_config({**sections, "Global_Settings": g})
+        self.assertEqual(disabled[11], 32)
+        self.assertEqual(disabled[:11] + disabled[12:], packed[:11] + packed[12:])
+        for stored, expected in [(32, "0"), (0, "8"), (255, "8"), (31, "31")]:
+            data = bytearray(disabled)
+            data[11] = stored
+            values = unpacker.unpack_global_settings(data).set_index("Label")["Value"]
+            self.assertEqual(values["Bank_Jump_Step"], expected)
 
     def test_fits_in_the_flash_pages(self):
         from lib.flashLayout import FLASH_PAGE_SIZE, SLOT_PAGES

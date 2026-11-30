@@ -1,6 +1,6 @@
 from lib.cmdBinaryPacker import cell_text, ranged_int
 from lib.displayText import display_bytes
-from lib.flashLayout import default_int
+from lib.flashLayout import BANK_JUMP_DISABLED, default_int
 
 GLOBAL_SETTINGS_CHANNEL = 0
 GLOBAL_SETTINGS_REALTIME_PASS = 1
@@ -153,7 +153,7 @@ def pack_global_settings(df):
             step = int(float(str(df.loc["Bank_Jump_Step", "Value"])))
         except ValueError:
             step = default_int("Bank_Jump_Step")
-    bin_list[GLOBAL_SETTINGS_BANK_JUMP_STEP] = max(1, min(31, step))
+    bin_list[GLOBAL_SETTINGS_BANK_JUMP_STEP] = BANK_JUMP_DISABLED if step == 0 else max(1, min(31, step))
 
     # Let an incoming Program Change or Control Change select a bank, or with
     # Song PC / Song CC the song at that place in the setlist (firmware 1.38)
@@ -183,10 +183,14 @@ def pack_global_settings(df):
             cc = 0
     bin_list[GLOBAL_SETTINGS_BANK_CHANGE_CC] = cc
 
-    # What the Bank Up/Down switches do: change bank, both, or MIDI only
+    # Global Bank Up/Down switch mode
     mode_text = str(df.loc["Bank_Switch_Mode", "Value"]).strip().upper() if "Bank_Switch_Mode" in df.index else "BANK"
     mode_text = mode_text.replace(" ", "").replace("_", "")
-    if mode_text.startswith("MIDIONLY") or mode_text == "MIDI":
+    if mode_text == "PAGE":
+        bsm = 3
+    elif mode_text == "PAGE+MIDI":
+        bsm = 4
+    elif mode_text.startswith("MIDIONLY") or mode_text == "MIDI":
         bsm = 2
     elif "MIDI" in mode_text:
         bsm = 1

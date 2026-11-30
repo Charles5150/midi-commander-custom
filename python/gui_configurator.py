@@ -28,7 +28,7 @@ sys.path.insert(0, HERE)
 from lib.cmdBinaryPacker import (  # noqa: E402
     EXP_TARGETS, LFO_DIVISIONS, LFO_SHAPES, MEDIA_KEYS, RAMP_MAX_MS,
     MMC_COMMANDS, MMC_LOCATE_MAX, SONG_MODES, SONG_POSITION_MAX,
-    VAR_MODES, VAR_COUNT, VAR_DEFAULT_TOP, IF_TESTS, IF_BUTTON_TESTS, IF_VALUE_TESTS,
+    VAR_MODES, VAR_COUNT, VAR_DEFAULT_TOP, IF_BUTTONS, IF_TESTS, IF_BUTTON_TESTS, IF_VALUE_TESTS, IF_BANK_TESTS,
     SCENE_BUTTONS, SCENE_MODES, MACRO_LISTS, LISTEN_LOOKS, BUTTON_ACTIONS, CHAN_OUTPUTS, WAIT_BAR_MAX, NRPN_KINDS, NRPN_MAX, SYSEX_MODES, button_mode, command_type,
 )
 from lib.cheatSheet import cheat_sheet  # noqa: E402
@@ -686,6 +686,8 @@ class SlotEditor:
 
     def _remode(self, cmd_type: str, mode: str):
         """A menu that changes the fields shown: keep the choice across the rebuild."""
+        if cmd_type == "If" and "ifbutton" in self.widgets and mode in ("Button on", "Button off"):
+            self.initial["Number_(PC/CC/Note)"] = self.widgets["ifbutton"].value()
         self.initial = dict(self.initial, **{"KeyMode_(Key)": mode})
         self._rebuild(cmd_type)
 
@@ -1042,8 +1044,8 @@ class SlotEditor:
             test = IF_TESTS.index(w.get()) if w.get() in IF_TESTS else 0
             if test in IF_BUTTON_TESTS:
                 self._label("Button")
-                b = Option(self.params, list(SCENE_BUTTONS),
-                           clean(self.initial.get("Number_(PC/CC/Note)")) or "1", width=50)
+                b = Option(self.params, IF_BUTTONS,
+                           clean(self.initial.get("Number_(PC/CC/Note)")) or "1", width=115)
                 b.pack(side="left")
                 self.widgets["ifbutton"] = b
             elif test in IF_VALUE_TESTS:
@@ -1053,7 +1055,7 @@ class SlotEditor:
                 b.pack(side="left")
                 self.widgets["ifwhich"] = b
                 self._int("ifvalue", "Is", "OnValue_(CC/PB)", 0, 127)
-            else:
+            elif test in IF_BANK_TESTS:
                 self._int("ifvalue", "Bank", "OnValue_(CC/PB)", 0, 31)
             ctk.CTkLabel(
                 self.params,
@@ -1762,7 +1764,7 @@ class MidiCommanderGUI(ctk.CTk):
             columns += [f"{slot}_{f}" for f in CMD_FIELDS]
         if with_extras:
             columns += ["Light_Mode", "Group", "Momentary_Hold", "Tempo_Flash", "Global",
-                        "Reset_On_Bank", "Instant_Press", "Reload_When_Lit"]
+                        "Reset_On_Bank", "Instant_Press", "Reload_When_Lit", "Off_After_Hold"]
 
         out = []
         for b in range(NUM_BANKS):
@@ -1783,6 +1785,7 @@ class MidiCommanderGUI(ctk.CTk):
                     row["Reset_On_Bank"] = ""
                     row["Instant_Press"] = ""
                     row["Reload_When_Lit"] = ""
+                    row["Off_After_Hold"] = ""
                 if src is not None:
                     for c in columns:
                         if c in src.index and c not in ("Bank_Number", "Button_Identifier"):
@@ -1799,13 +1802,7 @@ class MidiCommanderGUI(ctk.CTk):
         self.global_widgets = {}
 
         by_label = {str(r["Label"]): (idx, r["Value"]) for idx, r in self.df_global.iterrows()}
-        known = {label for _, items in GLOBAL_GROUPS for label, _, _ in items}
-        groups = list(GLOBAL_GROUPS)
-        others = [(label, label, "") for label in by_label if label not in known]
-        if others:
-            groups.append(("Other", others))
-
-        for title, items in groups:
+        for title, items in GLOBAL_GROUPS:
             present = [item for item in items if item[0] in by_label]
             if not present:
                 continue
@@ -2338,6 +2335,7 @@ class MidiCommanderGUI(ctk.CTk):
         self.light_mode = None
         self.group = None
         self.momentary_hold = None
+        self.off_after_hold = None
         self.tempo_flash = None
         self.button_global = None
         self.reset_on_bank = None
@@ -2376,12 +2374,17 @@ class MidiCommanderGUI(ctk.CTk):
             self.momentary_hold = Check(flags_frame, text="Momentary when held",
                                         checked=is_yes(current.get("Momentary_Hold")))
             self.momentary_hold.pack(side="left")
+            self.off_after_hold = Check(flags_frame, text="Send Off only after a hold",
+                                        checked=is_yes(current.get("Off_After_Hold")))
+            self.off_after_hold.pack(side="left", padx=(12, 0))
             self.tempo_flash = Check(flags_frame, text="Flash at the tempo",
                                      checked=is_yes(current.get("Tempo_Flash")))
             self.tempo_flash.pack(side="left", padx=(12, 0))
+            flags_frame = ctk.CTkFrame(self.cmd_editor, fg_color="transparent")
+            flags_frame.pack(anchor="w", padx=10, pady=(0, 8))
             self.button_global = Check(flags_frame, text="Global",
                                        checked=is_yes(current.get("Global")))
-            self.button_global.pack(side="left", padx=(12, 0))
+            self.button_global.pack(side="left")
             self.reset_on_bank = Check(flags_frame, text="Reset on bank change",
                                        checked=is_yes(current.get("Reset_On_Bank")))
             self.reset_on_bank.pack(side="left", padx=(12, 0))
@@ -2407,7 +2410,9 @@ class MidiCommanderGUI(ctk.CTk):
                 "makes it momentary.",
                 "Held, it goes back to where it was when you let go: on only while held, or off "
                 "only while held if it was on. For toggle buttons without a long press list "
-                "(which would take the hold) and without Cycle commands.",
+                "(which would take the hold) and without Cycle commands. "
+                "Send Off only after a hold applies independently to non-toggle CCs in the "
+                "short list. A tap sends On once. Holding for Long_Press_ms adds Off on release.",
                 wraplength=720,
             ).pack(anchor="w", padx=10, pady=(0, 4))
             Help(
@@ -2528,6 +2533,8 @@ class MidiCommanderGUI(ctk.CTk):
             self.df_buttons.at[idx, "Group"] = "" if g == "None" else g
         if self.momentary_hold is not None:
             self.df_buttons.at[idx, "Momentary_Hold"] = "Y" if self.momentary_hold.value() == "Y" else ""
+        if self.off_after_hold is not None:
+            self.df_buttons.at[idx, "Off_After_Hold"] = "Y" if self.off_after_hold.value() == "Y" else ""
         if self.tempo_flash is not None:
             self.df_buttons.at[idx, "Tempo_Flash"] = "Y" if self.tempo_flash.value() == "Y" else ""
         if self.button_global is not None:
@@ -2672,7 +2679,7 @@ class MidiCommanderGUI(ctk.CTk):
             show = ctk.CTkFrame(box, fg_color="transparent")
             show.pack(fill="x", padx=8, pady=(0, 8))
             ctk.CTkLabel(show, text="While it moves, the display shows the value").pack(side="left")
-            w["display"] = Option(show, ["Off", "Number", "Bar"], clean(r.get("Display")) or "Off", width=100)
+            w["display"] = Option(show, ["Off", "Number", "Bar", "Bar+Label"], clean(r.get("Display")) or "Off", width=100)
             w["display"].pack(side="left", padx=(6, 2))
             ctk.CTkLabel(show, text="in the info line, for a moment").pack(side="left", padx=(6, 2))
 
@@ -3316,10 +3323,10 @@ class MidiCommanderGUI(ctk.CTk):
         Help(
             top,
             "Commands sent by the Bank Down and Bank Up switches, the same in every bank.",
-            "Bank_Switch_Mode in the Global tab decides whether they also change bank (Bank+MIDI), "
-            "change bank silently (Bank) or stop changing bank altogether (MIDI only), which turns "
-            "the pedal into a ten switch controller. Each list fires as a tap, press then release, "
-            "so toggles flip once, unless Momentary when held is on for the switch. Bank commands are ignored here. With MIDI only, a label on the "
+            "Global → Bank switches sets the mode. Bank steps through banks. Bank+MIDI also runs "
+            "this list. MIDI only runs the list as a tap, or on press and release with Momentary when held. "
+            "Page steps through banks as pages in bank or setlist order. "
+            "Page+MIDI also runs this list. All modes ignore Bank commands in these lists. With MIDI only, a label on the "
             "short press puts the switch on the screen, five cells to a row.",
         ).pack(anchor="w")
 

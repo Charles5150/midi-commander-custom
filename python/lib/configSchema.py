@@ -17,7 +17,7 @@ A field is a dict:
 
 import lib.channelPorts as channelPorts
 from lib.cmdBinaryPacker import (
-    BUTTON_ACTIONS, CHAN_OUTPUTS, EXP_TARGETS, HID_SPECIAL_KEYS, IF_BANK_TESTS, IF_BUTTON_TESTS,
+    BUTTON_ACTIONS, CHAN_OUTPUTS, EXP_TARGETS, HID_SPECIAL_KEYS, IF_BUTTONS, IF_BANK_TESTS, IF_BUTTON_TESTS,
     IF_TESTS, IF_VALUE_TESTS, LFO_DIVISIONS, LFO_SHAPES, LISTEN_LOOKS, MACRO_LISTS, MEDIA_KEYS,
     MMC_COMMANDS, MMC_LOCATE_MAX, NRPN_KINDS, NRPN_MAX, RAMP_MAX_MS, SCENE_BUTTONS, SCENE_MODES, SONG_MODES,
     SONG_POSITION_MAX, SYSEX_MODES, VAR_COUNT, VAR_DEFAULT_TOP, VAR_MODES, WAIT_BAR_MAX,
@@ -32,7 +32,7 @@ CHANNELS = [str(i) for i in range(1, 17)]
 BANKS = [str(b) for b in range(NUM_BANKS)]
 LED_MODES = ["Normal", "Reverse", "AlwaysOn"]
 BUTTON_GROUPS = ["None", "1", "2", "3", "4"]
-BANK_SWITCH_MODES = ["Bank", "Bank+MIDI", "MIDI only"]
+BANK_SWITCH_MODES = ["Bank", "Bank+MIDI", "MIDI only", "Page", "Page+MIDI"]
 NO_COMMAND = "(none)"
 THIS_BANK = "This bank"
 COMMAND_TYPES = [NO_COMMAND, "PC", "PCInc", "CC", "Note", "PB", "CCInc", "Key", "Media", "Bank",
@@ -104,7 +104,7 @@ GLOBAL_GROUPS = [
     ]),
     ("Banks", [
         ("Bank_Switch_Mode", "Bank switches", "what Bank Up / Down do, see the Bank Switch tab"),
-        ("Bank_Jump_Step", "Long press jumps", "banks, 1-31"),
+        ("Bank_Jump_Step", "Long press jumps", "0–31 banks. Set to 0 to disable the jump."),
         ("Bank_Preview", "Preview banks", "seconds a bank shown by Bank Up / Down waits for a button to confirm it, 0 = off"),
         ("Setlist_Mode", "Follow the setlist", "Bank Up / Down use the order in the Setlist tab"),
         ("Setlist_Display", "… and show the place", "the info line shows the song's place and the next one, 3/12>INTR"),
@@ -169,7 +169,7 @@ GLOBAL_FIELDS = {
     "LED_Brightness": _int(1, 100),
     "LED_Rest_Brightness": _int(1, 100),
     "Bank_Preview": _int(0, 60),
-    "Bank_Jump_Step": _int(1, 31),
+    "Bank_Jump_Step": _int(0, 31),
     "Bank_Change_Mode": _choice(["Off", "PC", "CC", "Song PC", "Song CC"]),
     "Bank_Switch_Mode": _choice(BANK_SWITCH_MODES),
     "Sleep_After_Min": _int(0, 60),
@@ -189,6 +189,7 @@ BUTTON_FIELDS = [
     {"col": "Light_Mode", "label": "LED", **_choice(LED_MODES)},
     {"col": "Group", "label": "Exclusive group", **_choice(BUTTON_GROUPS, blank="None")},
     {"col": "Momentary_Hold", "label": "Momentary when held", "kind": "check", "off": ""},
+    {"col": "Off_After_Hold", "label": "Send Off only after a hold", "kind": "check", "off": ""},
     {"col": "Tempo_Flash", "label": "Flash at the tempo", "kind": "check", "off": ""},
     {"col": "Global", "label": "Global", "kind": "check", "off": ""},
     {"col": "Reset_On_Bank", "label": "Reset on bank change", "kind": "check", "off": ""},
@@ -337,7 +338,7 @@ COMMAND_SPECS = {
                          _f(OFF, "Top", _int(0, 127), default=str(VAR_DEFAULT_TOP))],
               "hint": "the pedal's own values, all zero at power on; past the top it starts again"},
     "If": {"fields": [_f(MODE, "Only if", _choice(IF_TESTS)),
-                      _f(NUM, "Button", _choice(SCENE_BUTTONS), default="1",
+                      _f(NUM, "Button", _choice(IF_BUTTONS), default="1",
                          **_when(MODE, *[IF_TESTS[i] for i in IF_BUTTON_TESTS])),
                       _f(NUM, "Value", _choice([str(i) for i in range(1, VAR_COUNT + 1)]), default="1",
                          **_when(MODE, *[IF_TESTS[i] for i in IF_VALUE_TESTS])),
@@ -388,7 +389,7 @@ EXPRESSION_FIELDS = [
     {"col": "Auto_Off_ms", "label": "\u2026 off after ms", **_int(10, 2540), "default": "500"},
     {"col": "Send_On_Bank", "label": "Send on entering a bank", **CHECK},
     {"col": "Takeover", "label": "Takes a CC over", **_choice(["Jump", "CatchUp", "Scaled"]), "default": "Jump"},
-    {"col": "Display", "label": "Shows it moving", **_choice(["Off", "Number", "Bar"]), "default": "Off"},
+    {"col": "Display", "label": "Shows it moving", **_choice(["Off", "Number", "Bar", "Bar+Label"]), "default": "Off"},
     # Sends Switches: a box of switches on the jack, see the manual
     {"col": "Box_1", "label": "Box switch 1 holds", **_choice(["None"] + BUTTON_IDS + ["Down", "Up"], blank="None")},
     {"col": "Box_2", "label": "Box switch 2 holds", **_choice(["None"] + BUTTON_IDS + ["Down", "Up"], blank="None")},

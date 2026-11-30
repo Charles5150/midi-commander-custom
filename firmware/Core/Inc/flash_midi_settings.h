@@ -102,6 +102,8 @@ extern uint8_t *pCombos;		// Two switch combinations, COMBO_STRIDE bytes each
 #define LABEL_RESET_BIT			(0x80)
 #define LABEL_INSTANT_BIT		(0x80)
 #define LABEL_RELOAD_BIT		(0x80)
+// In the fourth character, the flag means CC Off only after a hold.
+#define LABEL_OPTION_BIT		(0x80)
 
 // Button LED modes, one byte per button indexed by (bank * 8 + switch).
 // Bits 0-1: 0 = Normal, 1 = Reverse, 2 = AlwaysOn. Bit 2: flash at the tempo,
@@ -357,9 +359,10 @@ extern uint8_t *pCombos;		// Two switch combinations, COMBO_STRIDE bytes each
 #define EXP_TAKEOVER_CATCH		(1)	// nothing until the foot crosses the value
 #define EXP_TAKEOVER_SCALE		(2)	// from the value to the end it heads for
 #define EXT2_EXP_DISPLAY_OFF	(5)
-#define EXP_DISPLAY_OFF			(0)	// nothing; also erased flash (3)
+#define EXP_DISPLAY_OFF			(0)	// nothing; an erased display byte also turns both pedals off
 #define EXP_DISPLAY_NUMBER		(1)	// "EXP1 64" in the info line, for a moment
 #define EXP_DISPLAY_BAR			(2)	// a bar there instead
+#define EXP_DISPLAY_DETAILS		(3)	// the assigning button's label and a bar
 #define EXT2_CLOCK_OUT_OFF		(6)
 #define CLOCK_BURST_MAX			(32)	// [7]
 #define EXT2_MAP_OFF			(16)

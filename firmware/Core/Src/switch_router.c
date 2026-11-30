@@ -45,6 +45,8 @@ static bool switch_down(GPIO_TypeDef *port, uint16_t pin);
 #define LIST_UP_AFTER		(0x02)	// the release pass follows the press pass
 #define LIST_KEY_WAITED		(0x04)	// resumed at a Key whose delay is already over
 #define LIST_NO_BUTTON		(0x08)	// Button commands are passed over, see run_button_cmd
+#define LIST_SKIP_CC_OFF	(0x20)	// a short tap omits CC Off
+#define LIST_SKIP_PLAIN_CC_ON	(0x40)	// restoring a toggle must not replay a plain CC
 #define LIST_FORCE_PC		(0x10)	// its PCs go out even when Skip_Same_PC would drop them
 /*
  * A list being run. A Macro command runs another button's list in place, so
@@ -66,7 +68,7 @@ static void run_button_cmd(const uint8_t *pRom);
 static void link_push(uint8_t status, uint8_t number, uint8_t value);
 static uint8_t bank_switch_led(uint8_t which, uint8_t pressed);
 static uint8_t *bank_switch_rom(uint8_t list, uint8_t unused, uint8_t cmd);
-static bool pending_defer_release(uint8_t owner);
+static bool pending_defer_release(uint8_t owner, uint8_t flags);
 static void pending_flush_owner(uint8_t owner);
 static bool pending_any(void);
 static void pending_clear(void);
@@ -415,7 +417,7 @@ static void ccinc_reset(void){
 }
 
 // Unique slot index for a command, whichever of the button's lists it came from
-static int32_t ccinc_index(const uint8_t *pRom){
+static int32_t button_command_index(const uint8_t *pRom){
 	int32_t per_set = MIDI_NUM_BANKS * MIDI_NUM_SWITCHES * MIDI_NUM_COMMANDS_PER_SWITCH;
 	if(pRom >= pSwitchCmds && pRom < pSwitchCmds + per_set * MIDI_ROM_CMD_SIZE){
 		return (pRom - pSwitchCmds) / MIDI_ROM_CMD_SIZE;
@@ -438,7 +440,7 @@ static void send_ccinc(uint8_t *pRom, bool repeat){
 	uint8_t down = (pRom[3] & 0x80) != 0;
 	uint8_t start = pRom[3] & 0x7F;
 
-	int32_t slot = ccinc_index(pRom);
+	int32_t slot = button_command_index(pRom);
 	uint8_t current = start;
 	if(slot >= 0){
 		if(ccinc_value[slot] == 0xFF) ccinc_value[slot] = start;
@@ -782,10 +784,10 @@ const uint8_t *sw_button_label(uint8_t bank, uint8_t sw){
 	return pCycleLabels + index * BUTTON_LABEL_LEN;
 }
 
-static uint8_t bank_jump_step(void){
+uint8_t sw_bank_jump_step(void){
 	uint8_t v = pGlobalSettings[GLOBAL_SETTINGS_BANK_JUMP_STEP];
-	if(v == 0 || v == 0xFF || v >= MIDI_NUM_BANKS) return 8;
-	return v;
+	if(v > 0 && v < MIDI_NUM_BANKS) return v;
+	return v == BANK_JUMP_DISABLED ? 0 : 8;
 }
 
 // A bank change requested by a command is applied only once the whole command
@@ -836,12 +838,20 @@ static inline uint16_t cmd_value14(const uint8_t *pRom){
  * Exp: point an expression pedal somewhere else. A toggling one does it while
  * its button is on and gives the pedal back its own target when switched off.
  */
+static const uint8_t *exp_label(const uint8_t *cmd){
+	int32_t slot = button_command_index(cmd);
+	if(slot < 0) return NULL;
+	// Short, long and double lists share one label per bank and switch.
+	uint32_t button = ((uint32_t)slot / MIDI_NUM_COMMANDS_PER_SWITCH) % (MIDI_NUM_BANKS * MIDI_NUM_SWITCHES);
+	return pButtonLabels + button * BUTTON_LABEL_LEN;
+}
+
 static void send_exp(const uint8_t *pRom, uint8_t toggleState){
 	uint8_t pedal = pRom[1] & 0x7F;
 	if((pRom[1] & 0x80) && !toggleState){
-		expression_set_target(pedal, EXP_TARGET_RESET, 0);
+		expression_set_target(pedal, EXP_TARGET_RESET, 0, NULL);
 	} else {
-		expression_set_target(pedal, pRom[2], pRom[3]);
+		expression_set_target(pedal, pRom[2], pRom[3], exp_label(pRom));
 	}
 }
 
@@ -954,6 +964,12 @@ static const uint8_t *direct_label(uint8_t sw){
 	return text;
 }
 
+// Each ASCII label character carries one button setting in its high bit.
+static bool button_label_flag(uint8_t bank, uint8_t sw, uint8_t character){
+	uint8_t c = pButtonLabels[(bank * MIDI_NUM_SWITCHES + sw) * BUTTON_LABEL_LEN + character];
+	return c != 0xFF && (c & LABEL_OPTION_BIT);
+}
+
 /*
  * Reset on bank change: a button whose label carries LABEL_RESET_BIT goes back
  * to off, its long and double press toggles too, and a cycle button back to
@@ -961,15 +977,10 @@ static const uint8_t *direct_label(uint8_t sw){
  * the bank you go to sets the device up with its own commands. A global button
  * so marked starts again on every bank change.
  */
-static bool button_resets(uint8_t bank, uint8_t sw){
-	uint8_t c = pButtonLabels[(uint16_t)(bank * MIDI_NUM_SWITCHES + sw) * BUTTON_LABEL_LEN];
-	return c != 0xFF && (c & LABEL_RESET_BIT);
-}
-
 static void reset_bank_buttons(uint8_t bank){
 	for(uint8_t i=0; i<MIDI_NUM_SWITCHES; i++){
 		uint8_t b = button_bank(bank, i);
-		if(!button_resets(b, i)) continue;
+		if(!button_label_flag(b, i, 0)) continue;
 		uint32_t keep = ~(1UL << b);
 		a_sw_obj[i].switch_toggle_state &= keep;
 		a_sw_obj[i].long_toggle_state &= keep;
@@ -1015,27 +1026,20 @@ static void show_page(uint8_t bank){
 	state_store_mark_dirty();
 }
 
-/*
- * Page: show another bank's buttons, names and labels in place of this one's,
- * and back again. It is not a bank change: the pedals keep what Exp commands
- * set, what the computer wrote stays on the display, Bank Up and Down move on
- * from the bank itself, and it is the bank that power on comes back to. Going
- * to the page sends its bank's enter commands, and coming back its leave
- * commands, so a page can switch something on the device and back.
- */
+// Show the target directly. The home bank stays active while its pages run
+// their own leave/enter commands, so expression overrides survive each step.
+static void change_to_page(uint8_t target){
+	if(target >= MIDI_NUM_BANKS || target == switch_current_page) return;
+	settle_pending_presses();
+	uint8_t home = home_bank();
+	if(switch_current_page != home) fire_bank_leave_cmds(switch_current_page);
+	page_home = target == home ? 0xFF : home;
+	show_page(target);
+	if(target != home) fire_bank_enter_cmds(target);
+}
+
 static void toggle_page(uint8_t target){
-	if(page_home != 0xFF){
-		uint8_t home = page_home;
-		settle_pending_presses();
-		fire_bank_leave_cmds(switch_current_page);
-		page_home = 0xFF;
-		show_page(home);
-	} else if(target < MIDI_NUM_BANKS && target != switch_current_page){
-		settle_pending_presses();
-		page_home = switch_current_page;
-		show_page(target);
-		fire_bank_enter_cmds(target);
-	}
+	change_to_page(page_home != 0xFF ? page_home : target);
 }
 
 // Requested from interrupt context; applied at the top of handle_switches.
@@ -1886,10 +1890,11 @@ uint8_t sw_count_in(void){
 	return (uint8_t)(left > 99 ? 99 : left);
 }
 
-static bool pending_defer_release(uint8_t owner){
+static bool pending_defer_release(uint8_t owner, uint8_t flags){
 	for(uint8_t i=0; i<PENDING_LISTS; i++){
 		if(pending_lists[i].active && pending_lists[i].owner == owner){
 			pending_lists[i].release_pending = true;
+			pending_lists[i].flags |= flags;
 			return true;
 		}
 	}
@@ -1934,7 +1939,7 @@ static void pending_task(void){
 				run_list_up(run.frames[0].base, run.frames[0].first, run.toggle, run.flags);
 			}
 		} else if(run.release_pending){
-			pending_defer_release(run.owner);	// another Wait: the release waits too
+			pending_defer_release(run.owner, 0);	// another Wait: the release waits too
 		}
 	}
 }
@@ -2579,7 +2584,7 @@ uint8_t sw_button_value(uint8_t bank, uint8_t sw, uint8_t *value){
 			return LIVE_PROGRAM;
 		case CMD_CCINC_NIBBLE: {
 			// Before the first press, the value it starts from
-			int32_t slot = ccinc_index(p);
+			int32_t slot = button_command_index(p);
 			*value = (slot >= 0 && ccinc_value[slot] != 0xFF) ? ccinc_value[slot] : (uint8_t)(p[3] & 0x7F);
 			return LIVE_NUMBER;
 		}
@@ -2638,6 +2643,12 @@ static bool if_holds(const uint8_t *pRom){
 	case IF_VALUE_GE:	return sw_get_value(what) >= value;
 	case IF_BANK:		return switch_current_page == value;
 	case IF_NOT_BANK:	return switch_current_page != value;
+	case IF_BANK_UP_HELD:
+	case IF_BANK_UP_RELEASED:
+		return switch_down(SW_5_GPIO_Port, SW_5_Pin) == (test == IF_BANK_UP_HELD);
+	case IF_BANK_DOWN_HELD:
+	case IF_BANK_DOWN_RELEASED:
+		return switch_down(SW_E_GPIO_Port, SW_E_Pin) == (test == IF_BANK_DOWN_HELD);
 	default:		return true;
 	}
 }
@@ -2848,6 +2859,7 @@ static bool run_list_stack(frame_t *st, uint8_t depth, uint8_t toggle,
 			return false;
 		}
 		if(key_ms) key_waited = false;
+		if((flags & LIST_SKIP_PLAIN_CC_ON) && (*pRom & 0xF0) == CMD_CC_NIBBLE && !midiCmd_get_cmd_toggle(pRom)) continue;
 		if(add_cmd && (*pRom & 0xF0) == CMD_CC_NIBBLE){
 			exp_add(add_cmd, pRom, toggle);	// the pedal sends it, not the press
 			continue;
@@ -2968,6 +2980,7 @@ static void run_list_up(uint8_t *base, uint8_t first, uint8_t toggle, uint8_t fl
 		if(seq_above && cmd_takes_steps(pRom) && !midiCmd_get_cmd_toggle(pRom)){
 			seq_stop(pRom[0] & 0x0F, pRom[1] & 0x7F);	// released: then its Off value
 		}
+		if((flags & LIST_SKIP_CC_OFF) && (*pRom & 0xF0) == CMD_CC_NIBBLE) continue;
 		if((flags & LIST_SKIP_BANK) && (*pRom & 0xF0) == CMD_BANK_NIBBLE) continue;
 		if(ramp_ms && (*pRom & 0xF0) == CMD_CC_NIBBLE){
 			// A momentary CC ramps back to Off; a toggle one moves on the press only
@@ -3109,12 +3122,15 @@ static void release_group(uint8_t i){
  */
 static bool exact_press = false;	// sw_trigger_button's: on or off, never a reload
 
-static bool button_reloads(uint8_t i){
-	if(exact_press || !get_sw_toggle_state(&a_sw_obj[i])) return false;
-	uint8_t c = pButtonLabels[(uint16_t)(sw_bank(i) * MIDI_NUM_SWITCHES + i) * BUTTON_LABEL_LEN + 2];
-	if(c == 0xFF || !(c & LABEL_RELOAD_BIT)) return false;
+static bool single_state_toggle(uint8_t i){
 	if(!sw_button_is_toggle(switch_current_page, i)) return false;
 	return cycle_states(get_rom_pointer(switch_current_page, i, 0)) == 1;
+}
+
+static bool button_reloads(uint8_t i){
+	if(exact_press || !get_sw_toggle_state(&a_sw_obj[i])) return false;
+	if(!button_label_flag(sw_bank(i), i, 2)) return false;
+	return single_state_toggle(i);
 }
 
 static void fire_short_down(uint8_t i){
@@ -3156,8 +3172,7 @@ static void fire_short_down(uint8_t i){
 static bool button_momentary_hold(uint8_t i){
 	uint8_t v = pButtonLedModes[sw_bank(i) * MIDI_NUM_SWITCHES + i];
 	if(v == 0xFF || !(v & BUTTON_MOMENTARY_HOLD)) return false;
-	if(!sw_button_is_toggle(switch_current_page, i)) return false;
-	return cycle_states(get_rom_pointer(switch_current_page, i, 0)) == 1;
+	return single_state_toggle(i);
 }
 
 /*
@@ -3177,8 +3192,7 @@ static uint8_t release_bank(sw_t *sw){
  * LABEL_INSTANT_BIT).
  */
 static bool button_instant(uint8_t i){
-	uint8_t c = pButtonLabels[(uint16_t)(sw_bank(i) * MIDI_NUM_SWITCHES + i) * BUTTON_LABEL_LEN + 1];
-	return c != 0xFF && (c & LABEL_INSTANT_BIT);
+	return button_label_flag(sw_bank(i), i, 1);
 }
 
 // A press that may still become a long or double one begins
@@ -3196,13 +3210,23 @@ static void pending_begin(uint8_t i, uint32_t now){
 	set_momentary_led(i, 1);
 }
 
-static void fire_short_up(uint8_t i){
+static bool button_off_after_hold(uint8_t bank, uint8_t i){
+	return button_label_flag(button_bank(bank, i), i, 3);
+}
+
+static void fire_short_up(uint8_t i, bool held){
 	sw_t *sw = &a_sw_obj[i];
 	uint8_t bank = release_bank(sw);
 	set_momentary_led(i, 0);
-	if(pending_defer_release(i)) return;	// still waiting: released once it finishes
+	uint8_t flags = !held && button_off_after_hold(bank, i) ? LIST_SKIP_CC_OFF : 0;
+	if(pending_defer_release(i, flags)) return;	// still waiting: released once it finishes
 	uint8_t toggleState = (sw->switch_toggle_state >> button_bank(bank, i)) & 1;
-	run_list_up(get_rom_pointer(bank, i, 0), cycle_current_first(bank, i), toggleState, 0);
+	run_list_up(get_rom_pointer(bank, i, 0), cycle_current_first(bank, i), toggleState, flags);
+}
+
+static void fire_short_tap(uint8_t i){
+	fire_short_down(i);
+	fire_short_up(i, false);
 }
 
 /*
@@ -3222,8 +3246,7 @@ static void settle_pending_presses(void){
 		if(sw->press_state == PRESS_WAIT_SECOND){
 			sw->press_state = PRESS_IDLE;
 			if(sw->instant_fired) continue;
-			fire_short_down(i);
-			fire_short_up(i);
+			fire_short_tap(i);
 		} else if(sw->press_state == PRESS_PENDING || sw->press_state == PRESS_COMBO_WAIT){
 			if(!(sw->press_state == PRESS_PENDING && sw->instant_fired)) fire_short_down(i);
 			sw->press_state = PRESS_SHORT;
@@ -3248,7 +3271,7 @@ static void fire_long_down(uint8_t i){
 static void fire_long_up(uint8_t i){
 	sw_t *sw = &a_sw_obj[i];
 	set_momentary_led(i, 0);
-	if(pending_defer_release(i)) return;
+	if(pending_defer_release(i, 0)) return;
 	uint8_t bank = release_bank(sw);
 	uint8_t toggleState = (sw->long_toggle_state >> button_bank(bank, i)) & 1;
 	run_list_up(get_long_rom_pointer(bank, i, 0), 0, toggleState, 0);
@@ -3271,7 +3294,7 @@ static uint8_t *combo_held_list = NULL;
 
 static uint8_t bank_switch_mode(void){
 	uint8_t v = pGlobalSettings[GLOBAL_SETTINGS_BANK_SWITCH_MODE];
-	return (v <= BANK_SWITCH_MIDI_ONLY) ? v : BANK_SWITCH_BANK_ONLY;
+	return (v <= BANK_SWITCH_PAGE_MIDI) ? v : BANK_SWITCH_BANK_ONLY;
 }
 
 /*
@@ -3323,7 +3346,8 @@ static void bank_switch_flipped(uint8_t list){
 }
 
 static void fire_bank_switch_cmds(uint8_t which, bool long_press){
-	if(bank_switch_mode() == BANK_SWITCH_BANK_ONLY) return;
+	uint8_t mode = bank_switch_mode();
+	if(mode == BANK_SWITCH_BANK_ONLY || mode == BANK_SWITCH_PAGE_ONLY) return;
 
 	uint8_t list = (uint8_t)(which * 2 + (long_press ? 1 : 0));
 	if(list >= BANK_SWITCH_LISTS) return;
@@ -3365,20 +3389,31 @@ static void bank_switch_hold_up(uint8_t which, bool held){
 	if(held && bank_list_has_toggle(list)) fire_bank_switch_cmds(which, false);	// back as it was
 }
 
+static void bank_switch_goto(uint8_t target, bool as_page){
+	if(as_page){
+		preview_end();
+		change_to_page(target);
+	} else goto_bank(target);
+}
+
 // A bank switch pressed: step delta banks, or only preview the bank there
 static void bank_switch_press(uint8_t which, int16_t delta, bool long_press){
-	if(bank_switch_mode() == BANK_SWITCH_MIDI_ONLY){
+	// A disabled jump still runs the long list, even on a page or in bank preview.
+	uint8_t mode = bank_switch_mode();
+	if(delta == 0 || mode == BANK_SWITCH_MIDI_ONLY){
 		fire_bank_switch_cmds(which, long_press);
 		return;
 	}
+	bool as_page = mode >= BANK_SWITCH_PAGE_ONLY;
+	uint8_t current = as_page ? switch_current_page : home_bank();
 	if(!bank_preview_ms()){
-		goto_bank(bank_step(delta));
+		bank_switch_goto(bank_step_from(current, delta), as_page);
 		fire_bank_switch_cmds(which, long_press);
 		return;
 	}
-	uint8_t from = (preview_bank < MIDI_NUM_BANKS) ? preview_bank : home_bank();
+	uint8_t from = (preview_bank < MIDI_NUM_BANKS) ? preview_bank : current;
 	uint8_t to = bank_step_from(from, delta);
-	if(to == home_bank()){
+	if(to == current){
 		preview_end();	// back where you are: nothing to confirm
 		return;
 	}
@@ -3417,7 +3452,7 @@ static void preview_switches(uint32_t now){
 			target = (uint8_t)((group - 1) * DIRECT_GROUP + i);
 		}
 		latency_begin();
-		goto_bank(target);
+		bank_switch_goto(target, !(preview_bank & PREVIEW_DIRECT) && bank_switch_mode() >= BANK_SWITCH_PAGE_ONLY);
 		latency_end();
 	}
 	uint32_t wait = (preview_bank & PREVIEW_DIRECT) ? DIRECT_WAIT_MS : bank_preview_ms();
@@ -3430,7 +3465,7 @@ static void handle_bank_switch(bank_press_t *bp, GPIO_TypeDef *port, uint16_t pi
 	// Held past the threshold: jump by the configured step, once per press
 	if(bp->state == PRESS_PENDING && (now - bp->press_tick) >= long_press_threshold_ms()){
 		bp->state = PRESS_LONG;
-		bank_switch_press(which, direction * (int16_t)bank_jump_step(), true);
+		bank_switch_press(which, direction * (int16_t)sw_bank_jump_step(), true);
 	}
 
 	// Keep blinking LED modes alive while the switch is held
@@ -3585,8 +3620,7 @@ void sw_trigger_button(uint8_t sw){
 	// A quick tap: the down list, then the up list, exactly like a foot press
 	bool saved = exact_press;
 	exact_press = true;
-	fire_short_down(sw);
-	fire_short_up(sw);
+	fire_short_tap(sw);
 	exact_press = saved;
 }
 
@@ -4150,7 +4184,7 @@ static void fire_double_up(uint8_t i){
 	sw_t *sw = &a_sw_obj[i];
 	uint8_t bank = release_bank(sw);
 	uint8_t toggleState = (sw->double_toggle_state >> button_bank(bank, i)) & 1;
-	if(pending_defer_release(i)) return;
+	if(pending_defer_release(i, 0)) return;
 	run_list_up(get_double_rom_pointer(bank, i, 0), 0, toggleState, 0);
 }
 
@@ -4240,7 +4274,7 @@ static void fire_combo_up(void){
 	uint8_t n = combo_held;
 	combo_held = 0xFF;
 	if(n == 0xFF || combo_held_list == NULL) return;
-	if(pending_defer_release(PENDING_OWNER_COMBO)) return;
+	if(pending_defer_release(PENDING_OWNER_COMBO, 0)) return;
 	run_list_up(combo_held_list, 0, (combo_toggle >> n) & 1U, 0);
 }
 
@@ -4525,8 +4559,7 @@ void handle_switches(void){
 		if(sw->press_state == PRESS_WAIT_SECOND && (now - sw->release_tick) >= double_press_window_ms()){
 			sw->press_state = PRESS_IDLE;
 			if(!sw->instant_fired){
-				fire_short_down(i);
-				fire_short_up(i);
+				fire_short_tap(i);
 			}
 		}
 
@@ -4571,7 +4604,7 @@ void handle_switches(void){
 					sw->instant_fired = false;
 					// fall through
 				case PRESS_PENDING:
-					if(sw->instant_fired) fire_short_up(i);	// went down at once
+					if(sw->instant_fired) fire_short_up(i, false);	// went down at once
 					if(has_double){
 						// Maybe the first half of a double press: wait for a second one
 						set_momentary_led(i, 0);
@@ -4579,21 +4612,25 @@ void handle_switches(void){
 						next = PRESS_WAIT_SECOND;
 					} else if(!sw->instant_fired){
 						// Released before the threshold: it was a short press
-						fire_short_down(i);
-						fire_short_up(i);
+						fire_short_tap(i);
 					}
 					break;
-				case PRESS_SHORT:
-					fire_short_up(i);
+				case PRESS_SHORT: {
+					bool held = (now - sw->press_tick) >= long_press_threshold_ms();
+					fire_short_up(i, held);
 					// Not after a bank change: the button now there is another one
 					if(sw->press_bank == switch_current_page && button_momentary_hold(i) && !sw->reloaded
-							&& (now - sw->press_tick) >= long_press_threshold_ms()){
+							&& held){
+						uint8_t saved_flags = trigger_flags;
+						if(button_off_after_hold(sw->press_bank, i)) trigger_flags |= LIST_SKIP_PLAIN_CC_ON;
 						sw_trigger_button(i);	// held: back to the state before the press
+						trigger_flags = saved_flags;
 					}
 					break;
+				}
 				case PRESS_LONG:
 					fire_long_up(i);
-					if(sw->instant_fired) fire_short_up(i);
+					if(sw->instant_fired) fire_short_up(i, true);
 					break;
 				case PRESS_DOUBLE:
 					set_momentary_led(i, 0);

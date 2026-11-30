@@ -16,7 +16,7 @@ from lib.configPacker import (
     PRESET_NAME_COLUMNS, EXP_OUT_SYSEX, EXP_OUT_ZONES, EXP_ZONES_MAX, sysex_text, setlist_frame,
 )
 from lib.flashLayout import (
-    NUM_BANKS, BUTTON_IDS, default_int, EXP_BUTTON_IDS, BOX_SWITCH_IDS, LABEL_LEN, GLOBAL_SIZE, CMD_SIZE,
+    NUM_BANKS, BANK_JUMP_DISABLED, BUTTON_IDS, default_int, EXP_BUTTON_IDS, BOX_SWITCH_IDS, LABEL_LEN, GLOBAL_SIZE, CMD_SIZE,
     BUTTON_STRIDE, COMMANDS_OFFSET, LED_MODES_OFFSET, LABELS_OFFSET, LONG_PRESS_OFFSET, EXP_OFFSET,
     EXP_STRIDE, BANK_ENTER_OFFSET, SYSEX_OFFSET, SYSEX_STRING_COUNT, SYSEX_STRING_MAX,
     SYSEX_STRING_STRIDE, BANK_SWITCH_OFFSET, BANK_SWITCH_LISTS, SETLIST_OFFSET, SETLIST_MAX,
@@ -62,9 +62,10 @@ from lib.cmdBinaryPacker import (
     BUTTON_THIS_BANK,
     CMD_LISTEN_MODE,
     LISTEN_LOOKS,
-    IF_TESTS,
+    IF_WIRE_TESTS, IF_BANK_SWITCH_FIELDS,
     IF_BUTTON_TESTS,
     IF_VALUE_TESTS,
+    IF_BANK_TESTS,
     button_name,
     MMC_COMMANDS,
     MMC_LOCATE,
@@ -107,7 +108,7 @@ from lib.cmdBinaryPacker import (
 EXP_CURVE_NAMES = {0: "Linear", 1: "Log", 2: "Exp"}
 EXP_OUTPUT_NAMES = {0: "CC", 1: "PitchBend", 2: "CC14", 3: "Speed", 4: "Wheel", 5: "Arrows", 6: "Switches"}
 EXP_TAKEOVER_NAMES = {0: "Jump", 1: "CatchUp", 2: "Scaled"}
-EXP_DISPLAY_NAMES = {0: "Off", 1: "Number", 2: "Bar"}
+EXP_DISPLAY_NAMES = {0: "Off", 1: "Number", 2: "Bar", 3: "Bar+Label"}
 EXP_OUT_SWITCHES = 6
 
 SLOT_NAMES = [chr(ord("A") + i) for i in range(MIDI_NUM_COMMANDS_PER_SWITCH)]
@@ -146,16 +147,13 @@ def _ascii(chunk: bytes) -> str:
 
 
 def _label(chunk: bytes) -> tuple:
-    """(Label, Reset_On_Bank, Instant_Press, Reload_When_Lit) from a button's
-    label: bit 7 of its first character, which ASCII leaves free, is the
-    reset, that of its second the instant press and that of its third the
-    reload when lit. Erased flash is none."""
+    """Display text and the four button options in the ASCII high bits."""
     if not chunk or chunk[0] == 0xFF:
-        return _ascii(chunk), "", "", ""
+        return _ascii(chunk), "", "", "", ""
 
     def bit(i):
         return "Y" if len(chunk) > i and chunk[i] != 0xFF and chunk[i] & 0x80 else ""
-    return _ascii(bytes(b & 0x7F for b in chunk[:3]) + chunk[3:]), bit(0), bit(1), bit(2)
+    return _ascii(bytes(b & 0x7F for b in chunk)), bit(0), bit(1), bit(2), bit(3)
 
 
 def _led_mode_name(value: int) -> str:
@@ -205,6 +203,11 @@ def unpack_global_settings(data: bytes) -> pd.DataFrame:
     g = data[:GLOBAL_SIZE]
     exp1 = g[2] if 0 < g[2] <= 127 else default_int("Exp1_CC")
     exp2 = g[3] if 0 < g[3] <= 127 else default_int("Exp2_CC")
+    jump_step = g[11]
+    if jump_step == BANK_JUMP_DISABLED:
+        jump_step = 0
+    elif not 1 <= jump_step < NUM_BANKS:
+        jump_step = default_int("Bank_Jump_Step")
     rows = [
         ("MIDI_Channel", str((g[0] & 0x0F) + 1)),
         ("RealTime_Passthrough", "Y" if g[1] == 1 else "N"),
@@ -220,11 +223,11 @@ def unpack_global_settings(data: bytes) -> pd.DataFrame:
         ("Long_Press_ms", str(g[8] * 10 if 0 < g[8] < 0xFF else default_int("Long_Press_ms"))),
         ("LED_Brightness", str(g[9] if 0 < g[9] <= 100 else default_int("LED_Brightness"))),
         ("LED_Rest_Brightness", str(g[10] if 0 < g[10] <= 100 else default_int("LED_Rest_Brightness"))),
-        ("Bank_Jump_Step", str(g[11] if 0 < g[11] < NUM_BANKS else default_int("Bank_Jump_Step"))),
+        ("Bank_Jump_Step", str(jump_step)),
         ("Bank_Change_Mode", {1: "PC", 2: "CC", 3: "Song PC", 4: "Song CC"}.get(g[12], "Off")),
         ("Bank_Change_Channel", str(g[13]) if 1 <= g[13] <= 16 else "Any"),
         ("Bank_Change_CC", str(g[14] if g[14] <= 127 else 0)),
-        ("Bank_Switch_Mode", {1: "Bank+MIDI", 2: "MIDI only"}.get(g[15], "Bank")),
+        ("Bank_Switch_Mode", {1: "Bank+MIDI", 2: "MIDI only", 3: "Page", 4: "Page+MIDI"}.get(g[15], "Bank")),
         ("Sleep_After_Min", "0" if g[32] in (0, 0xFF) else str(min(g[32], 60))),
         ("Silent_Wake", "Y" if g[46] != 0xFF and g[46] & 0x20 else "N"),
         ("Setlist_Mode", "Y" if g[33] in (1, 2) else "N"),
@@ -359,13 +362,16 @@ def unpack_command(raw: bytes, cycle_labels=None) -> dict:
     elif cmd_type == CMD_NO_CMD_NIBBLE and (b0 & 0x0F) == CMD_IF_MODE:
         cmd["CommandType"] = "If"
         test = b1 & 0x7F
-        cmd["KeyMode_(Key)"] = IF_TESTS[test] if test < len(IF_TESTS) else IF_TESTS[0]
-        if test in IF_BUTTON_TESTS:
+        mode = IF_WIRE_TESTS[test] if test < len(IF_WIRE_TESTS) else IF_WIRE_TESTS[0]
+        cmd["KeyMode_(Key)"] = mode
+        if mode in IF_BANK_SWITCH_FIELDS:
+            cmd["KeyMode_(Key)"], cmd["Number_(PC/CC/Note)"] = IF_BANK_SWITCH_FIELDS[mode]
+        elif test in IF_BUTTON_TESTS:
             cmd["Number_(PC/CC/Note)"] = button_name(b2 & 0x07)
         elif test in IF_VALUE_TESTS:
             cmd["Number_(PC/CC/Note)"] = str((b2 & 0x07) + 1)
             cmd["OnValue_(CC/PB)"] = str(b3 & 0x7F)
-        else:
+        elif test in IF_BANK_TESTS:
             cmd["OnValue_(CC/PB)"] = str(b3 & 0x7F)
     elif cmd_type == CMD_NO_CMD_NIBBLE and (b0 & 0x0F) == CMD_MACRO_MODE and b3:
         cmd["CommandType"] = "Button"
@@ -545,7 +551,7 @@ def unpack_button_settings(data: bytes) -> pd.DataFrame:
     for slot in SLOT_NAMES:
         columns += [f"{slot}_{f}" for f in CMD_FIELDS]
     columns += ["Light_Mode", "Group", "Momentary_Hold", "Tempo_Flash", "Global",
-                "Reset_On_Bank", "Instant_Press", "Reload_When_Lit"]
+                "Reset_On_Bank", "Instant_Press", "Reload_When_Lit", "Off_After_Hold"]
     columns += [f"{slot}_KeyMode_(Key)" for slot in SLOT_NAMES]
 
     cycle_labels = unpack_cycle_labels(data)
@@ -557,7 +563,7 @@ def unpack_button_settings(data: bytes) -> pd.DataFrame:
         for btn_index, btn_id in enumerate(BUTTON_IDS):
             button_number = bank * len(BUTTON_IDS) + btn_index
             label_start = LABELS_OFFSET + button_number * LABEL_LEN
-            label, reset, instant, reload = _label(data[label_start : label_start + LABEL_LEN])
+            label, reset, instant, reload, off_after_hold = _label(data[label_start : label_start + LABEL_LEN])
             row = {
                 "Bank_Number": str(bank),
                 "Button_Identifier": btn_id,
@@ -566,6 +572,7 @@ def unpack_button_settings(data: bytes) -> pd.DataFrame:
                 "Reset_On_Bank": reset,
                 "Instant_Press": instant,
                 "Reload_When_Lit": reload,
+                "Off_After_Hold": off_after_hold,
             }
             for slot_index, slot in enumerate(SLOT_NAMES):
                 offset = (
@@ -672,7 +679,9 @@ def unpack_expression_settings(data: bytes) -> pd.DataFrame:
     # Takeover (firmware 1.18) lives in the second extension area's header
     ext = bytes(data[EXT2_OFFSET:EXT2_OFFSET + EXT2_MAP_OFFSET])
     takeover = ext[EXT2_TAKEOVER_OFFSET] if ext.startswith(EXT2_MARKER) else 0xFF
-    shows = ext[EXT2_EXP_DISPLAY_OFFSET] if ext.startswith(EXT2_MARKER) else 0xFF   # and Display (1.29)
+    shows = ext[EXT2_EXP_DISPLAY_OFFSET] if ext.startswith(EXT2_MARKER) else 0xFF
+    if shows == 0xFF:
+        shows = 0  # Erased or absent: both pedals off.
     # and the middle points (1.41)
     points = b""
     if ext.startswith(EXT2_MARKER):

@@ -10,8 +10,8 @@ The pedal's 128×64 screen tells you where you are and what is on, at a glance f
 
 What the display shows most of the time:
 
-- **Top line, left:** the bank's name, 4 characters in large letters. The large letters are capitals only: lowercase shows as capitals there, and `` ` ``, `{`, `|`, `}` and `~` as `?`; the small ones have both.
-- **Top line, right:** its info line, 8 characters in small letters.
+- **Top line, left:** the bank's name, 4 characters in large letters. The name starts two pixels farther right on the bank screen and in bank preview so its first letter is visible on panels that hide the left edge. The large letters are capitals only: lowercase shows as capitals there, and `` ` ``, `{`, `|`, `}` and `~` as `?`; the small ones have both.
+- **Top line, right:** its info line, 8 characters in small letters. A solid battery icon just above the info line, to the left of the USB MIDI activity mark, means the pedal is running on batteries. It becomes an empty outline when the power-sense reading stays below 2.28 V for two consecutive samples, one second apart. The icon disappears on USB power and when large text or a full-screen view needs the space (firmware 1.46, contributed by owmo-dev).
 - **Below:** a 2×4 grid laid out like the pedal, buttons **1 2 3 4** on the top row and **A B C D** on the bottom. Each cell shows the button's label, or its identifier when it has none.
 - **Toggles:** the cell of a toggle button is drawn inverted while the toggle is on, so the state of the whole bank shows at a glance.
 - **Ten switches:** with `Bank_Switch_Mode` at `MIDI only` and a label on Bank Down or Bank Up, the grid is 2×5, the bank switches in the fifth column, and the labels in smaller letters ([On the screen](04-banks.md#what-the-bank-switches-send)).
@@ -30,7 +30,7 @@ Some things take the screen, or part of it, for a moment and then give the bank 
 | A count-in (`Wait` `Count`) | the beats left in place of the bank's name, `IN 4` to `IN 1`, until the list goes ([On the beat](06-commands.md#on-the-beat)) |
 | MIDI coming in over USB, with `MIDI_Monitor` on | a mark in the top right corner; with `In` or `All` the message across the top line for two seconds ([MIDI monitor](#midi-monitor)) |
 | A relative CC button | the CC number and the value just sent, in place of the info line for 1.5 seconds: `CC7=69`, or `C120=127` for three digit CC numbers |
-| An expression pedal moving, with `Display` on | the value it sends, `EXP1 64`, or the pedal's number and a bar, in place of the info line until 1.5 seconds after it stops ([Its value on the display](08-expression.md#its-value-on-the-display)) |
+| An expression pedal moving, with `Display` on | the value it sends, `EXP1 64`, or a bar with the pedal number or assigning button’s label, in place of the info line until 1.5 seconds after it stops ([Its value on the display](08-expression.md#its-value-on-the-display)) |
 | A next or previous preset button | the new program's [name](#preset-names), or its number, as `PC 6` |
 | Choosing a setlist (`Setlist`) | `SETLIST 2` and the setlist's name, full screen; `NO SONGS` when it has none ([Several setlists](04-banks.md#several-setlists)) |
 | Locking or unlocking the switches | `LOCKED` or `UNLOCKED`; `LOCKED` then stays in the info line ([Locking the switches](05-buttons.md#locking-the-switches)) |

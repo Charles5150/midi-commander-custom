@@ -160,6 +160,56 @@ test("the demo's index bank: switch 1 goes to the looper bank, where it sends CC
   assert.deepEqual(seen.splice(0), ["USB b0 01 00", "DIN b0 01 00"], "a toggle: off again");
 });
 
+test("momentary toggle restoration does not replay a plain CC on the same button", async () => {
+  const sim = simWithDemo(await flashWith(packDemo([
+    "d.pop('LongPress_Settings')",  // HOME button 1 normally changes configuration on hold
+    "b = d['Button_Settings']",
+    "row = (b.Bank_Number == '0') & (b.Button_Identifier == '1')",
+    "b.loc[row, ['Momentary_Hold', 'Off_After_Hold']] = ['Y', 'Y']",
+    "b.loc[row, ['A_CommandType', 'A_Number_(PC/CC/Note)', 'A_OnValue_(CC/PB)', 'A_OffValue_(CC)']] = ['CC', '35', '127', '0']",
+    "b.loc[row, ['B_CommandType', 'B_Number_(PC/CC/Note)', 'B_OnValue_(CC/PB)', 'B_OffValue_(CC)', 'B_Toggle_(CC/PB/Note)']] = ['CC', '36', '90', '7', 'Y']",
+  ].join("\n"))));
+  const seen = watch(sim);
+  const usb = () => seen.splice(0).filter((m) => m.startsWith("USB"));
+  sim.footswitch(0, true);
+  sim.run(50);
+  assert.deepEqual(usb(), ["USB b0 23 7f", "USB b0 24 5a"]);
+  sim.run(600);
+  assert.deepEqual(usb(), []);
+  sim.footswitch(0, false);
+  sim.run(100);
+  assert.deepEqual(usb(), ["USB b0 23 00", "USB b0 24 07"]);
+});
+
+test("CC Off only after a hold uses the physical release time", async () => {
+  const sim = simWithDemo(await flashWith(packDemo([
+    "d.pop('LongPress_Settings')",  // HOME button 1 normally changes configuration on hold
+    "b = d['Button_Settings']",
+    "row = (b.Bank_Number == '0') & (b.Button_Identifier == '1')",
+    "b.loc[row, ['A_CommandType', 'A_Number_(PC/CC/Note)', 'A_OnValue_(CC/PB)', 'A_OffValue_(CC)', 'Off_After_Hold']] = ['CC', '35', '127', '0', 'Y']",
+    "b.loc[row, ['B_CommandType', 'B_Duration_(Note/PB)']] = ['Wait', '600']",
+    "b.loc[row, ['C_CommandType', 'C_Number_(PC/CC/Note)', 'C_OnValue_(CC/PB)', 'C_OffValue_(CC)']] = ['CC', '36', '90', '7']",
+    "b.loc[row, ['D_CommandType', 'D_Number_(PC/CC/Note)', 'D_Velocity_(Note)']] = ['Note', '60', '100']",
+  ].join("\n"))));
+  sim.run(10000);
+  const seen = watch(sim);
+  const usb = () => seen.splice(0).filter((m) => m.startsWith("USB"));
+  for (const ms of [40, 499, 500, 800]) {
+    sim.footswitch(0, true);
+    sim.run(5);
+    assert.deepEqual(usb(), ["USB b0 23 7f"]);
+    sim.run(ms - 5);
+    const afterWait = ["USB b0 24 5a", "USB 90 3c 64"];
+    assert.deepEqual(usb(), ms >= 600 ? afterWait : []);
+    sim.footswitch(0, false);
+    sim.run(700);
+    const expected = ms < 600 ? afterWait : [];
+    if (ms >= 500) expected.push("USB b0 23 00", "USB b0 24 07");
+    expected.push("USB 80 3c 00");  // even a quick tap must release the note
+    assert.deepEqual(usb(), expected, `released after ${ms} ms`);
+  }
+});
+
 test("instant press: the short list goes out as the button goes down, the long and double lists after (before 1.17, it waited)", async () => {
   const sim = simWithDemo(await flashWith(packDemo([
     "b = d['Button_Settings']",
@@ -250,6 +300,166 @@ test("Bank Up moves on from the index bank", async () => {
   const names = fs.readFileSync(path.join(root, "python/demo-all-features.csv"), "utf8").split(/\r?\n/)
     .map((l) => l.split(",")).filter((c) => /^\d+$/.test(c[0]) && c.length >= 2);
   assert.ok(names.some((c) => Number(c[0]) === s.bank && c[1] === s.bankName), `bank ${s.bank} is ${s.bankName} in the demo`);
+});
+
+test("If reads Bank Up and Bank Down on both press and release", async () => {
+  for (const [name, id] of [["Bank Down", 8], ["Bank Up", 9]]) {
+    const sim = simWithDemo(await flashWith(packDemo([
+      "d.pop('LongPress_Settings')", // HOME button 1 should respond immediately
+      "g = d['Global_Settings']",
+      "g.loc[g.Label == 'Bank_Jump_Step', 'Value'] = '0'",
+      "g.loc[g.Label == 'Bank_Switch_Mode', 'Value'] = 'Bank'",
+      "b = d['Button_Settings']; row = (b.Bank_Number == '0') & (b.Button_Identifier == '1')",
+      "for slot, test in [('A','Button on'), ('C','Button off')]:",
+      `    b.loc[row, [slot+'_CommandType', slot+'_KeyMode_(Key)', slot+'_Number_(PC/CC/Note)']] = ['If', test, '${name}']`,
+      "for slot, cc in [('B','45'), ('D','35')]:",
+      "    b.loc[row, [slot+'_CommandType', slot+'_Number_(PC/CC/Note)', slot+'_OnValue_(CC/PB)', slot+'_OffValue_(CC)']] = ['CC', cc, '127', '0']",
+    ].join("\n"))));
+    const seen = watch(sim);
+    const usb = () => seen.splice(0).filter((m) => m.startsWith("USB b0"));
+    tap(sim, 0);
+    assert.deepEqual(usb(), ["USB b0 23 7f", "USB b0 23 00"]);
+    sim.footswitch(id, true);
+    sim.run(40);
+    tap(sim, 0);
+    assert.deepEqual(usb(), ["USB b0 2d 7f", "USB b0 2d 00"], "already held before the long threshold");
+    sim.footswitch(0, true);
+    sim.run(40);
+    assert.deepEqual(usb(), ["USB b0 2d 7f"]);
+    sim.footswitch(id, false);
+    sim.run(40);
+    sim.footswitch(0, false);
+    sim.run(40);
+    assert.deepEqual(usb(), ["USB b0 23 00"], "release evaluates the current switch state");
+    const pedal = await Pedal.open(sim.access);
+    assert.equal((await pedal.getState()).bank, 0);
+    sim.footswitch(id, true);
+    sim.run(40);
+    sim.footswitch(0, true);
+    sim.run(40);
+    sim.footswitch(0, false);
+    sim.run(40);
+    sim.footswitch(id, false);
+    sim.run(100);
+    assert.notEqual((await pedal.getState()).bank, 0, "a quick modifier press still navigates");
+  }
+});
+
+test("bank switches step directly through pages and ignore Bank commands in their lists", async () => {
+  for (const mode of ["Page", "Page+MIDI"]) {
+    const sim = simWithDemo(await flashWith(packDemo([
+      "g = d['Global_Settings']",
+      `g.loc[g.Label == 'Bank_Switch_Mode', 'Value'] = '${mode}'`,
+      "g.loc[g.Label == 'Bank_Jump_Step', 'Value'] = '0'",
+      "g.loc[g.Label == 'Bank_Preview', 'Value'] = '0'",
+      "d['Setlist'] = d['Setlist'].iloc[:3].assign(Bank_Number=['0', '12', '31'])",
+      "d.pop('BankEnter_Settings')",
+      "s = d['BankSwitch_Settings']",
+      "s.loc[:, ['C_CommandType', 'C_KeyMode_(Key)', 'C_OnValue_(CC/PB)']] = ['Bank', 'Page', '5']",
+    ].join("\n"))));
+    const pedal = await Pedal.open(sim.access);
+    const seen = watch(sim);
+    const switchCCs = () => seen.splice(0).filter((m) => /^USB b0 5[1-4] /.test(m));
+
+    for (const [id, destination] of [[9, 12], [9, 31], [8, 12], [9, 31], [9, 0], [8, 31]]) {
+      tap(sim, id);
+      assert.equal((await pedal.getState()).bank, destination);
+      const cc = id === 9 ? "52" : "51";
+      assert.deepEqual(switchCCs(), mode === "Page+MIDI" ? [`USB b0 ${cc} 7f`, `USB b0 ${cc} 00`] : []);
+    }
+    sim.footswitch(9, true);
+    sim.run(800);
+    sim.footswitch(9, false);
+    sim.run(80);
+    assert.equal((await pedal.getState()).bank, 31, "zero jump keeps the current page");
+    assert.deepEqual(switchCCs(), mode === "Page+MIDI" ? ["USB b0 54 7f"] : []);
+  }
+});
+
+test("page preview follows bank numbers and keeps the expression assignment across pages", async () => {
+  const sim = simWithDemo(await flashWith(packDemo([
+    "g = d['Global_Settings']",
+    "for label, value in [('Bank_Switch_Mode','Page+MIDI'), ('Bank_Preview','5'), ('Setlist_Mode','N'), ('Bank_Jump_Step','2')]:",
+    "    g.loc[g.Label == label, 'Value'] = value",
+    "d.pop('BankEnter_Settings')",
+    "b = d['Button_Settings']; row = (b.Bank_Number == '31') & (b.Button_Identifier == '1')",
+    "b.loc[row, ['A_CommandType','A_Channel_(PC/CC/Note/PB)','A_Number_(PC/CC/Note)','A_OnValue_(CC/PB)','A_Toggle_(CC/PB/Note)']] = ['Exp','3','74','1','Y']",
+    "e = d['Expression_Settings']; e.loc[e.Pedal == '1', ['Auto_Button','Toe_Button','Takeover']] = ['', '', 'Jump']",
+  ].join("\n"))));
+  const pedal = await Pedal.open(sim.access);
+  const seen = watch(sim);
+  const confirm = async (from, destination) => {
+    const state = await pedal.getState();
+    assert.equal(state.bank, from);
+    assert.equal(state.preview, destination);
+    tap(sim, 3);
+    assert.equal((await pedal.getState()).bank, destination);
+    assert.ok(!seen.splice(0).some((m) => /^USB b0 5[1-4] /.test(m)), "preview skips switch MIDI");
+  };
+  const movePedal = (value) => {
+    sim.pedal(0, value);
+    sim.run(350);
+    assert.ok(seen.splice(0).some((m) => m.startsWith("USB b2 4a ")), "pedal 1 keeps channel 3, CC 74");
+  };
+  tap(sim, 8);
+  await confirm(0, 31);
+  tap(sim, 0); // engage the Exp toggle on page 31
+  tap(sim, 8);
+  await confirm(31, 30);
+  movePedal(2000);
+  sim.footswitch(9, true);
+  sim.run(800);
+  sim.footswitch(9, false);
+  sim.run(80);
+  await confirm(30, 0); // long jump of two pages returns home
+  movePedal(3000);
+  tap(sim, 8);
+  await confirm(0, 31);
+  assert.equal((await pedal.getState()).toggles[0], true);
+});
+
+test("zero bank jump keeps the current page and runs only the bank switch long list", async () => {
+  for (const [mode, preview] of [["Bank", 0], ["Bank+MIDI", 0], ["Bank+MIDI", 5]]) {
+    const sim = simWithDemo(await flashWith(packDemo([
+      "g = d['Global_Settings']",
+      "g.loc[g.Label == 'Bank_Jump_Step', 'Value'] = '0'",
+      `g.loc[g.Label == 'Bank_Switch_Mode', 'Value'] = '${mode}'`,
+      `g.loc[g.Label == 'Bank_Preview', 'Value'] = '${preview}'`,
+    ].join("\n"))));
+    sim.usbIn([0xb0, 32, 12]);              // first song, D opens its second page
+    sim.run(100);
+    tap(sim, 7);
+    const pedal = await Pedal.open(sim.access);
+    assert.equal((await pedal.getState()).bank, 31);
+    const seen = watch(sim);
+    const midi = () => seen.splice(0).filter((m) => /^USB [bc]/.test(m));
+    for (const [id, commands] of [[8, ["USB b0 53 7f"]], [9, ["USB b0 54 7f", "USB c0 00"]]]) {
+      sim.footswitch(id, true);
+      sim.run(450);
+      assert.deepEqual(midi(), []);
+      sim.run(100);
+      assert.deepEqual(midi(), mode === "Bank" ? [] : commands);
+      sim.run(1000);
+      sim.footswitch(id, false);
+      sim.run(100);
+      assert.deepEqual(midi(), [], "no repeated list, short press or page leave");
+      const state = await pedal.getState();
+      assert.equal(state.bank, 31);
+      assert.equal(state.preview, null);
+    }
+    tap(sim, 9);
+    const state = await pedal.getState();
+    assert.equal(preview ? state.preview : state.bank, 15, "tap advances one setlist entry");
+    if (preview) {
+      midi();
+      sim.footswitch(8, true);
+      sim.run(600);
+      sim.footswitch(8, false);
+      sim.run(50);
+      assert.deepEqual(midi(), ["USB b0 53 00"], "the long list runs while previewing");
+      assert.equal((await pedal.getState()).preview, 15, "the same preview stays open");
+    }
+  }
 });
 
 test("a tap waiting for its double press goes out in its own bank when the bank changes", async () => {
@@ -769,6 +979,21 @@ function holdBoth(sim) {
   sim.footswitch(9, false);
   sim.run(600);
 }
+
+test("the on-pedal editor saves and reloads a disabled bank jump", () => {
+  const sim = simWithDemo();
+  sim.run(10000);
+  holdBoth(sim);
+  tap(sim, 7);                              // D opens settings
+  for (let i = 0; i < 5; i++) tap(sim, 1);  // next field to BANKJUMP
+  for (let i = 0; i < 8; i++) tap(sim, 2);  // decrement from the demo's 8 to 0
+  tap(sim, 1);                              // moving the cursor saves the value
+  assert.equal(sim.flashNow()[0x20000 + 11], 32);
+  tap(sim, 0);                              // read it again and increase by one
+  tap(sim, 3);
+  tap(sim, 1);
+  assert.equal(sim.flashNow()[0x20000 + 11], 1);
+});
 
 test("the editor's setlist screen moves, takes out and puts in songs (before 1.23, it had none)", async () => {
   const sim = simWithDemo();
@@ -1941,6 +2166,54 @@ test("an expression pedal shows its value on the display while it moves, as a ba
   assert.ok(infoLineIs(off, "1/10>S01"), "Off: the info line as before");
 });
 
+test("Bar+Label shows the active label only on movement, across pages and after reset", async () => {
+  const sim = simWithDemo(await flashWith(packDemo([
+    "g = d['Global_Settings']",
+    "g.loc[g.Label == 'Bank_Switch_Mode', 'Value'] = 'Page+MIDI'",
+    "g.loc[g.Label == 'Bank_Preview', 'Value'] = '0'",
+    "d['Setlist'] = d['Setlist'].iloc[:2].assign(Bank_Number=['0', '31'])",
+    "d.pop('BankEnter_Settings')",
+    "e = d['Expression_Settings']",
+    "cols = ['Output', 'Takeover', 'Auto_Button', 'Toe_Button', 'Heel_Button', 'Display']",
+    "e.loc[:, cols] = ['CC', 'Jump', '', '', '', 'Bar+Label']",
+    "b = d['Button_Settings']",
+    "for switch, label, pedal in [('1', 'WAH', '1'), ('2', '', '2')]:",
+    "    row = (b.Bank_Number == '31') & (b.Button_Identifier == switch)",
+    "    b.loc[row, b.columns[2:]] = ''",
+    "    b.loc[row, ['Label', 'A_CommandType', 'A_Channel_(PC/CC/Note/PB)', 'A_Number_(PC/CC/Note)', 'A_OnValue_(CC/PB)', 'A_Toggle_(CC/PB/Note)']] = [label, 'Exp', '16', '127', pedal, 'Y']",
+  ].join("\n"))));
+  const move = (pedal, value) => { sim.pedal(pedal, value); sim.run(350); };
+  sim.run(10000);
+  move(0, 1300);
+  assert.ok(textAt(sim, 50, 6, "EXP1"));
+  move(1, 1300);
+  assert.ok(textAt(sim, 50, 6, "EXP2"));
+
+  tap(sim, 9);                                // open the assignment page
+  sim.run(2000);                              // the previous pedal readout has expired
+  const seen = watch(sim);
+  tap(sim, 0);
+  assert.ok(!textAt(sim, 50, 6, "WAH"), "stationary selection leaves the bar hidden");
+  assert.ok(!seen.some(m => m.startsWith("USB bf 7f ")), "selection sends no pedal CC");
+  tap(sim, 1);
+  assert.ok(!textAt(sim, 50, 6, "EXP2"), "stationary unnamed assignment");
+  move(1, 2500);
+  assert.ok(textAt(sim, 50, 6, "EXP2"), "unnamed assignment on movement");
+  tap(sim, 9);                                // return to the home page
+  move(0, 2500);
+  assert.ok(seen.some(m => m.startsWith("USB bf 7f ")), "the new target receives the movement");
+  assert.ok(textAt(sim, 50, 6, "WAH"), "pedal 1 kept its own label");
+  assert.ok(lit(sim, 74, 11) && lit(sim, 127, 11), "the bar starts after the label");
+  sim.run(2000);
+  assert.ok(!textAt(sim, 50, 6, "WAH"), "the readout expires");
+
+  tap(sim, 9);
+  tap(sim, 0);
+  assert.ok(!textAt(sim, 50, 6, "EXP1"), "stationary reset leaves the bar hidden");
+  move(0, 1300);
+  assert.ok(textAt(sim, 50, 6, "EXP1"), "next movement shows the default label");
+});
+
 test("a value inside a stored SysEx, with its Roland checksum, from a press, a toggle, a CCInc and a pedal (1.30)", async () => {
   // On DIN: the simulator keeps USB SysEx for the pedal's own answers
   // The demo's string 3, a Boss style write: 41 00 00 00 00 33 12, address 60 00 06 39, VV, CS
@@ -2100,17 +2373,33 @@ test("Gig_View has the gig view on from power on", async () => {
 });
 
 // Text in the 11x18 font with its top left corner at x, y
-function largeTextAt(sim, x, y, text) {
+function largeTextAt(sim, x, y, text, inverted = false) {
   for (let i = 0; i < text.length; i++) {
     for (let row = 0; row < 18; row++) {
       for (let c = 0; c < 11; c++) {
         const want = Boolean((font11x18[(text.charCodeAt(i) - 32) * 18 + row] << c) & 0x8000);
-        if (lit(sim, x + i * 11 + c, y + row) !== want) return false;
+        if (lit(sim, x + i * 11 + c, y + row) !== (inverted ? !want : want)) return false;
       }
     }
   }
   return true;
 }
+
+test("the bank name is inset on the bank screen and in preview regardless of the stored offset bit", async () => {
+  const packed = packDemo([
+    "b = d['Bank_Naming']; b.loc[b.Bank_Number == '0', 'Bank_Name_Large'] = 'Quad'",
+    "g = d['Global_Settings']; g.loc[g.Label == 'Bank_Preview', 'Value'] = '5'",
+  ].join("\n"));
+  for (const bit of [0, 0x40]) {
+    packed.image[46] = (packed.image[46] & ~0x40) | bit;
+    const sim = simWithDemo(await flashWith(packed));
+    sim.run(10000);
+    assert.ok(largeTextAt(sim, 2, 0, "QUAD"));
+    assert.ok(infoLineIs(sim, "1/10>S01"));
+    tap(sim, 9);
+    assert.ok(largeTextAt(sim, 3, 1, "S01 ", true));
+  }
+});
 
 test("A+B goes on to the demo's second setlist, named, from its first song, and the pedal keeps it through a restart (before 1.33, one setlist)", async () => {
   const sim = simWithDemo();
@@ -2213,6 +2502,54 @@ async function monitorSim(monitor, gig = "N") {
 
 // The MIDI monitor's mark, in the top right corner
 const markIs = (sim, on) => [0, 1, 2].every((y) => [124, 125, 126, 127].every((x) => lit(sim, x, y) === on));
+
+test("two-state battery indicator tracks the warning and USB thresholds and shares the header with the MIDI mark", async () => {
+  const sim = await monitorSim("In");
+  const pixels = () => Array.from(sim.screen().slice(111, 123), col => col & 31);
+  const hidden = Array(12).fill(0);
+  const low = [31, ...Array(9).fill(17), 31, 14];
+  const normal = [...Array(11).fill(31), 14];
+  function supply(cv) {
+    sim.e.sim_set_supply_cv(cv);
+    sim.run(2100);
+  }
+
+  assert.deepEqual(pixels(), hidden, "USB power at startup");
+  for (const [cv, expected] of [[228, normal], [227, low], [200, low], [228, normal], [304, normal]]) {
+    supply(cv);
+    assert.deepEqual(pixels(), expected, cv + " centivolts");
+  }
+  sim.e.sim_set_supply_cv(227);
+  sim.run(1000);
+  assert.deepEqual(pixels(), normal, "one low sample does not trigger the warning");
+  supply(304);
+  sim.usbIn([0xb2, 7, 100]);
+  sim.run(20);
+  assert.ok(markIs(sim, true));
+  assert.deepEqual(pixels(), normal);
+  sim.run(200);
+  assert.ok(markIs(sim, false));
+  assert.deepEqual(pixels(), normal);
+  supply(305);
+  assert.deepEqual(pixels(), hidden);
+  supply(238);
+  assert.deepEqual(pixels(), normal, "back on battery");
+
+  // A short name in whole-line large text reserves the header, even where it is blank.
+  sim.usbIn([0xf0, 0x7d, 0x48, 2, 1, 65, 0xf7]);
+  sim.run(100);
+  supply(218);
+  assert.deepEqual(pixels(), hidden);
+  sim.usbIn([0xf0, 0x7d, 0x48, 2, 1, 0xf7]);
+  sim.run(100);
+  assert.deepEqual(pixels(), low);
+
+  const gig = await monitorSim("Off", "Y");
+  const before = Uint8Array.from(gig.screen());
+  gig.e.sim_set_supply_cv(248);
+  gig.run(2100);
+  assert.deepEqual(gig.screen(), before, "battery sampling leaves the gig view intact");
+});
 
 test("MIDI_Monitor: a mark as MIDI comes in over USB, and the last message received or sent (before 1.35, nothing showed)", async () => {
   const sim = await monitorSim("In");

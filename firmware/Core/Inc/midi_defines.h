@@ -216,7 +216,11 @@
 #define IF_VALUE_GE		(5)
 #define IF_BANK			(6)	// byte 3 is the bank the pedal must be on
 #define IF_NOT_BANK		(7)
-#define IF_COUNT		(8)
+#define IF_BANK_UP_HELD		(8)	// live switch tests use only the test byte
+#define IF_BANK_UP_RELEASED	(9)
+#define IF_BANK_DOWN_HELD	(10)
+#define IF_BANK_DOWN_RELEASED	(11)
+#define IF_COUNT		(12)
 // Macro: same empty command type, low nibble 13. Runs another button's command
 // list in place, so a sequence wanted in many banks is stored once and called
 // with four bytes wherever it is needed. Byte 1 is the bank 0-31 (its top bit
@@ -366,6 +370,7 @@
 #define GLOBAL_SETTINGS_LED_BRIGHTNESS (9)		// Lit LED brightness in percent (0xFF = 100)
 #define GLOBAL_SETTINGS_LED_REST_BRIGHTNESS (10)	// Brightness of LEDs lit at rest by Reverse/AlwaysOn (0xFF = 100)
 #define GLOBAL_SETTINGS_BANK_JUMP_STEP (11)	// Banks skipped by a long press on Bank Up/Down (0/0xFF = 8)
+#define BANK_JUMP_DISABLED (32)	// explicit zero in the configurator
 #define GLOBAL_SETTINGS_BANK_CHANGE_MODE (12)	// BANK_CHANGE_: off, a bank by Program Change or Control Change, or a setlist song
 #define GLOBAL_SETTINGS_BANK_CHANGE_CHANNEL (13)	// 0 = any channel, 1-16 = that channel only
 #define GLOBAL_SETTINGS_BANK_CHANGE_CC (14)	// CC number when the mode is Control Change
@@ -393,7 +398,7 @@
 #define TWO_WAY_GT1000		(2)	// a Boss GT-1000 or GT-1000CORE (GT1000_Mode)
 #define GLOBAL_SETTINGS_GLOBAL_BANK (44)	// 1-32 = that bank holds the global buttons, 0 = none
 #define GLOBAL_SETTINGS_COMBO (45)		// Two switch window in 10 ms units (0/0xFF = 80 ms)
-#define GLOBAL_SETTINGS_BANNER (46)		// bits: BANNER_SPEED_MASK, GIG_VIEW_ON, MIDI_MONITOR_MASK, SILENT_WAKE; 0xFF = none
+#define GLOBAL_SETTINGS_BANNER (46)		// bits: BANNER_SPEED_MASK, GIG_VIEW_ON, MIDI_MONITOR_MASK, SILENT_WAKE; bit 6 unused; 0xFF = none
 #define BANNER_SPEED_MASK	(0x03)	// power on banner: 0 off, 1 slow, 2 normal, 3 fast
 #define GIG_VIEW_ON		(0x04)	// the gig view from power on (Gig_View, 1.32)
 #define MIDI_MONITOR_SHIFT	(3)	// what the display shows of MIDI (MIDI_Monitor, 1.35): MONITOR_
@@ -411,6 +416,9 @@
 #define BANK_SWITCH_BANK_ONLY	(0)	// change bank, send nothing (the original behaviour)
 #define BANK_SWITCH_BANK_MIDI	(1)	// change bank and send the switch's commands
 #define BANK_SWITCH_MIDI_ONLY	(2)	// send the commands only, never change bank
+
+#define BANK_SWITCH_PAGE_ONLY	(3)	// step through banks as pages
+#define BANK_SWITCH_PAGE_MIDI	(4)	// step through pages and run the switch's commands
 
 #define REMOTE_OFF		(0)
 #define REMOTE_CC		(1)

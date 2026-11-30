@@ -151,6 +151,22 @@ La opción es el bit 7 del byte de modo de LED del botón, que las configuracion
 
 </details>
 
+## Off solo tras mantener
+
+Un botón de CC normal envía su valor On al pisar y su valor Off al soltar. Para un aparato que ya se engancha solo, o un looper que solo quiere el On, un toque debería enviar el On y nada más, mientras que una pulsación mantenida un momento sigue avisando de cuándo acaba.
+
+Marca **Send Off only after a hold** (`Off_After_Hold` `Y`) en ese botón. Actúa sobre los comandos CC de su lista de pulsación corta que no son toggle: con On 127 y Off 0, un toque envía 127 una sola vez, y una pulsación mantenida al menos `Long_Press_ms` envía 127 al pisar y 0 al soltar. Llegar al umbral no envía nada por sí solo. Un CC sin valor Off no lo envía nunca, mantenido o no. Las listas de pulsación larga y doble conservan sus tiempos habituales.
+
+Con **Momentary when held** en el mismo botón, una pulsación mantenida que devuelve el toggle a como estaba no vuelve a enviar el On de los CC normales.
+
+*Firmware 1.46 o posterior; un firmware anterior ignora la opción y envía el Off cada vez que se suelta. Aportado por owmo-dev.*
+
+<details><summary>Por dentro</summary>
+
+La opción es el bit 7 del cuarto carácter de la etiqueta, igual que `Reset_On_Bank`, `Instant_Press` y `Reload_When_Lit` usan los tres primeros.
+
+</details>
+
 ## Reiniciar al cambiar de banco
 
 Cada banco guarda sus botones como los dejaste: pasas a la siguiente canción, vuelves, y lo que estaba encendido sigue encendido. Eso le va bien a una puerta de ruido, pero no a un boost que solo querías para un solo.
@@ -331,6 +347,7 @@ Una fila por botón, 256 filas en orden de banco y, dentro de cada banco, en el 
 - `Reset_On_Bank`: `Y` para un botón que vuelve a apagado al salir de su banco (mira [Reiniciar al cambiar de banco](#reiniciar-al-cambiar-de-banco)); vacío o `N` si no.
 - `Instant_Press`: `Y` para un botón cuya pulsación corta sale al pisarlo aunque tenga lista de pulsación larga o doble (mira [Pulsación al instante](#pulsación-al-instante)); vacío o `N` si no. Se guarda en el bit 7 del segundo carácter de la etiqueta.
 - `Reload_When_Lit`: `Y` para un botón toggle que, pisado mientras está encendido, vuelve a enviar su lista y sigue encendido (mira [Recargar al pisarlo encendido](#recargar-al-pisarlo-encendido)); vacío o `N` si no. Se guarda en el bit 7 del tercer carácter de la etiqueta.
+- `Off_After_Hold`: `Y` para un botón cuyos CC normales envían su valor Off solo tras una pulsación mantenida más de `Long_Press_ms` (mira [Off solo tras mantener](#off-solo-tras-mantener)); vacío o `N` si no. Se guarda en el bit 7 del cuarto carácter de la etiqueta.
 - Diez casillas de comandos, con los prefijos `A_` a `J_`, cada una con los campos de [Comandos](06-commands.md#campos-de-un-comando).
 
 Las filas son opcionales aquí y en `Bank_Naming`: una configuración que solo define los primeros bancos, incluida una escrita para el firmware de 8 bancos, se flashea tal cual y deja vacíos los demás. El configurador siempre muestra los 32 bancos y los escribe todos al guardar.

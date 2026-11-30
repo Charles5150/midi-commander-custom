@@ -763,18 +763,15 @@ function renderBanks(main) {
 function renderGlobal(main) {
   const sec = section("Global_Settings");
   const { globalGroups, globalFields } = state.schema;
-  const known = new Set(globalGroups.flatMap(([, items]) => items.map(([l]) => l)));
   const rowFor = (label) => {
     let row = sec.rows.find((r) => r[0] === label);
     if (!row) { row = [label, ""]; sec.rows.push(row); }
     return row;
   };
   const present = new Set(sec.rows.map((r) => r[0]));
-  const others = [...present].filter((l) => !known.has(l));
-  const groups = [...globalGroups, ...(others.length ? [["Other", others.map((l) => [l, l, ""])]] : [])];
-  main.append(h("div", { class: "global" }, groups.map(([group, items]) => h("section", { class: "card" },
+  main.append(h("div", { class: "global" }, globalGroups.map(([group, items]) => h("section", { class: "card" },
     h("h3", {}, group),
-    items.filter(([label]) => present.has(label) || group !== "Other").map(([label, name, hint]) => {
+    items.map(([label, name, hint]) => {
       const spec = globalFields[label] || { kind: "text", max: 64 };
       const row = present.has(label) ? rowFor(label) : null;
       const ctl = fieldControl(spec, () => (row ? row[1] : ""), (v) => { const r = rowFor(label); if (r[1] !== v) { r[1] = v; changed(); } });
@@ -825,7 +822,7 @@ function renderExpression(main) {
 
 // --- Bank switches -------------------------------------------------------------
 function renderBankSwitch(main) {
-  main.append(h("p", { class: "hint" }, "What Bank Down and Bank Up send when Bank switches (Global) is Bank+MIDI or MIDI only. With MIDI only, a label on the short press puts the switch on the screen, five cells to a row, and Momentary when held sends the short list as the switch goes down and lets it go on release: a toggle held goes back as it was (firmware 1.42; not with a long press list)."));
+  main.append(h("p", { class: "hint" }, "Page and Page+MIDI step through banks as pages in bank or setlist order. Bank+MIDI, Page+MIDI and MIDI only run these switch commands. All modes ignore Bank commands in these lists. With MIDI only, a label on the short press puts the switch on the screen, five cells to a row, and Momentary when held sends the short list as the switch goes down and lets it go on release: a toggle held goes back as it was (firmware 1.42; not with a long press list)."));
   for (const [sw, press] of [["Down", "Short"], ["Down", "Long"], ["Up", "Short"], ["Up", "Long"]]) {
     const r = rowOf("BankSwitch_Settings", { Switch: sw, Press: press });
     const label = press === "Short"

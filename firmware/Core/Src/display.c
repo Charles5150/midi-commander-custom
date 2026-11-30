@@ -68,9 +68,9 @@
 #define LABEL_FONT	Font_7x10
 #define LABEL_CHAR_W	(7)
 #define SCREEN_SHOWN_W	(128)	// the buffer is 130 wide, the glass shows 128
+#define BANK_NAME_X     (2)     // some panels hide the leftmost columns
 #define NAME_W		(44)	// 4 large chars
 #define INFO_X		(50)
-#define PEDAL_BAR_X	(60)	// an expression pedal's bar, after its number
 #define CELL10_W	(25)	// five cells to a row
 #define CELL10_X	(1)	// the 125 px they take, in the middle
 #define LABEL10_FONT	Font_6x8
@@ -103,7 +103,8 @@ static uint8_t overlay_bar = 0xFF;
 // A pedal's value waiting for the screen to be free (1.29): pedal + 1, 0 none
 static uint8_t pedal_pending = 0;
 static uint8_t pedal_value;
-static bool pedal_bar;
+static uint8_t pedal_mode;
+static const uint8_t *pedal_label;
 static uint32_t pedal_tick;
 
 /*
@@ -121,6 +122,10 @@ static uint32_t pedal_tick;
 static volatile uint32_t monitor_msg = 0;
 static volatile uint32_t monitor_in_tick;
 static volatile uint8_t monitor_in_seen = 0;
+// The 12x5 battery fits above the info text with a pixel before the MIDI mark.
+#define BATTERY_X       (MARK_X - 13)
+enum { BATTERY_HIDDEN, BATTERY_NORMAL, BATTERY_LOW };
+static uint8_t battery_state;
 static uint8_t mark_shown = 0;	// as the buffer has it
 
 /*
@@ -285,6 +290,39 @@ void display_setConfigName(void){
 
 static void fill_rect(uint8_t x, uint8_t y, uint8_t w, uint8_t h, SSD1306_COLOR color){
 	ssd1306_FillRect(x, y, w, h, color);
+}
+
+static void draw_battery(void){
+	if(battery_state == BATTERY_HIDDEN) return;
+	fill_rect(BATTERY_X, 0, 11, 5, White);
+	fill_rect(BATTERY_X + 11, 1, 1, 3, White);
+	if(battery_state == BATTERY_LOW) fill_rect(BATTERY_X + 1, 1, 9, 3, Black);
+}
+
+// Stock firmware uses PA1 relative to the internal 1.20 V reference for the
+// icon. Two matching readings keep noise near a threshold from flashing it.
+static bool battery_changed(void){
+	static uint32_t last_sample;
+	static uint8_t previous;
+	uint32_t now = HAL_GetTick();
+	if(now - last_sample < 1000) return false;
+	last_sample = now;
+
+	uint32_t pin, ref;
+	bool ok = adc_sample(ADC_CHANNEL_1, &pin) && adc_sample(ADC_CHANNEL_VREFINT, &ref);
+	adc_stop();
+	if(!ok || !ref) return false;
+	// On PA1, 3.05 V marks USB and below 2.28 V the stock gauge has at most one bar.
+	uint32_t cv = 120 * pin / ref;
+	uint8_t state = BATTERY_HIDDEN;
+	if(cv < 305) state = cv < 228 ? BATTERY_LOW : BATTERY_NORMAL;
+	if(state != previous){
+		previous = state;
+		return false;
+	}
+	if(state == battery_state) return false;
+	battery_state = state;
+	return true;
 }
 
 // Over for good: the bank screen comes back, its long texts scrolling
@@ -634,6 +672,7 @@ static void draw_top(uint8_t bank, uint8_t over_place, const char *override){
 		draw_text(0, 0, SCREEN_SHOWN_W, text[DISPLAY_TEXT_LINE_LARGE], Font_11x18);
 		return;
 	}
+	draw_battery();
 	if(text[DISPLAY_TEXT_LINE_SMALL][0]){
 		draw_text(0, 6, SCREEN_SHOWN_W, text[DISPLAY_TEXT_LINE_SMALL], Font_7x10);
 		return;
@@ -641,13 +680,12 @@ static void draw_top(uint8_t bank, uint8_t over_place, const char *override){
 
 	// Bank name, large 4 chars then small 8 chars on the same line
 	char own[9];
-	ssd1306_SetCursor(0, 0);
-	if(text[DISPLAY_TEXT_NAME][0]){
-		draw_text(0, 0, NAME_W, text[DISPLAY_TEXT_NAME], Font_11x18);
-	} else {
+	const char *name = text[DISPLAY_TEXT_NAME];
+	if(!name[0]){
 		bank_text(bank, false, own);
-		ssd1306_WriteString(own, Font_11x18, White);
+		name = own;
 	}
+	draw_text(BANK_NAME_X, 0, NAME_W, name, Font_11x18);
 	ssd1306_SetCursor(INFO_X, 6);
 	if(text[DISPLAY_TEXT_INFO][0]){
 		draw_text(INFO_X, 6, SCREEN_SHOWN_W - INFO_X, text[DISPLAY_TEXT_INFO], Font_7x10);
@@ -865,6 +903,7 @@ void display_preview(uint8_t bankNumber){
 static void draw_preview(void){
 	refresh_pending = 0;
 	const uint8_t *pString;
+	uint8_t name_x = 1;
 	char direct[20];	// 4 large, 8 small
 	if(preview_bank & PREVIEW_DIRECT){
 		uint8_t first = (uint8_t)(((preview_bank & 0x7F) - 1) * DIRECT_GROUP);
@@ -874,6 +913,7 @@ static void draw_preview(void){
 	} else {
 		// Its own texts, live values filled in and padded to their places
 		char text[9];
+		name_x += BANK_NAME_X;
 		bank_text(preview_bank, false, text);
 		snprintf(direct, sizeof(direct), "%-4s", text);
 		bank_text(preview_bank, true, text);
@@ -882,7 +922,7 @@ static void draw_preview(void){
 	}
 	ssd1306_Fill(Black);
 	fill_rect(0, 0, SSD1306_WIDTH, ROW_TOP_Y - 3, White);
-	ssd1306_SetCursor(1, 1);
+	ssd1306_SetCursor(name_x, 1);
 	for(int i=0; i<4; i++){
 		ssd1306_WriteChar((char)pString[i], Font_11x18, Black);
 	}
@@ -1061,6 +1101,7 @@ static void draw_overlay(void){
 	}
 	if(overlay_wide){
 		fill_rect(0, 0, SSD1306_WIDTH, ROW_TOP_Y - 1, Black);
+		draw_battery();
 		ssd1306_SetCursor(0, 6);
 	} else {
 		fill_rect(50, 6, SSD1306_WIDTH - 50, 10, Black);
@@ -1068,9 +1109,10 @@ static void draw_overlay(void){
 	}
 	ssd1306_WriteString(overlay_msg, Font_7x10, White);
 	if(overlay_bar != 0xFF){
-		// A frame from the pedal's number to the edge, filled up to the value
-		ssd1306_DrawRectangle(PEDAL_BAR_X, 7, SCREEN_SHOWN_W - 1, 15, White);
-		fill_rect(PEDAL_BAR_X + 2, 9, (uint8_t)(overlay_bar * (SCREEN_SHOWN_W - PEDAL_BAR_X - 4) / 127U), 5, White);
+		uint8_t x = (uint8_t)(INFO_X + strlen(overlay_msg) * Font_7x10.FontWidth + 3);
+		// Leave a gap between the label and the bar.
+		ssd1306_DrawRectangle(x, 7, SCREEN_SHOWN_W - 1, 15, White);
+		fill_rect(x + 2, 9, (uint8_t)(overlay_bar * (SCREEN_SHOWN_W - x - 4) / 127U), 5, White);
 	}
 	mark_put();
 	ssd1306_UpdateScreen();
@@ -1226,9 +1268,10 @@ void display_show_cc(uint8_t cc, uint8_t value){
  * The value is only noted here; display_task draws the latest one once the
  * last screen has gone out, so a sweep never waits on the display.
  */
-void display_show_pedal(uint8_t pedal, uint8_t value, bool bar){
+void display_show_pedal(uint8_t pedal, uint8_t value, uint8_t mode, const uint8_t *label){
 	pedal_value = value;
-	pedal_bar = bar;
+	pedal_mode = mode;
+	pedal_label = label;
 	pedal_tick = HAL_GetTick();
 	pedal_pending = (uint8_t)(pedal + 1U);
 }
@@ -1239,12 +1282,16 @@ static void draw_pedal(void){
 	pedal_pending = 0;
 	// Kept waiting by the tuner or the banner: gone by now
 	if(HAL_GetTick() - pedal_tick > OVERLAY_MS) return;
-	if(pedal_bar){
+	if(pedal_mode == EXP_DISPLAY_DETAILS){
+		msg[0] = 0;
+		if(pedal_label) label_text(pedal_label, msg);
+		if(!msg[0]) snprintf(msg, sizeof(msg), "EXP%u", (unsigned)(pedal + 1U));
+	} else if(pedal_mode == EXP_DISPLAY_BAR){
 		snprintf(msg, sizeof(msg), "%u", (unsigned)(pedal + 1U));
 	} else {
 		snprintf(msg, sizeof(msg), "EXP%u %u", (unsigned)(pedal + 1U), (unsigned)pedal_value);
 	}
-	show_readout(msg, pedal_bar ? pedal_value : 0xFF);
+	show_readout(msg, pedal_mode >= EXP_DISPLAY_BAR ? pedal_value : 0xFF);
 }
 
 // A relative PC's program: by its preset name when it has one (1.20)
@@ -1488,6 +1535,7 @@ void display_task(void){
 		if(refresh_pending) draw_preview();
 		return;
 	}
+	if(battery_changed()) refresh_pending = 1;
 	// The mark comes and goes on its own, the rest of the screen as it is
 	if(!refresh_pending && !notice_up() && mark_wanted() != mark_shown){
 		mark_shown = !mark_shown;

@@ -10,8 +10,8 @@ La pantalla de 128×64 de la pedalera te dice dónde estás y qué está encendi
 
 Lo que muestra la pantalla casi todo el tiempo:
 
-- **Línea de arriba, a la izquierda:** el nombre del banco, 4 caracteres en letra grande. La letra grande solo tiene mayúsculas: las minúsculas salen ahí como mayúsculas, y `` ` ``, `{`, `|`, `}` y `~` como `?`; la pequeña tiene las dos.
-- **Línea de arriba, a la derecha:** su línea de información, 8 caracteres en letra pequeña.
+- **Línea de arriba, a la izquierda:** el nombre del banco, 4 caracteres en letra grande. El nombre se desplaza dos píxeles a la derecha en la pantalla del banco y en la vista previa para que se vea la primera letra en los paneles que ocultan el borde izquierdo. La letra grande solo tiene mayúsculas: las minúsculas salen ahí como mayúsculas, y `` ` ``, `{`, `|`, `}` y `~` como `?`; la pequeña tiene las dos.
+- **Línea de arriba, a la derecha:** su línea de información, 8 caracteres en letra pequeña. Un icono de batería relleno, justo encima de la línea de información y a la izquierda de la marca de actividad MIDI por USB, indica que el pedal funciona con pilas. Si la tensión medida es inferior a 2,28 V en dos lecturas consecutivas, separadas por un segundo, solo se muestra el contorno. El icono desaparece al alimentar el pedal por USB o cuando el texto grande o una vista a pantalla completa necesita ese espacio (firmware 1.46, aportado por owmo-dev).
 - **Debajo:** una rejilla de 2×4 colocada como la pedalera, con los botones **1 2 3 4** en la fila de arriba y **A B C D** en la de abajo. Cada casilla muestra la etiqueta del botón, o su identificador si no tiene.
 - **Toggles:** la casilla de un toggle se dibuja invertida mientras está encendido, así que el estado de todo el banco se ve de un vistazo.
 - **Diez pulsadores:** con `Bank_Switch_Mode` en `MIDI only` y una etiqueta en Bank Down o Bank Up, la rejilla es de 2×5, con los pulsadores de banco en la quinta columna y las etiquetas en letra más pequeña ([En la pantalla](04-banks.md#lo-que-envían-los-pulsadores-de-banco)).
@@ -30,7 +30,7 @@ Algunas cosas ocupan la pantalla, o parte de ella, un momento y luego devuelven 
 | Una cuenta atrás (`Wait` `Count`) | los tiempos que faltan en lugar del nombre del banco, de `IN 4` a `IN 1`, hasta que sale la lista ([A tiempo](06-commands.md#a-tiempo)) |
 | MIDI que entra por USB, con `MIDI_Monitor` activado | una marca en la esquina de arriba a la derecha; con `In` o `All`, el mensaje en toda la línea de arriba durante dos segundos ([Monitor MIDI](#monitor-midi)) |
 | Un botón de CC relativo | el número de CC y el valor que se acaba de enviar, en lugar de la línea de información durante 1,5 segundos: `CC7=69`, o `C120=127` para números de CC de tres cifras |
-| Un pedal de expresión moviéndose, con `Display` activado | el valor que envía, `EXP1 64`, o el número del pedal y una barra, en lugar de la línea de información hasta 1,5 segundos después de pararse ([Su valor en la pantalla](08-expression.md#su-valor-en-la-pantalla)) |
+| Un pedal de expresión moviéndose, con `Display` activado | el valor que envía, `EXP1 64`, o una barra con el número del pedal o la etiqueta del botón que asignó el destino, en lugar de la línea de información hasta 1,5 segundos después de pararse ([Su valor en la pantalla](08-expression.md#su-valor-en-la-pantalla)) |
 | Un botón de preset siguiente o anterior | el [nombre](#nombres-de-preset) del nuevo programa, o su número, como `PC 6` |
 | Al elegir un setlist (`Setlist`) | `SETLIST 2` y el nombre del setlist, a pantalla completa; `NO SONGS` si no tiene canciones ([Varios setlists](04-banks.md#varios-setlists)) |
 | Al bloquear o desbloquear los pulsadores | `LOCKED` o `UNLOCKED`; luego `LOCKED` se queda en la línea de información ([Bloquear los pulsadores](05-buttons.md#bloquear-los-pulsadores)) |

@@ -151,6 +151,22 @@ The option is bit 7 of the button's LED mode byte, which configurations have alw
 
 </details>
 
+## Off only after a hold
+
+A plain CC button sends its On value as it goes down and its Off value as it comes up. For a device that latches on its own, or a looper that only wants the On, a tap should send the On and nothing more, while a press held for a moment still says when it ends.
+
+Tick **Send Off only after a hold** (`Off_After_Hold` `Y`) on such a button. It works on the CC commands of its short press list that are not toggles: with On 127 and Off 0, a tap sends 127 once, and a press held at least `Long_Press_ms` sends 127 as it goes down and 0 as it comes up. Reaching the threshold sends nothing by itself. A CC with no Off value never sends one, held or not. The long and double press lists keep their usual timing.
+
+With **Momentary when held** on the same button, a held press that puts the toggle back as it was does not send the plain CCs' On again.
+
+*Firmware 1.46 or later; older firmware ignores the option and sends the Off on every release. Contributed by owmo-dev.*
+
+<details><summary>Under the hood</summary>
+
+The option is bit 7 of the label's fourth character, the way `Reset_On_Bank`, `Instant_Press` and `Reload_When_Lit` use the first three.
+
+</details>
+
 ## Reset on bank change
 
 Each bank keeps its buttons as you left them: go to the next song and come back, and what was on is still on. That suits a noise gate, but not a boost you only wanted for one solo.
@@ -331,6 +347,7 @@ One row per button, 256 rows in bank order and, within a bank, in the order `1, 
 - `Reset_On_Bank`: `Y` for a button that goes back to off when its bank is left (see [Reset on bank change](#reset-on-bank-change)); empty or `N` otherwise.
 - `Instant_Press`: `Y` for a button whose short press goes out as it is pressed even with a long or double press list (see [Press at once](#press-at-once)); empty or `N` otherwise. Kept in bit 7 of the label's second character.
 - `Reload_When_Lit`: `Y` for a toggle button that, pressed while lit, sends its list again and stays lit (see [Reload when lit](#reload-when-lit)); empty or `N` otherwise. Kept in bit 7 of the label's third character.
+- `Off_After_Hold`: `Y` for a button whose plain CCs send their Off value only after a press held past `Long_Press_ms` (see [Off only after a hold](#off-only-after-a-hold)); empty or `N` otherwise. Kept in bit 7 of the label's fourth character.
 - Ten command slots, prefixed `A_` to `J_`, each with the fields in [Commands](06-commands.md#command-fields).
 
 Rows are optional here and in `Bank_Naming`: a configuration that only defines the first few banks, including one written for the 8 bank firmware, flashes unchanged and leaves the rest empty. The configurator always shows all 32 banks and writes them all when you save.

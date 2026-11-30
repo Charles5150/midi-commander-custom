@@ -94,9 +94,6 @@ static struct {
 	uint8_t top;			// the first line shown
 	uint8_t cmd[MIDI_ROM_CMD_SIZE];
 	uint8_t label[BUTTON_LABEL_LEN];
-	uint8_t label_reset;	// LABEL_RESET_BIT of the stored label, kept as it was
-	uint8_t label_instant;	// and LABEL_INSTANT_BIT
-	uint8_t label_reload;	// and LABEL_RELOAD_BIT
 	bool cmd_dirty, label_dirty, set_dirty, list_dirty;
 	uint8_t setting;		// the setting the cursor is on
 	uint8_t set_value;		// being edited
@@ -412,7 +409,7 @@ static const setting_t settings[] = {
 	{"COMBO",    GLOBAL_SETTINGS_COMBO,               S_MS,     2,    25, 8,   true,  NULL},
 	{"BRIGHT",   GLOBAL_SETTINGS_LED_BRIGHTNESS,      S_PCT,    1,   100, 100, true,  NULL},
 	{"RESTBRIG", GLOBAL_SETTINGS_LED_REST_BRIGHTNESS, S_PCT,    1,   100, 100, true,  NULL},
-	{"BANKJUMP", GLOBAL_SETTINGS_BANK_JUMP_STEP,      S_NUM,    1,    31, 8,   true,  NULL},
+	{"BANKJUMP", GLOBAL_SETTINGS_BANK_JUMP_STEP,      S_NUM,    0,    31, 8,   true,  NULL},
 	{"SLEEP",    GLOBAL_SETTINGS_SLEEP_AFTER_MIN,     S_MIN,    0,    60, 0,   false, NULL},
 	{"GLOBCHAN", GLOBAL_SETTINGS_GLOBAL_CHANNEL,      S_CHAN,   0,    16, 0,   false, NULL},
 	{"GLOBBANK", GLOBAL_SETTINGS_GLOBAL_BANK,         S_NUM,    0,    32, 0,   false, NULL},
@@ -438,6 +435,7 @@ static const setting_t settings[] = {
 
 // What a stored byte really means, an unset one standing for its default
 static uint8_t setting_value(const setting_t *s){
+	if(s->byte == GLOBAL_SETTINGS_BANK_JUMP_STEP) return sw_bank_jump_step();
 	uint8_t v = pGlobalSettings[s->byte];
 	if(s->kind == S_FLAG) return (v == 0xFF) ? 0 : (uint8_t)((v & s->lo) / (s->lo & -s->lo));
 	if(v == 0xFF) return s->def;
@@ -491,16 +489,19 @@ static void save(void){
 	}
 	if(ed.label_dirty){
 		uint8_t label[BUTTON_LABEL_LEN];
-		memcpy(label, ed.label, BUTTON_LABEL_LEN);
-		label[0] |= ed.label_reset;
-		label[1] |= ed.label_instant;
-		label[2] |= ed.label_reload;
-		wrote |= flash_settings_patch(label_ptr(), label, BUTTON_LABEL_LEN);
+		uint8_t *stored = label_ptr();
+		for(uint8_t i=0; i<BUTTON_LABEL_LEN; i++){
+			// Editing the visible text preserves each character's option bit.
+			uint8_t flag = stored[i] == 0xFF ? 0 : (stored[i] & LABEL_OPTION_BIT);
+			label[i] = ed.label[i] | flag;
+		}
+		wrote |= flash_settings_patch(stored, label, BUTTON_LABEL_LEN);
 		ed.label_dirty = false;
 	}
 	if(ed.set_dirty){
 		const setting_t *s = &settings[ed.setting];
 		uint8_t v = ed.set_value;
+		if(s->byte == GLOBAL_SETTINGS_BANK_JUMP_STEP && v == 0) v = BANK_JUMP_DISABLED;
 		if(s->kind == S_FLAG){
 			uint8_t was = pGlobalSettings[s->byte];
 			if(was == 0xFF) was = 0;
@@ -547,9 +548,6 @@ static void load_cmd(void){
 
 static void load_label(void){
 	const uint8_t *l = label_ptr();
-	ed.label_reset = (l[0] == 0xFF) ? 0 : (l[0] & LABEL_RESET_BIT);
-	ed.label_instant = (l[1] == 0xFF) ? 0 : (l[1] & LABEL_INSTANT_BIT);
-	ed.label_reload = (l[2] == 0xFF) ? 0 : (l[2] & LABEL_RELOAD_BIT);
 	for(uint8_t i=0; i<BUTTON_LABEL_LEN; i++){
 		uint8_t c = (l[i] == 0xFF) ? ' ' : (uint8_t)(l[i] & 0x7F);
 		ed.label[i] = (c < 0x20 || c > 0x7E) ? ' ' : c;
