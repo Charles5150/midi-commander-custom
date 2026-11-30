@@ -6,7 +6,7 @@ La pedalera habla con un ordenador por USB y con el resto de tu equipo por su to
 
 ![Por dónde entra y sale el MIDI](../images/midi-routes-es.svg)
 
-Hay configuraciones listas en `python/templates/` que ponen los controles principales de un equipo bajo tus pies sin tener que configurar nada, o casi nada, en el equipo: el [Fractal FM3](#plantilla-para-fractal-audio-fm3), las Line 6 [HX Stomp](#plantilla-para-line-6-hx-stomp), [Helix](#plantilla-para-line-6-helix), [Helix Stadium](#plantilla-para-line-6-helix-stadium) y [POD Go](#plantilla-para-line-6-pod-go), los Neural DSP [Quad Cortex](#plantilla-para-neural-dsp-quad-cortex) y [Nano Cortex](#plantilla-para-neural-dsp-nano-cortex), el [Eventide H90](#plantilla-para-eventide-h90), los Strymon [TimeLine](#timeline), [BigSky](#bigsky), [Volante](#volante) e [Iridium](#iridium), los Meris [Enzo X, LVX y MercuryX](#plantillas-para-meris), el [Hotone Ampero II](#plantilla-para-hotone-ampero-ii), las IK Multimedia [TONEX Pedal y TONEX Board](#plantillas-para-ik-multimedia-tonex), la [Valeton GP-200](#plantilla-para-valeton-gp-200), la [Boss RC-600](#plantilla-para-boss-rc-600) y el [Kemper Player](#plantilla-para-kemper-profiler-player), y en el ordenador [MainStage](#apple-mainstage), [Gig Performer](#gig-performer), [Cantabile](#cantabile) y [Ableton Live](#ableton-live); y, para ningún aparato en concreto, [diez pulsadores momentáneos](#diez-pulsadores-momentáneos). Para usar una, ábrela con **Load CSV** en el configurador y pulsa **Flash to Device**, o desde un terminal:
+Hay configuraciones listas en `python/templates/` que ponen los controles principales de un equipo bajo tus pies sin tener que configurar nada, o casi nada, en el equipo: el [Fractal FM3](#plantilla-para-fractal-audio-fm3), las Line 6 [HX Stomp](#plantilla-para-line-6-hx-stomp), [Helix](#plantilla-para-line-6-helix), [Helix Stadium](#plantilla-para-line-6-helix-stadium) y [POD Go](#plantilla-para-line-6-pod-go), los Neural DSP [Quad Cortex](#plantilla-para-neural-dsp-quad-cortex) y [Nano Cortex](#plantilla-para-neural-dsp-nano-cortex), el [Eventide H90](#plantilla-para-eventide-h90), los Strymon [TimeLine](#timeline), [BigSky](#bigsky), [Volante](#volante) e [Iridium](#iridium), los Meris [Enzo X, LVX y MercuryX](#plantillas-para-meris), el [Hotone Ampero II](#plantilla-para-hotone-ampero-ii), las IK Multimedia [TONEX Pedal y TONEX Board](#plantillas-para-ik-multimedia-tonex), la [Valeton GP-200](#plantilla-para-valeton-gp-200), la [Sonicake Pocket Master y Smart Box](#plantilla-para-sonicake-pocket-master-y-smart-box), la [Boss RC-600](#plantilla-para-boss-rc-600) y el [Kemper Player](#plantilla-para-kemper-profiler-player), y en el ordenador [MainStage](#apple-mainstage), [Gig Performer](#gig-performer), [Cantabile](#cantabile) y [Ableton Live](#ableton-live); y, para ningún aparato en concreto, [diez pulsadores momentáneos](#diez-pulsadores-momentáneos). Para usar una, ábrela con **Load CSV** en el configurador y pulsa **Flash to Device**, o desde un terminal:
 
 ```bash
 .venv/bin/python python/CSV_to_Flash.py python/templates/FM3.csv
@@ -412,6 +412,18 @@ La Board no tiene ningún CC para un pedal de expresión, así que la plantilla 
 | Tap Tempo | 75 | 127, solo al pisar |
 
 Los valores del Bank Select van al revés de lo que se esperaría, 1 para los primeros 128 patches; la plantilla lo envía con cada patch. La GP-200LT tiene el mismo mapa, sin CTRL 5–8, con tomas MIDI TRS de 3,5 mm: mira en su manual de qué tipo TRS es su adaptador.
+
+## Plantilla para Sonicake Pocket Master y Smart Box
+
+**`python/templates/Sonicake_Pocket_Master.csv`** maneja una Sonicake Pocket Master o Smart Box con su mapa MIDI de fábrica, por el canal 1, en el banco 0, `PMSB`. Conecta la MIDI OUT de la pedalera a la MIDI IN del aparato.
+
+| Botones | Qué hacen |
+|---|---|
+| A B C D, 1 2 3 4 | Los presets P01–P08, como CC 1 con el número del preset. Forman un grupo, así que el encendido es el preset en el que estás, y pisarlo encendido lo vuelve a cargar |
+| Pulsación larga | Enciende o apaga el módulo del botón, CC 44–51 a 127 y 0: FX1, DRV, AMP e IR en A–D, EQ, FX2, DLY y RVB en 1–4 |
+| A y B a la vez | El afinador, CC 58 |
+
+Aportada por geppo1988, de los mapas de dispositivos de su fork; sin probar aquí, porque no tenemos una Sonicake a mano. Para ponerla en un banco de tu propia configuración, guarda el banco 0 como [canción](04-banks.md#canciones-un-banco-en-un-archivo-propio) y cárgala allí.
 
 ## Plantilla para Boss RC-600
 

@@ -6,7 +6,7 @@ The pedal talks to a computer over USB and to the rest of your gear through its 
 
 ![Where MIDI goes in and out](../images/midi-routes-en.svg)
 
-Ready-made configurations under `python/templates/` put a device's main controls under your feet with nothing, or next to nothing, to set up on the device: the [Fractal FM3](#fractal-audio-fm3-template), the Line 6 [HX Stomp](#line-6-hx-stomp-template), [Helix](#line-6-helix-template), [Helix Stadium](#line-6-helix-stadium-template) and [POD Go](#line-6-pod-go-template), the Neural DSP [Quad Cortex](#neural-dsp-quad-cortex-template) and [Nano Cortex](#neural-dsp-nano-cortex-template), the [Eventide H90](#eventide-h90-template), the Strymon [TimeLine](#timeline), [BigSky](#bigsky), [Volante](#volante) and [Iridium](#iridium), the Meris [Enzo X, LVX and MercuryX](#meris-templates), the [Hotone Ampero II](#hotone-ampero-ii-template), the IK Multimedia [TONEX Pedal and TONEX Board](#ik-multimedia-tonex-templates), the [Valeton GP-200](#valeton-gp-200-template), the [Boss RC-600](#boss-rc-600-template) and the [Kemper Player](#kemper-profiler-player-template), and on the computer [MainStage](#apple-mainstage), [Gig Performer](#gig-performer), [Cantabile](#cantabile) and [Ableton Live](#ableton-live); and, for no device in particular, [ten momentary switches](#ten-momentary-switches). To use one, open it with **Load CSV** in the configurator and press **Flash to Device**, or from a terminal:
+Ready-made configurations under `python/templates/` put a device's main controls under your feet with nothing, or next to nothing, to set up on the device: the [Fractal FM3](#fractal-audio-fm3-template), the Line 6 [HX Stomp](#line-6-hx-stomp-template), [Helix](#line-6-helix-template), [Helix Stadium](#line-6-helix-stadium-template) and [POD Go](#line-6-pod-go-template), the Neural DSP [Quad Cortex](#neural-dsp-quad-cortex-template) and [Nano Cortex](#neural-dsp-nano-cortex-template), the [Eventide H90](#eventide-h90-template), the Strymon [TimeLine](#timeline), [BigSky](#bigsky), [Volante](#volante) and [Iridium](#iridium), the Meris [Enzo X, LVX and MercuryX](#meris-templates), the [Hotone Ampero II](#hotone-ampero-ii-template), the IK Multimedia [TONEX Pedal and TONEX Board](#ik-multimedia-tonex-templates), the [Valeton GP-200](#valeton-gp-200-template), the [Sonicake Pocket Master and Smart Box](#sonicake-pocket-master-and-smart-box-template), the [Boss RC-600](#boss-rc-600-template) and the [Kemper Player](#kemper-profiler-player-template), and on the computer [MainStage](#apple-mainstage), [Gig Performer](#gig-performer), [Cantabile](#cantabile) and [Ableton Live](#ableton-live); and, for no device in particular, [ten momentary switches](#ten-momentary-switches). To use one, open it with **Load CSV** in the configurator and press **Flash to Device**, or from a terminal:
 
 ```bash
 .venv/bin/python python/CSV_to_Flash.py python/templates/FM3.csv
@@ -412,6 +412,18 @@ The Board has no CC for an expression pedal, so the template sets both pedals to
 | Tap Tempo | 75 | 127, on the press only |
 
 The Bank Select's values are the other way round from what one would think, 1 for the first 128 patches; the template sends it with every patch. The GP-200LT has the same map, without CTRL 5–8, on 3.5 mm TRS MIDI sockets: check in its manual which TRS type its adapter is.
+
+## Sonicake Pocket Master and Smart Box template
+
+**`python/templates/Sonicake_Pocket_Master.csv`** plays a Sonicake Pocket Master or Smart Box from its stock MIDI map, on channel 1, in bank 0, `PMSB`. Connect the pedal's MIDI OUT to the unit's MIDI IN.
+
+| Buttons | What they do |
+|---|---|
+| A B C D, 1 2 3 4 | Presets P01–P08, as CC 1 with the preset's number. They are a group, so the lit one is the preset you are on, and pressing it lit loads it again |
+| Long press | The button's module on or off, CC 44–51 at 127 and 0: FX1, DRV, AMP and IR on A–D, EQ, FX2, DLY and RVB on 1–4 |
+| A and B together | The tuner, CC 58 |
+
+Contributed by geppo1988, from his fork's device maps; not tried here, as there is no Sonicake at hand. To put it in a bank of your own configuration, save bank 0 as a [song](04-banks.md#songs-a-bank-in-a-file-of-its-own) and load it there.
 
 ## Boss RC-600 template
 

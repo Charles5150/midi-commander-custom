@@ -46,6 +46,8 @@ GENERATORS = {
     "make_tonex_pedal_template": os.path.join("templates", "TONEX_Pedal.csv"),
     "make_tonex_board_template": os.path.join("templates", "TONEX_Board.csv"),
     "make_gp200_template": os.path.join("templates", "GP-200.csv"),
+    "make_sonicake_template": os.path.join("templates", "Sonicake_Pocket_Master.csv"),
+    "make_jam_momentary_template": os.path.join("templates", "Jam_Momentary.csv"),
 }
 
 

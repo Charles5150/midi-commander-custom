@@ -37,9 +37,13 @@ HOSTS = {"Ableton_Live": "Ableton Live", "Cantabile": "Cantabile", "Gig_Performe
          "MainStage": "MainStage"}
 
 
+# Templates that are a whole configuration for no device, not one to put in a rig
+STANDALONE = {"Jam_Momentary"}
+
+
 def templates(folder=TEMPLATES_DIR) -> list:
-    """The template names, as the files are named, without .csv."""
-    return sorted(f[:-4] for f in os.listdir(folder) if f.endswith(".csv"))
+    """The template names, as the files are named, without .csv: the ones for a rig."""
+    return sorted(f[:-4] for f in os.listdir(folder) if f.endswith(".csv") and f[:-4] not in STANDALONE)
 
 
 def load_template(name, folder=TEMPLATES_DIR) -> dict:

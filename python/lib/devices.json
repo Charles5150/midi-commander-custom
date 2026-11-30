@@ -462,6 +462,27 @@
       {"name": "CTRL 8", "type": "CC", "number": 79, "on": 127, "off": 0, "toggle": true},
       {"name": "EXP 1", "type": "CC", "number": 11, "exp": true},
       {"name": "Patch volume", "type": "CC", "number": 7, "exp": true}
+    ]},
+    {"name": "Pocket Master / Smart Box", "maker": "Sonicake", "template": "Sonicake_Pocket_Master", "setup": "stock MIDI map, channel 1", "commands": [
+      {"name": "P01", "type": "CC", "number": 1, "on": 1},
+      {"name": "P02", "type": "CC", "number": 1, "on": 2},
+      {"name": "P03", "type": "CC", "number": 1, "on": 3},
+      {"name": "P04", "type": "CC", "number": 1, "on": 4},
+      {"name": "P05", "type": "CC", "number": 1, "on": 5},
+      {"name": "P06", "type": "CC", "number": 1, "on": 6},
+      {"name": "P07", "type": "CC", "number": 1, "on": 7},
+      {"name": "P08", "type": "CC", "number": 1, "on": 8},
+      {"name": "FX1", "type": "CC", "number": 44, "on": 127, "off": 0, "toggle": true},
+      {"name": "DRV", "type": "CC", "number": 45, "on": 127, "off": 0, "toggle": true},
+      {"name": "AMP", "type": "CC", "number": 46, "on": 127, "off": 0, "toggle": true},
+      {"name": "IR", "type": "CC", "number": 47, "on": 127, "off": 0, "toggle": true},
+      {"name": "EQ", "type": "CC", "number": 48, "on": 127, "off": 0, "toggle": true},
+      {"name": "FX2", "type": "CC", "number": 49, "on": 127, "off": 0, "toggle": true},
+      {"name": "DLY", "type": "CC", "number": 50, "on": 127, "off": 0, "toggle": true},
+      {"name": "RVB", "type": "CC", "number": 51, "on": 127, "off": 0, "toggle": true},
+      {"name": "Tuner", "type": "CC", "number": 58, "on": 127, "off": 0, "toggle": true},
+      {"name": "EXP 1", "type": "CC", "number": 11, "exp": true},
+      {"name": "Volume", "type": "CC", "number": 7, "exp": true}
     ]}
   ]
 }
