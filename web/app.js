@@ -642,6 +642,8 @@ function draw() {
   const nav = $("#tabs");
   const [open, pages] = sectionOf(state.tab);
   lastTab[open] = state.tab;
+  // Playing the pedal has its own look, dark like a stage, so the two modes never mix up
+  document.body.classList.toggle("stage-look", open === "Play");
   nav.replaceChildren(
     h("div", { class: "sections" }, SECTIONS.map(([name]) => h("button", {
       class: name === open ? "active" : "",
@@ -1721,7 +1723,7 @@ function renderStage(main) {
           info.textContent = r ? cell(r.sec, r.row, "Bank_Info_Small").trim() : "";
           note.textContent = ours ? bankNote(s.bank) : "";
           preview.textContent = s.preview !== null ? `▲▼ ${ours ? bankTitle(s.preview) : `Bank ${s.preview}`}` : "";
-          place.textContent = where ? `${where.name || `Setlist ${where.list}`} · ${where.pos + 1} of ${where.songs.length}` : `Bank ${s.bank}`;
+          place.textContent = where ? `${where.name || `Setlist ${where.list}`}, song ${where.pos + 1} of ${where.songs.length}` : `Bank ${s.bank}`;
           next.textContent = !where ? "" : where.pos + 1 < where.songs.length ? `Next: ${bankTitle(where.songs[where.pos + 1])}` : "Last song";
           tiles.forEach((t, i) => {
             t.lastChild.textContent = s.labels[i];
