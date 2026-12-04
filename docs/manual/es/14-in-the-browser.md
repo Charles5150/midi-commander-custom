@@ -27,42 +27,58 @@ Cierra antes el configurador de escritorio y cualquier otro programa que use la 
 
 Lleva el tiempo como la pedalera, milisegundo a milisegundo, pero la ejecuta el navegador: una pestaña en segundo plano la hace ir más lenta. No le llega nada de fuera de la página y nada le contesta: ni un Kemper, ni reloj o respuesta para sus LEDs desde el ordenador, ni otro programa MIDI. Tampoco hay bootloader que actualizar.
 
+## La página
+
+Arriba, el nombre de la configuración, con **Unsaved changes** al lado hasta que se guarda o se escribe, y a la derecha **Connect the pedal**, **Try without a pedal**, el menú **File** y, con una pedalera conectada, **Write to pedal**. Debajo, las pestañas, en cuatro grupos:
+
+- **Edit**, lo que hacen los pulsadores: Banks, Bank switches, Expression, Combos y Setlist;
+- **Settings**, cómo se comporta la pedalera: Global, SysEx, MIDI map y Preset names;
+- **Play**, la pedalera en pantalla: [Live pedal](#live-pedal) y [Stage](#stage), en oscuro, para leerlas en un pie;
+- **Firmware**, [su actualización](#firmware).
+
+Cada grupo vuelve a la pestaña que tenía abierta la última vez.
+
 ## Abrir una configuración
 
-- **Read from pedal** lee un slot, el que está en marcha u otro.
-- **Open CSV** abre un fichero de configuración, del configurador o de las herramientas de línea de comandos.
-- **Demo** abre la configuración de demostración, que usa todas las funciones.
-- **Your rig** abre una de las plantillas que vienen con las herramientas, hechas para un aparato o un programa: una Quad Cortex, un BigSky, Ableton Live y el resto de [las plantillas](11-devices.md). Hasta tres aparatos más, cada uno en su canal, le añaden sus pulsadores o su looper en bancos propios, como explica [Tu equipo](11-devices.md#tu-equipo-varios-aparatos-a-la-vez), y luego una lista dice qué poner en cada aparato. Se abre sin nombre de fichero, así que **Save CSV** le pone el de la configuración.
+El menú **File** abre una, en **Open** y **From the pedal**:
 
-La página de inicio tiene los mismos cuatro, y ninguno se puede pulsar mientras se lee o se escribe la pedalera.
+- **Read from the pedal** lee un slot, el que está en marcha u otro.
+- **Open a CSV file…** abre un fichero de configuración, del configurador o de las herramientas de línea de comandos.
+- **Open the demo** abre la configuración de demostración, que usa todas las funciones.
+- **Start from your rig…** abre una de las plantillas que vienen con las herramientas, hechas para un aparato o un programa: una Quad Cortex, un BigSky, Ableton Live y el resto de [las plantillas](11-devices.md). Hasta tres aparatos más, cada uno en su canal, le añaden sus pulsadores o su looper en bancos propios, como explica [Tu equipo](11-devices.md#tu-equipo-varios-aparatos-a-la-vez), y luego una lista dice qué poner en cada aparato. Se abre sin nombre de fichero, así que **Save as CSV** le pone el de la configuración.
 
-El nombre de la configuración está arriba, seguido de **changed** hasta que se guarda o se escribe; un cambio hecho mientras se escribe en la pedalera sigue marcado, porque no está en ella. Salir de la página con cambios sin guardar, o mientras se escribe o se actualiza la pedalera, pregunta antes.
+Sin nada abierto, la página ofrece los mismos cuatro, cada uno con una línea que dice para qué sirve; ninguno se puede pulsar mientras se lee o se escribe la pedalera.
+
+Un cambio hecho mientras se escribe en la pedalera sigue marcado como **Unsaved changes**, porque no está en ella. Salir de la página con cambios sin guardar, o mientras se escribe o se actualiza la pedalera, pregunta antes.
 
 ## Editar
 
 Las pestañas siguen las del configurador de escritorio:
 
-- **Banks**: los 32 bancos a la izquierda; el nombre y la línea de información del banco; sus ocho botones colocados como en la pedalera, 1 a 4 arriba y A a D abajo, cada uno con su etiqueta y su primer comando. Pulsa un botón para editarlo: **Press**, **Long press** y **Double press** tienen diez comandos cada una, de A a J, y **Press** además la etiqueta, el modo del LED, el grupo exclusivo y las opciones del botón. Cada comando muestra los campos que necesita su tipo, como en el configurador, con una línea que dice qué hace. **Device…**, junto al tipo, rellena un comando desde el mapa MIDI de un equipo, y un CC o un Program Change muestra el nombre que le da el equipo, como [en el configurador](03-the-configurator.md#desde-el-mapa-midi-de-un-equipo); su última opción, **More devices…**, busca uno de los 571 equipos de la comunidad por fabricante o modelo, y solo entonces los carga, unos 170 kB. Debajo de los botones, **On entering this bank** y **Expression pedals in this bank**. **Save song** y **Load song**, junto al nombre del banco, guardan el banco como [archivo de canción](04-banks.md#canciones-un-banco-en-un-archivo-propio) y cargan uno en él. **Notes for the Stage view** guarda la nota del banco para [Stage](#stage).
+- **Banks**: los 32 bancos a la izquierda; el nombre y la línea de información del banco; sus ocho botones colocados como en la pedalera, 1 a 4 arriba y A a D abajo, cada uno con su etiqueta y su primer comando, y una barra del color de lo que envía ese comando: Control Change, Program Change, Note, SysEx, Bank u otra cosa, como dice la leyenda de debajo. Pulsa un botón para editarlo: **Press**, **Long press** y **Double press** tienen diez comandos cada una, de A a J, y **Press** además la etiqueta, el modo del LED, el grupo exclusivo y las opciones del botón. Bajo el nombre del botón, una frase dice qué hace la lista que se ve, y lo vuelve a decir según la cambias: "Pressed, it sends 127 on CC 6 (channel 1), then 0 on the next press. Lighting it switches off the others of group 1." Nombra el control de un equipo, un preset o un banco cuando los conoce, y dice cuándo sale un off: en la pulsación siguiente, al soltar o tras mantener pulsado. Cada comando muestra los campos que necesita su tipo, como en el configurador, con una línea que dice qué hace. **Device…**, junto al tipo, rellena un comando desde el mapa MIDI de un equipo, y un CC o un Program Change muestra el nombre que le da el equipo, como [en el configurador](03-the-configurator.md#desde-el-mapa-midi-de-un-equipo); su última opción, **More devices…**, busca uno de los 571 equipos de la comunidad por fabricante o modelo, y solo entonces los carga, unos 170 kB. Debajo de los botones, **On entering this bank** y **Expression pedals in this bank**. **Save song** y **Load song**, junto al nombre del banco, guardan el banco como [archivo de canción](04-banks.md#canciones-un-banco-en-un-archivo-propio) y cargan uno en él. **Notes for the Stage view** guarda la nota del banco para [Stage](#stage).
 - **Global**: todos los ajustes globales, en los grupos del configurador, con las mismas opciones y rangos.
-- **Expression**, **Bank switches**, **SysEx**, **Setlist**, **Combos**, **MIDI map** y **Preset names**, como en el configurador.
+- **Setlist**: cada posición con el nombre de la canción y su línea de información junto al número de banco.
+- **Expression**, **Bank switches**, **SysEx**, **Combos**, **MIDI map** y **Preset names**, como en el configurador.
 
 <img src="../../images/web_banks.png" width="600" alt="La pestaña Banks, editando un botón de la demo">
 
 La pestaña Expression no tiene vista en directo ni **Calibrate**: calibra el pedal con el [configurador de escritorio](08-expression.md#conectar-y-calibrar), o escribe sus lecturas en **Heel reading** y **Toe reading**.
 
-Cada cambio se comprueba al hacerlo. Si la configuración no se puede empaquetar, una línea roja bajo la barra de herramientas dice qué está mal y dónde, y no se puede guardar ni escribir hasta arreglarlo.
+Cada cambio se comprueba al hacerlo. Si la configuración no se puede empaquetar, una línea roja bajo la cabecera dice qué está mal y dónde, y no se puede guardar ni escribir hasta arreglarlo.
 
 Toda la página funciona con el teclado y con un lector de pantalla: cada campo tiene nombre, la pestaña, el banco, el botón y la pulsación que se editan van marcados como los actuales, y tras un clic o un cambio el foco se queda donde estaba. Los mensajes se leen en voz alta al aparecer.
 
 ## Guardar y escribir
 
-- **Save CSV** descarga la configuración como fichero CSV.
-- **Share link** mete la configuración en un enlace, para mandarlo a alguien del grupo o publicarlo en un foro: quien lo abre tiene la configuración abierta en la página, con las notas de los bancos y los setlists, para verla, cambiarla, guardarla o escribirla en su pedalera. **Copy the link** lo copia; **Share…**, donde el navegador lo tiene, lo manda a una app. Va todo en la parte de la dirección después de `#`, que el navegador nunca manda a un servidor: no se sube nada. Una configuración grande da un enlace largo, el de la demo unos 11 KB, y algunos chats y foros cortan enlaces tan largos; la página dice cuánto mide, y un enlace cortado lo dice al abrirlo, así que entonces manda el fichero CSV. Abrir un enlace con cambios sin guardar en la configuración abierta pregunta antes.
-- **Cheat sheet** abre la configuración en una pestaña nueva como una página para imprimir, con un botón **Print**: los pulsadores de cada banco como en la pedalera y lo que envían en palabras, el setlist con sus tempos, los pedales y las combinaciones, como la hace [Cheat_Sheet](13-command-line-tools.md#cheat_sheet-una-página-para-imprimir). Si el navegador bloquea la pestaña, descarga la página.
+El menú **File** guarda una configuración, en **Keep**, y hace copia de la pedalera; **Write to pedal** está a su lado.
+
+- **Save as CSV** descarga la configuración como fichero CSV.
+- **Copy a share link** mete la configuración en un enlace, para mandarlo a alguien del grupo o publicarlo en un foro: quien lo abre tiene la configuración abierta en la página, con las notas de los bancos y los setlists, para verla, cambiarla, guardarla o escribirla en su pedalera. **Copy the link** lo copia; **Share…**, donde el navegador lo tiene, lo manda a una app. Va todo en la parte de la dirección después de `#`, que el navegador nunca manda a un servidor: no se sube nada. Una configuración grande da un enlace largo, el de la demo unos 11 KB, y algunos chats y foros cortan enlaces tan largos; la página dice cuánto mide, y un enlace cortado lo dice al abrirlo, así que entonces manda el fichero CSV. Abrir un enlace con cambios sin guardar en la configuración abierta pregunta antes.
+- **Print a cheat sheet** abre la configuración en una pestaña nueva como una página para imprimir, con un botón **Print**: los pulsadores de cada banco como en la pedalera y lo que envían en palabras, el setlist con sus tempos, los pedales y las combinaciones, como la hace [Cheat_Sheet](13-command-line-tools.md#cheat_sheet-una-página-para-imprimir). Si el navegador bloquea la pestaña, descarga la página.
 - **Write to pedal** pregunta en qué slot escribir, lo lee, lo que tarda unos segundos, y lista lo que va a cambiar en él al escribir, como hace [Diff_Config](13-command-line-tools.md#diff_config-qué-cambia): el slot equivocado o un archivo viejo se ven antes de escribir nada. Si eliges otro slot, lee ese. **Write** no espera a la lista. Luego lo escribe y reinicia la pedalera: unos 12 segundos. Como con el configurador, escribir el slot que está en marcha pone la pedalera en pausa hasta el reinicio. Si la pedalera no acepta el slot pedido, no se escribe nada; si una escritura falla después de borrar el slot, la página lo dice, y hay que volver a escribirlo. El firmware anterior a 0.24 tiene una sola configuración, así que la página solo ofrece el slot 1.
 - **Back up all slots** lee todos los slots que tienen configuración y luego los lista, un fichero CSV por slot: **Save all** los descarga juntos, o haz clic en uno para descargarlo solo. Puede que el navegador pregunte una vez si la página puede descargar varios ficheros. Si ningún slot tiene configuración, lo dice.
 
-<img src="../../images/web_share.png" width="600" alt="Share link: la configuración en un enlace">
+<img src="../../images/web_share.png" width="600" alt="Copy a share link: la configuración en un enlace">
 
 ## La pedalera en directo
 
@@ -96,7 +112,7 @@ Las notas se guardan en el CSV, en una columna `Notes` de `Bank_Naming`, y en el
 
 Safari no tiene Web MIDI, y en iOS todos los navegadores son Safari por dentro. Algunas apps añaden Web MIDI a las páginas que abren: **Web MIDI Browser**, gratis en el App Store, es una. Activa **SysEx** en sus ajustes, que viene desactivado, y luego abre la página en ella y conecta la pedalera al puerto USB-C del iPad, o mediante el adaptador de Lightning a USB 3 para cámaras de Apple con su cargador enchufado; la pedalera funciona con la corriente de su cable USB.
 
-Conectar, leer y escribir slots, editar, **Live pedal** y **Stage** funcionan como en un ordenador. **Full screen** cubre la página en vez de la pantalla, que estas apps no dan a una página, con **×** en la esquina para salir. **Save CSV**, un archivo de canción y la chuleta abren el menú de compartir, donde **Guardar en Archivos** los guarda. El firmware no se puede actualizar: ningún navegador de iOS tiene WebUSB, así que usa un ordenador. La primera visita descarga Python y pandas, unos 20 MB; mejor con wifi.
+Conectar, leer y escribir slots, editar, **Live pedal** y **Stage** funcionan como en un ordenador. **Full screen** cubre la página en vez de la pantalla, que estas apps no dan a una página, con **×** en la esquina para salir. **Save as CSV**, un archivo de canción y la chuleta abren el menú de compartir, donde **Guardar en Archivos** los guarda. El firmware no se puede actualizar: ningún navegador de iOS tiene WebUSB, así que usa un ordenador. La primera visita descarga Python y pandas, unos 20 MB; mejor con wifi.
 
 ## Firmware
 
@@ -115,13 +131,13 @@ En Windows el bootloader necesita el controlador WinUSB, igual que para `dfu-uti
 - **No se pudo cargar el Python del configurador.** La página lee, comprueba y empaqueta las configuraciones con el mismo Python de las herramientas, que el navegador descarga de cdn.jsdelivr.net la primera vez. Sin conexión, o con ese sitio bloqueado por una extensión o una red de empresa, la página de inicio lo dice en rojo, con **Reload the page**. La pedalera en directo y el firmware funcionan sin él; abrir, leer y escribir una configuración no, y una pedalera simulada arranca vacía.
 - **Un archivo que no es una configuración** se rechaza diciendo lo que le falta, y la configuración abierta sigue abierta.
 - **La demo o una plantilla no se descarga**, sin conexión por ejemplo: la página lo dice, y la configuración abierta sigue abierta.
-- **Una parte de la configuración se queda fuera.** El firmware anterior a 0.90 no admite el mapa MIDI ni las etiquetas de pulsación larga, y el anterior a 0.26 no admite la doble pulsación: **Write to pedal** escribe el resto, dice qué ha dejado fuera y mantiene la configuración marcada como **changed**, porque la pedalera no la tiene entera.
-- **Una cadena SysEx que la pedalera no enviaría tal cual**, con un byte que no es hexadecimal, uno mayor que `7F` o más de 23 bytes, se señala en la línea roja bajo la barra de herramientas, y la configuración no se puede guardar ni escribir hasta corregirla.
+- **Una parte de la configuración se queda fuera.** El firmware anterior a 0.90 no admite el mapa MIDI ni las etiquetas de pulsación larga, y el anterior a 0.26 no admite la doble pulsación: **Write to pedal** escribe el resto, dice qué ha dejado fuera y mantiene la configuración marcada como **Unsaved changes**, porque la pedalera no la tiene entera.
+- **Una cadena SysEx que la pedalera no enviaría tal cual**, con un byte que no es hexadecimal, uno mayor que `7F` o más de 23 bytes, se señala en la línea roja bajo la cabecera, y la configuración no se puede guardar ni escribir hasta corregirla.
 - **El navegador no permitió el MIDI.** Chrome recuerda la negativa. La página dice cómo volver a permitirlo: el icono a la izquierda de la barra de direcciones, la configuración del sitio, **Dispositivos MIDI** («Controlar y reprogramar tus dispositivos MIDI» en Chrome) en Permitir, y recargar.
 - **La pedalera no contesta.** Una Midi Commander que aparece pero no responde casi seguro lleva el firmware de MeloAudio: la página lo dice y abre la pestaña Firmware, donde se actualiza poniendo la pedalera en modo de actualización a mano.
 - **Una actualización falló** con la pedalera ya en su modo de actualización: se queda en él, con la pantalla apagada, y la pestaña Firmware lo dice. Pulsa **Update** otra vez con el mismo archivo; no hace falta conectar antes la pedalera.
 
-Un mensaje que hay que leer con calma se queda bajo la barra de herramientas hasta cerrarlo con ×, o hasta que se conecta la pedalera. Un error en la esquina también se queda hasta cerrarlo con ×; los demás mensajes de ahí se van a los pocos segundos.
+Un mensaje que hay que leer con calma se queda bajo la cabecera hasta cerrarlo con ×, o hasta que se conecta la pedalera. Un error en la esquina también se queda hasta cerrarlo con ×; los demás mensajes de ahí se van a los pocos segundos.
 
 ## Ejecutarlo desde el repositorio
 

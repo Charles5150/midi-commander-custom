@@ -704,7 +704,7 @@ function welcome() {
     state.toolsError ? toolsFailed() : state.tools ? null : h("p", { class: "hint" }, "Loading the configurator’s Python… the first time takes a few seconds."),
     h("div", { class: "start-options" },
       start("start-read", "Read from the pedal", "Edit what the pedal holds now. Connect it first.", readFromPedal, !state.pedal || !state.tools || state.busy),
-      start("start-template", "Start from your devices", "Pick the amps, effects and apps on your board for a ready-made layout.", openTemplate, !state.tools || state.busy),
+      start("start-template", "Start from your rig", "Pick the amps, effects and apps on your board for a ready-made layout.", openTemplate, !state.tools || state.busy),
       start("start-open", "Open a CSV file", "A configuration saved here, by the desktop configurator or the command line tools.", openFile, !state.tools || state.busy),
       start("start-demo", "Open the demo", "Every feature in use, to look around and borrow from.", openDemo, !state.tools || state.busy)),
     h("p", { class: "hint" }, "No pedal at hand? Try without a pedal, at the top: the pedal’s own firmware runs in the page, with the demo in it, and everything here works on it as on the real one."),
@@ -1107,7 +1107,7 @@ async function openTemplate() {
       named(device, i ? `Device ${i + 1}` : "Main device"), named(channel, `Channel of device ${i + 1}`),
       i ? h("label", { class: "check" }, follow, " changes preset with the banks") : null) };
   });
-  if (!(await confirmDialog("Start from your devices", [
+  if (!(await confirmDialog("Start from your rig", [
     h("p", { class: "hint" }, "The main device first, then up to three more, each on the MIDI channel it is set to. The main device’s template makes the configuration; each of the others brings its footswitches or looper in a bank of its own."),
     h("div", { class: "rig" }, h("div", { class: "rig-row rig-head" }, h("span", {}, "Device"), h("span", {}, "Channel")), ...rows.map((r) => r.el)),
     h("p", { class: "hint" }, "Everything goes out of both USB and DIN, so each device needs a channel of its own. Change it all as you like afterwards, and save it under your own name.")], "Make it"))) return;

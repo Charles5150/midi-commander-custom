@@ -29,7 +29,7 @@ The [full list](docs/manual/en/01-what-it-does.md) has every feature; in brief:
 
 ## Quick start
 
-**In the browser, nothing to install:** open the [web configurator](https://charles5150.github.io/midi-commander-custom/) in Chrome, Edge or Opera, or [on an iPad](docs/manual/en/14-in-the-browser.md#on-an-ipad-or-iphone) in an app that adds Web MIDI, such as Web MIDI Browser. It edits, reads and writes configurations, shows the pedal live, shows the song you are on large for a tablet on a stand, with your notes, and on a computer updates the firmware, the first flash included. [Share link](docs/manual/en/14-in-the-browser.md#saving-and-writing) puts a configuration in a link to send to a bandmate or post on a forum, with nothing uploaded. No pedal yet? **Try without a pedal** runs its firmware in the page. → [In the browser](docs/manual/en/14-in-the-browser.md)
+**In the browser, nothing to install:** open the [web configurator](https://charles5150.github.io/midi-commander-custom/) in Chrome, Edge or Opera, or [on an iPad](docs/manual/en/14-in-the-browser.md#on-an-ipad-or-iphone) in an app that adds Web MIDI, such as Web MIDI Browser. It edits, reads and writes configurations, shows the pedal live, shows the song you are on large for a tablet on a stand, with your notes, and on a computer updates the firmware, the first flash included. [Copy a share link](docs/manual/en/14-in-the-browser.md#saving-and-writing) puts a configuration in a link to send to a bandmate or post on a forum, with nothing uploaded. No pedal yet? **Try without a pedal** runs its firmware in the page. → [In the browser](docs/manual/en/14-in-the-browser.md)
 
 **With the desktop tools:**
 

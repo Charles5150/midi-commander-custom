@@ -27,42 +27,58 @@ Close the desktop configurator and any other program using the pedal first: on W
 
 It keeps time as the pedal does, a millisecond at a time, but the browser runs it: a tab in the background slows it down. Nothing outside the page reaches it and nothing answers it: no Kemper, no clock or LED feedback from a computer, no other MIDI program. There is no bootloader to update either.
 
+## The page
+
+At the top, the configuration's name, **Unsaved changes** beside it until it is saved or written, and on the right **Connect the pedal**, **Try without a pedal**, the **File** menu and, once a pedal is connected, **Write to pedal**. Under them the tabs, in four groups:
+
+- **Edit**, what the switches do: Banks, Bank switches, Expression, Combos and Setlist;
+- **Settings**, how the pedal behaves: Global, SysEx, MIDI map and Preset names;
+- **Play**, the pedal on the screen: [Live pedal](#live-pedal) and [Stage](#stage), dark, to be read on a stand;
+- **Firmware**, [its update](#firmware).
+
+Each group comes back on the tab last open in it.
+
 ## Opening a configuration
 
-- **Read from pedal** reads a slot, the running one or another.
-- **Open CSV** opens a configuration file, from the configurator or the command line tools.
-- **Demo** opens the demo configuration, which uses every feature.
-- **Your rig** opens one of the templates that come with the tools, made for a device or a program: a Quad Cortex, a BigSky, Ableton Live and the rest of [the templates](11-devices.md). Up to three more devices, each on its channel, add their footswitches or looper to it in banks of their own, as [Your rig](11-devices.md#your-rig-several-devices-at-once) explains, and a list then says what to set on each device. It opens with no file name, so **Save CSV** names it after the configuration.
+The **File** menu opens one, under **Open** and **From the pedal**:
 
-The start page has the same four, and none of them can be pressed while the pedal is being read or written.
+- **Read from the pedal** reads a slot, the running one or another.
+- **Open a CSV file…** opens a configuration file, from the configurator or the command line tools.
+- **Open the demo** opens the demo configuration, which uses every feature.
+- **Start from your rig…** opens one of the templates that come with the tools, made for a device or a program: a Quad Cortex, a BigSky, Ableton Live and the rest of [the templates](11-devices.md). Up to three more devices, each on its channel, add their footswitches or looper to it in banks of their own, as [Your rig](11-devices.md#your-rig-several-devices-at-once) explains, and a list then says what to set on each device. It opens with no file name, so **Save as CSV** names it after the configuration.
 
-The name of the configuration is at the top, with **changed** after it until it is saved or written; a change made while the pedal is being written stays marked, since it is not on the pedal. Leaving the page with changes not saved, or while the pedal is being written or updated, asks first.
+With nothing open, the page offers the same four, each with a line on what it is for; none of them can be pressed while the pedal is being read or written.
+
+A change made while the pedal is being written stays marked **Unsaved changes**, since it is not on the pedal. Leaving the page with changes not saved, or while the pedal is being written or updated, asks first.
 
 ## Editing
 
 The tabs follow the desktop configurator's:
 
-- **Banks**: the 32 banks on the left; a bank's name and info line; its eight buttons laid out as on the pedal, 1 to 4 on top and A to D below, each with its label and first command. Click a button to edit it: **Press**, **Long press** and **Double press** each hold ten commands, A to J, and **Press** also the label, the LED mode, the exclusive group and the button's flags. Each command shows the fields its type needs, as in the configurator, with a line saying what it does. **Device…** beside the type fills a command from a device's MIDI map, and a CC or Program Change shows the device's name for it, as [in the configurator](03-the-configurator.md#from-a-devices-midi-map); its last entry, **More devices…**, finds one of the 571 community devices by maker or model, and loads them, about 170 kB, only then. Below the buttons, **On entering this bank** and **Expression pedals in this bank**. **Save song** and **Load song**, beside the bank's name, save the bank as a [song file](04-banks.md#songs-a-bank-in-a-file-of-its-own) and load one into it. **Notes for the Stage view** holds the bank's note for [Stage](#stage).
+- **Banks**: the 32 banks on the left; a bank's name and info line; its eight buttons laid out as on the pedal, 1 to 4 on top and A to D below, each with its label and first command, and a bar in the colour of what that command sends: Control Change, Program Change, Note, SysEx, Bank or something else, as the key under them says. Click a button to edit it: **Press**, **Long press** and **Double press** each hold ten commands, A to J, and **Press** also the label, the LED mode, the exclusive group and the button's flags. Under the button's name a sentence says what the list on show does, and says it again as you change it: "Pressed, it sends 127 on CC 6 (channel 1), then 0 on the next press. Lighting it switches off the others of group 1." It names a device's control, a preset or a bank where it knows them, and says when an off goes out: on the next press, on release, or after a hold. Each command shows the fields its type needs, as in the configurator, with a line saying what it does. **Device…** beside the type fills a command from a device's MIDI map, and a CC or Program Change shows the device's name for it, as [in the configurator](03-the-configurator.md#from-a-devices-midi-map); its last entry, **More devices…**, finds one of the 571 community devices by maker or model, and loads them, about 170 kB, only then. Below the buttons, **On entering this bank** and **Expression pedals in this bank**. **Save song** and **Load song**, beside the bank's name, save the bank as a [song file](04-banks.md#songs-a-bank-in-a-file-of-its-own) and load one into it. **Notes for the Stage view** holds the bank's note for [Stage](#stage).
 - **Global**: every global setting, in the configurator's groups, with the same choices and ranges.
-- **Expression**, **Bank switches**, **SysEx**, **Setlist**, **Combos**, **MIDI map** and **Preset names**, as in the configurator.
+- **Setlist**: each position with the song's name and info line beside its bank number.
+- **Expression**, **Bank switches**, **SysEx**, **Combos**, **MIDI map** and **Preset names**, as in the configurator.
 
 <img src="../../images/web_banks.png" width="600" alt="The Banks tab, editing a button of the demo">
 
 The Expression tab has no live view and no **Calibrate**: calibrate a pedal with the [desktop configurator](08-expression.md#connecting-and-calibrating), or type its readings in **Heel reading** and **Toe reading**.
 
-Every change is checked as it is made. When the configuration could not be packed, a red line under the toolbar says what is wrong and where, and it can be neither saved nor written until that is fixed.
+Every change is checked as it is made. When the configuration could not be packed, a red line under the header says what is wrong and where, and it can be neither saved nor written until that is fixed.
 
 The whole page works from the keyboard and with a screen reader: every field has a name, the tab, bank, button and press being edited are marked as the current one, and after a click or a change the focus stays where it was. Messages are read out as they appear.
 
 ## Saving and writing
 
-- **Save CSV** downloads the configuration as a CSV file.
-- **Share link** puts the configuration in a link, to send to a bandmate or post on a forum: whoever opens it gets the configuration open in the page, bank notes and setlists too, to look at, change, save or write to their pedal. **Copy the link** copies it; **Share…**, where the browser has it, sends it to an app. It is all in the part of the address after `#`, which the browser never sends to a server: nothing is uploaded. A large configuration makes a long link, the demo about 11 KB, and some chats and forums cut links that long; the page says how long it is, and a link cut short says so when opened, so send the CSV file instead. Opening a link while the configuration open has changes asks first.
-- **Cheat sheet** opens the configuration in a new tab as a page to print, with a **Print** button: each bank's switches as on the pedal and what they send in words, the setlist with its tempos, the pedals and the combinations, as [Cheat_Sheet](13-command-line-tools.md#cheat_sheet-a-page-to-print) makes it. A browser that blocks the tab downloads the page instead.
+The **File** menu keeps a configuration, under **Keep**, and backs the pedal up; **Write to pedal** is beside it.
+
+- **Save as CSV** downloads the configuration as a CSV file.
+- **Copy a share link** puts the configuration in a link, to send to a bandmate or post on a forum: whoever opens it gets the configuration open in the page, bank notes and setlists too, to look at, change, save or write to their pedal. **Copy the link** copies it; **Share…**, where the browser has it, sends it to an app. It is all in the part of the address after `#`, which the browser never sends to a server: nothing is uploaded. A large configuration makes a long link, the demo about 11 KB, and some chats and forums cut links that long; the page says how long it is, and a link cut short says so when opened, so send the CSV file instead. Opening a link while the configuration open has changes asks first.
+- **Print a cheat sheet** opens the configuration in a new tab as a page to print, with a **Print** button: each bank's switches as on the pedal and what they send in words, the setlist with its tempos, the pedals and the combinations, as [Cheat_Sheet](13-command-line-tools.md#cheat_sheet-a-page-to-print) makes it. A browser that blocks the tab downloads the page instead.
 - **Write to pedal** asks which slot to write, reads it, which takes a few seconds, and lists what writing will change in it, as [Diff_Config](13-command-line-tools.md#diff_config-what-changes) does: the wrong slot or an old file shows before anything is written. Choosing another slot reads that one. **Write** does not wait for the list. Then it writes the slot and restarts the pedal: about 12 seconds. As with the configurator, writing the slot the pedal is running pauses the pedal until the restart. If the pedal does not take the slot asked for, nothing is written; if a write fails after the slot was erased, the page says so, and the slot needs writing again. Firmware before 0.24 has a single configuration, so the page offers slot 1 only.
 - **Back up all slots** reads every slot that holds a configuration, then lists them, one CSV file each: **Save all** downloads them together, or click one to download it alone. The browser may ask once whether the page may download several files. With no slot holding a configuration it says so.
 
-<img src="../../images/web_share.png" width="600" alt="Share link: the configuration in a link">
+<img src="../../images/web_share.png" width="600" alt="Copy a share link: the configuration in a link">
 
 ## Live pedal
 
@@ -96,7 +112,7 @@ The notes are kept in the CSV, in a `Notes` column of `Bank_Naming`, and in a so
 
 Safari has no Web MIDI, and on iOS every browser is Safari underneath. Some apps add Web MIDI to the pages they open: **Web MIDI Browser**, free on the App Store, is one. Turn **SysEx** on in its settings, which it leaves off, then open the page in it and connect the pedal to the iPad's USB-C port, or through Apple's Lightning to USB 3 camera adapter with its charger plugged in; the pedal runs on the power of its USB cable.
 
-Connecting, reading and writing slots, editing, **Live pedal** and **Stage** work as on a computer. **Full screen** covers the page rather than the screen, which these apps do not give a page, with **×** in the corner to leave it. **Save CSV**, a song file and the cheat sheet open the share sheet, where **Save to Files** keeps them. The firmware cannot be updated: no browser on iOS has WebUSB, so use a computer. The first visit loads Python and pandas, about 20 MB; better on Wi-Fi.
+Connecting, reading and writing slots, editing, **Live pedal** and **Stage** work as on a computer. **Full screen** covers the page rather than the screen, which these apps do not give a page, with **×** in the corner to leave it. **Save as CSV**, a song file and the cheat sheet open the share sheet, where **Save to Files** keeps them. The firmware cannot be updated: no browser on iOS has WebUSB, so use a computer. The first visit loads Python and pandas, about 20 MB; better on Wi-Fi.
 
 ## Firmware
 
@@ -115,13 +131,13 @@ On Windows the bootloader needs the WinUSB driver, as it does for `dfu-util`: in
 - **The configurator's Python could not load.** The page reads, checks and packs configurations with the tools' own Python, which the browser fetches from cdn.jsdelivr.net the first time. Offline, or with that site blocked by an extension or a company network, the start page says so in red, with **Reload the page**. Live pedal and Firmware work without it; opening, reading and writing a configuration do not, and a simulated pedal starts empty.
 - **A file that is not a configuration** is refused with what it lacks, and the configuration open stays open.
 - **The demo or a template does not download**, offline for example: the page says so, and the configuration open stays open.
-- **Part of a configuration left out.** Firmware before 0.90 takes no MIDI map and no long press labels, and before 0.26 no double press: **Write to pedal** writes the rest, says what it left out, and keeps the configuration marked **changed**, since the pedal does not hold all of it.
-- **A SysEx string the pedal would not send as written**, a byte that is not hexadecimal, one over `7F`, or more than 23 bytes, is named in the red line under the toolbar, and the configuration can be neither saved nor written until it is fixed.
+- **Part of a configuration left out.** Firmware before 0.90 takes no MIDI map and no long press labels, and before 0.26 no double press: **Write to pedal** writes the rest, says what it left out, and keeps the configuration marked **Unsaved changes**, since the pedal does not hold all of it.
+- **A SysEx string the pedal would not send as written**, a byte that is not hexadecimal, one over `7F`, or more than 23 bytes, is named in the red line under the header, and the configuration can be neither saved nor written until it is fixed.
 - **The browser did not allow MIDI.** Chrome remembers a refusal. The page says how to allow it again: the icon left of the address bar, the site settings, **MIDI devices** (in Chrome "Control and reprogram your MIDI devices") to Allow, then reload.
 - **The pedal does not answer.** A Midi Commander found but silent most likely runs MeloAudio's own firmware: the page says so and opens the Firmware tab, where it is updated with the pedal put in update mode by hand.
 - **An update failed** after the pedal had gone into its update mode: it stays there, with its screen dark, and the Firmware tab says so. Press **Update** again with the same file; the pedal does not need to be connected first.
 
-A message that needs reading stays under the toolbar until it is closed with ×, or until the pedal connects. An error in the corner also stays until closed with ×; the other messages there go after a few seconds.
+A message that needs reading stays under the header until it is closed with ×, or until the pedal connects. An error in the corner also stays until closed with ×; the other messages there go after a few seconds.
 
 ## Running it from the repository
 

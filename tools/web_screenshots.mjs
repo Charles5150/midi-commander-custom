@@ -99,6 +99,7 @@ const SHOTS = {
   async banks() {
     await ev(`document.querySelector("#btn-demo").click(), 0`);
     await until(`!!mc.state.config`);
+    await click("Edit");
     await click("Banks");
     await ev(`document.querySelectorAll(".bank-list button")[1].click(), 0`);
     await ev(`document.querySelectorAll(".pedal-grid .pedal-button")[4].click(), 0`);
@@ -120,6 +121,7 @@ const SHOTS = {
     await until(`!!mc.state.pedal && !mc.state.busy`);
     await sleep(1500);
     await ev(`mc.state.dirty = false, 0`);
+    await click("Play");
     await click("Live pedal");
     // Hold both pedals halfway, and start from the first song
     await ev(`document.querySelectorAll('input[type="range"]').forEach((s, i) => { s.value = [6500, 9800][i]; s.dispatchEvent(new Event("input")); }), 0`);
@@ -151,6 +153,8 @@ try {
   await send("Page.enable");
   await send("Runtime.enable");
   await size(WIDTH, HEIGHT);
+  // The light look, whatever the computer is set to
+  await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
   await send("Page.navigate", { url: `http://127.0.0.1:${PORT}/web/index.html` });
   await until(`window.mc && mc.state.tools`);
   await sleep(500);
@@ -166,5 +170,5 @@ const closed = new Promise((r) => chrome.on("exit", r));
 chrome.kill();
 await closed;
 server.kill();
-fs.rmSync(profile, { recursive: true, force: true });
+fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
 process.exit(failed ? 1 : 0);
