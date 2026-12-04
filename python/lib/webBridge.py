@@ -212,3 +212,12 @@ def build_rig(parts: str) -> str:
     # Through a CSV and back, as the page keeps them
     csv = sections_to_csv(_to_json({k: v for k, v in sections.items() if v is not None}))
     return json.dumps({"sections": json.loads(csv_to_sections(csv.encode("utf-8"))), "notes": notes})
+
+
+def button_words(row: str, press: str, context: str) -> str:
+    """One sentence for a button's list, lib/buttonWords.py: `row` the row's
+    cells by column, `context` {devices, global_channel, presets, banks}."""
+    from lib.buttonWords import describe
+    c = json.loads(context)
+    return describe(json.loads(row), press, c.get("devices"), c.get("global_channel", ""),
+                    c.get("presets"), c.get("banks"))

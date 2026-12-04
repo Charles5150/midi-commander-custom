@@ -216,7 +216,32 @@ function changed() {
   state.edits++;
   renderToolbar();
   clearTimeout(checkTimer);
-  checkTimer = setTimeout(checkConfig, 350);
+  checkTimer = setTimeout(() => { checkConfig(); buttonSays(); }, 350);
+}
+
+// What the button in the editor does, in one sentence, said again after a change
+const PRESS_SECTIONS = { Short: "Button_Settings", Long: "LongPress_Settings", Double: "DoublePress_Settings" };
+function buttonSays() {
+  const p = $("#button-says");
+  if (!p || !state.tools || !state.config) return;
+  const r = rowOf(PRESS_SECTIONS[state.press], { Bank_Number: state.bank, Button_Identifier: state.button }, false);
+  let text = "";
+  if (r) {
+    const rows = (name) => (section(name) || { rows: [] });
+    const names = rows("Preset_Names"), banks = rows("Bank_Naming");
+    const context = {
+      devices: deviceMap(),
+      global_channel: globalValue("Global_Channel"),
+      presets: Object.fromEntries(names.rows.map((x) => [cell(names, x, "Program"), cell(names, x, "Name")])),
+      banks: Object.fromEntries(banks.rows.map((x) => [cell(banks, x, "Bank_Number"), [cell(banks, x, "Bank_Name_Large"), cell(banks, x, "Bank_Info_Small")]])),
+    };
+    try {
+      text = state.tools.buttonWords(Object.fromEntries(r.sec.columns.map((c, i) => [c, r.row[i] ?? ""])), state.press, context);
+    } catch (e) { /* a half-typed command says nothing yet */ }
+  }
+  const empty = { Short: "Pressed, it does nothing yet.", Long: "Held, it does nothing yet: a long press list is optional.", Double: "Pressed twice, it does nothing yet: a double press list is optional." };
+  p.textContent = text || empty[state.press];
+  p.classList.toggle("empty", !text);
 }
 
 function checkConfig() {
@@ -759,7 +784,8 @@ function renderBanks(main) {
   const own0 = rowOf("Button_Settings", { Bank_Number: state.bank, Button_Identifier: state.button }, false);
   const shownLabel = own0 ? cell(own0.sec, own0.row, "Label") : "";
   const editor = h("section", { class: "card editor" },
-    h("div", { class: "editor-head" }, h("h3", {}, `Button ${state.button}`, shownLabel ? h("span", { class: "editor-label" }, shownLabel) : null), pressTabs));
+    h("div", { class: "editor-head" }, h("h3", {}, `Button ${state.button}`, shownLabel ? h("span", { class: "editor-label" }, shownLabel) : null), pressTabs),
+    h("p", { id: "button-says", class: "says", "aria-live": "polite" }));
   if (state.press === "Short") {
     const own = rowOf("Button_Settings", { Bank_Number: state.bank, Button_Identifier: state.button });
     editor.append(h("div", { class: "fields" }, buttonFields.map((f) => {
@@ -795,6 +821,7 @@ function renderBanks(main) {
     note);
 
   main.append(h("div", { class: "banks" }, list, h("div", { class: "bank-main" }, head, pedal, legend, editor, noteCard, enterCard, exp ? expCard : null)));
+  buttonSays();
 }
 
 // --- Global --------------------------------------------------------------------

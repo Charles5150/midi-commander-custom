@@ -497,3 +497,11 @@ footer a { color: inherit; }
   .exp { grid-template-columns: auto 1fr auto; }
   .exp .hint { display: none; }
 }
+
+/* What the button does, in a sentence, under the editor's heading */
+.says {
+  margin: 4px 0 14px; padding: 10px 14px; border-left: 3px solid var(--accent);
+  background: var(--accent-soft); border-radius: 0 var(--radius) var(--radius) 0;
+  font-size: 15px; line-height: 1.45; max-width: 75ch;
+}
+.says.empty { border-left-color: var(--line-strong); background: transparent; color: var(--muted); }

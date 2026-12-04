@@ -5,7 +5,7 @@ const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.7/full/";
 
 // Everything webBridge.py imports; tests/test_web_bridge.py keeps this complete
 const FILES = [
-  "webBridge.py", "bankClipboard.py", "bankReorder.py", "binaryUnpacker.py", "channelPorts.py", "cheatSheet.py", "cmdBinaryPacker.py", "configCsv.py", "configDiff.py", "configPacker.py",
+  "webBridge.py", "bankClipboard.py", "bankReorder.py", "binaryUnpacker.py", "buttonWords.py", "channelPorts.py", "cheatSheet.py", "cmdBinaryPacker.py", "configCsv.py", "configDiff.py", "configPacker.py",
   "configSchema.py", "deviceDictionary.py", "devices.json", "displayText.py", "flashLayout.py", "rigWizard.py", "settingsBinaryPacker.py", "songFile.py",
 ];
 
@@ -141,6 +141,12 @@ export class Tools {
   // {channel: device} the configuration's commands point to, or the user chose
   deviceGuess(sections, chosen) {
     return JSON.parse(this._call(this.bridge.device_guess, JSON.stringify(sections), JSON.stringify(chosen)));
+  }
+
+  // A button's list in one sentence (lib/buttonWords.py): row {column: cell},
+  // context {devices, global_channel, presets, banks}
+  buttonWords(row, press, context) {
+    return this._call(this.bridge.button_words, JSON.stringify(row), press, JSON.stringify(context));
   }
 
   deviceName(device, type, number, on, toggle) {

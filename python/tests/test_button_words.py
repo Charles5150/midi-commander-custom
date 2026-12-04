@@ -1,0 +1,93 @@
+"""lib/buttonWords: a button's list as one plain sentence, for the editors."""
+
+import json
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+
+from lib.buttonWords import describe  # noqa: E402
+from lib.configCsv import read_config_csv  # noqa: E402
+from lib.configSchema import CMD_FIELDS, SLOTS  # noqa: E402
+
+DEMO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "demo-all-features.csv")
+
+
+def row(*cmds, **options):
+    """A row with commands A, B, ... from dicts of their fields."""
+    out = {f"{slot}_{f}": "" for slot in SLOTS for f in CMD_FIELDS}
+    for slot, cmd in zip(SLOTS, cmds):
+        for f, v in cmd.items():
+            out[f"{slot}_{f}"] = v
+    out.update(options)
+    return out
+
+
+def cc(number, on="127", off="0", toggle="N", ch="1"):
+    return {"CommandType": "CC", "Number_(PC/CC/Note)": number, "OnValue_(CC/PB)": on,
+            "OffValue_(CC)": off, "Toggle_(CC/PB/Note)": toggle, "Channel_(PC/CC/Note/PB)": ch}
+
+
+class TestWords(unittest.TestCase):
+    def test_a_cc_toggle_a_momentary_and_one_without_an_off(self):
+        self.assertEqual(describe(row(cc("6", toggle="Y"))),
+                         "Pressed, it sends 127 on CC 6 (channel 1), then 0 on the next press.")
+        self.assertEqual(describe(row(cc("6"))),
+                         "Pressed, it sends 127 on CC 6 (channel 1) while held, and 0 on release.")
+        self.assertEqual(describe(row(cc("6", off=""))), "Pressed, it sends 127 on CC 6 (channel 1).")
+        self.assertEqual(describe(row(cc("6"), Off_After_Hold="Y")),
+                         "Pressed, it sends 127 on CC 6 (channel 1) on a tap, and 0 after it when held.")
+
+    def test_the_press_names_the_list(self):
+        r = row({"CommandType": "Tap", "KeyMode_(Key)": "Tap"})
+        self.assertEqual(describe(r, "Long"), "Held, it taps the tempo.")
+        self.assertEqual(describe(r, "Double"), "Pressed twice, it taps the tempo.")
+        self.assertEqual(describe(row()), "")
+
+    def test_a_device_a_preset_and_a_bank_by_name(self):
+        pc = {"CommandType": "PC", "Number_(PC/CC/Note)": "3", "Channel_(PC/CC/Note/PB)": "2"}
+        self.assertEqual(describe(row(pc), presets={"3": "AMBIENT"}),
+                         "Pressed, it loads program 3 AMBIENT (channel 2).")
+        bank = {"CommandType": "Bank", "KeyMode_(Key)": "GoTo", "OnValue_(CC/PB)": "1"}
+        self.assertEqual(describe(row(bank), banks={"1": ["LOOP", "looper"]}),
+                         "Pressed, it goes to bank 1, LOOP (looper).")
+        named = describe(row(cc("52", toggle="Y")), devices={1: "HX Stomp"})
+        self.assertTrue(named.startswith("Pressed, it switches HX Stomp: "), named)
+
+    def test_the_global_channel_carries_them_all(self):
+        self.assertIn("(channel 9)", describe(row(cc("6", ch="2")), global_channel="9"))
+
+    def test_an_lfo_swings_the_cc_after_it(self):
+        lfo = {"CommandType": "LFO", "OnValue_(CC/PB)": "1/8"}
+        self.assertEqual(describe(row(lfo, cc("14", toggle="Y"))),
+                         "Pressed, it swings CC 14 (channel 1) every 1/8, and stops on the next press.")
+
+    def test_cycle_states_listen_and_the_options(self):
+        cycle = {"CommandType": "Cycle", "OnValue_(CC/PB)": "B"}
+        listen = {"CommandType": "Listen", "Number_(PC/CC/Note)": "23"}
+        r = row(cc("1", off=""), cycle, cc("2", off=""), listen, Group="1", Momentary_Hold="Y")
+        self.assertEqual(describe(r),
+                         "Pressed, it sends 127 on CC 1 (channel 1); the next press sends 127 on CC 2 (channel 1), "
+                         "and round again. Its light follows CC 23 from the device. Lighting it switches off "
+                         "the others of group 1. Held, it stays on only while held.")
+
+    def test_every_button_of_the_demo_reads(self):
+        """No command of the demo falls through to a bare type name."""
+        sections = read_config_csv(DEMO)
+        for name, press in (("Button_Settings", "Short"), ("LongPress_Settings", "Long"),
+                            ("DoublePress_Settings", "Double")):
+            for r in sections[name].to_dict("records"):
+                r = {k: ("" if v != v else str(v)) for k, v in r.items()}
+                text = describe(r, press)
+                self.assertNotRegex(text, r"it sends [A-Z][A-Za-z]+[.,]", (r["Bank_Number"], r["Button_Identifier"], text))
+
+    def test_the_web_bridge(self):
+        from lib.webBridge import button_words
+        context = json.dumps({"devices": {}, "global_channel": "", "presets": {}, "banks": {}})
+        self.assertEqual(button_words(json.dumps(row(cc("6", toggle="Y"))), "Short", context),
+                         "Pressed, it sends 127 on CC 6 (channel 1), then 0 on the next press.")
+
+
+if __name__ == "__main__":
+    unittest.main()

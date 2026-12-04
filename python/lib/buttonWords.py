@@ -1,0 +1,257 @@
+"""What a button does, in one plain sentence, for the configurators' editors.
+
+    describe(row, "Short", devices={1: "HX Stomp"})
+    -> "Pressed, it switches HX Stomp: FS4 on, and off on the next press."
+
+`row` is one row of Button_Settings, LongPress_Settings or DoublePress_Settings
+as a dict of strings (the commands A-J and, for the short press, the button's
+options); `press` is "Short", "Long" or "Double". It reads the row as it is,
+without packing the configuration, so the editor can say it again on every
+change. The words are the cheat sheet's where they say what a command does
+(lib/cheatSheet.py), with when it sends: a toggle's on and off, a momentary
+CC's while held.
+"""
+
+from lib.configSchema import CMD_FIELDS, MODIFIERS, NO_COMMAND, SLOTS
+import lib.deviceDictionary as dictionary
+
+PRESS_WORDS = {"Short": "Pressed", "Long": "Held", "Double": "Pressed twice"}
+MEDIA_NAMES = {"play_pause": "play/pause", "prev": "previous track", "next": "next track",
+               "vol_up": "volume up", "vol_down": "volume down"}
+NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+
+
+def _yes(text) -> bool:
+    return str(text or "").strip().upper().startswith("Y")
+
+
+def _int(text):
+    try:
+        return int(str(text).strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def _note(number: str) -> str:
+    n = _int(number)
+    return f"{NOTE_NAMES[n % 12]}{n // 12 - 1}" if n is not None and 0 <= n <= 127 else f"note {number}"
+
+
+class _Words:
+    def __init__(self, devices=None, global_channel="", presets=None, banks=None):
+        self.devices = {(_int(k) or 1): v for k, v in (devices or {}).items()}
+        self.global_channel = str(global_channel or "").strip()
+        self.presets = {str(k): v for k, v in (presets or {}).items() if v}
+        self.banks = {str(k): v for k, v in (banks or {}).items()}
+
+    def channel(self, cmd: dict) -> str:
+        if self.global_channel.isdigit():
+            return self.global_channel
+        return cmd.get("Channel_(PC/CC/Note/PB)", "").strip() or "1"
+
+    def bank(self, number: str) -> str:
+        name, info = (list(self.banks.get(str(number).strip(), ("", ""))) + ["", ""])[:2]
+        return f"bank {number}" + (f", {name}" if name else "") + (f" ({info})" if info else "")
+
+    def clause(self, cmd: dict, off_after_hold: bool, swing=None) -> str:
+        """What one command does, as a verb phrase: "loads program 3 (CRUNCH)".
+        `swing`, after an LFO or a Ramp, is how the CC is moved instead of sent."""
+        kind = cmd.get("CommandType", "").strip()
+        ch = self.channel(cmd)
+        number = cmd.get("Number_(PC/CC/Note)", "").strip()
+        on = cmd.get("OnValue_(CC/PB)", "").strip()
+        off = cmd.get("OffValue_(CC)", "").strip()
+        mode = cmd.get("KeyMode_(Key)", "").strip()
+        duration = cmd.get("Duration_(Note/PB)", "").strip()
+        toggle = _yes(cmd.get("Toggle_(CC/PB/Note)"))
+        named = dictionary.describe(self.devices, ch, kind, number, on, "Y" if toggle else "N")
+
+        if kind == "PC":
+            preset = self.presets.get(number)
+            what = named or f"program {number}" + (f" {preset}" if preset else "") + f" (channel {ch})"
+            return f"loads {what}"
+        if kind == "CC":
+            where = named or f"CC {number} (channel {ch})"
+            if swing:
+                verb, how = swing
+                return f"{verb} {where}{how}" + (", and stops on the next press" if toggle else "")
+            on = on or "127"
+            if (_int(off) or 0) > 127:     # 128: no off at all
+                off = ""
+            if named and toggle:
+                return f"switches {where} on, and off on the next press"
+            if named:
+                return f"sends {where}"
+            if toggle:
+                return f"sends {on} on {where}, then {off or 'nothing'} on the next press"
+            if off and off_after_hold:
+                return f"sends {on} on {where} on a tap, and {off} after it when held"
+            if off:
+                return f"sends {on} on {where} while held, and {off} on release"
+            return f"sends {on} on {where}"
+        if kind == "Note":
+            what = named or f"note {_note(number)} (channel {ch})"
+            if toggle:
+                return f"plays {what}, and stops it on the next press"
+            if _int(duration):
+                return f"plays {what} for {duration} ms"
+            return f"plays {what} while held"
+        if kind == "PB":
+            return f"bends the pitch to {on or '0'} (channel {ch})"
+        if kind == "Pressure":
+            return f"sends aftertouch {on} (channel {ch})"
+        if kind == "Bank":
+            if mode in ("", "GoTo"):
+                return f"goes to {self.bank(on or '0')}"
+            if mode in ("Up", "Down"):
+                step = _int(on) or 1
+                return f"goes {mode.lower()} {'a bank' if step == 1 else f'{step} banks'}"
+            return {
+                "Back": "goes back to the bank before",
+                "Page": f"shows {self.bank(on or '0')} as a page",
+                "NextConfig": "switches to the next configuration",
+                "Config": f"switches to configuration {on or '1'}",
+                "Setlist": f"picks setlist {on}" if on else "picks the next setlist",
+                "Reveal": "shows the long press labels while held",
+                "Direct": "picks a bank with the next two presses",
+                "Lock": "locks the switches",
+                "GigView": "turns the gig view on or off",
+            }.get(mode, f"changes bank ({mode})")
+        if kind == "Tap":
+            return {
+                "": "taps the tempo", "Tap": "taps the tempo",
+                "Clock": "starts or stops the MIDI clock",
+                "Set": f"sets the tempo to {on} BPM",
+                "Up": "nudges the tempo up", "Down": "nudges the tempo down",
+                "Up Repeat": "nudges the tempo up while held", "Down Repeat": "nudges the tempo down while held",
+                "Record": "records a run of presses", "Playback": "plays the recorded run back",
+                "Erase": "erases the recorded run", "Out": "taps a device's tempo",
+                "Save": "saves the tempo with the bank",
+            }.get(mode, "taps the tempo")
+        if kind == "Key":
+            bits = _int(number) or 0
+            key = on.upper() if len(on) == 1 else on.capitalize()
+            keys = "+".join([n for n, b in MODIFIERS if bits & b] + ([key] if key else [])) or "a key"
+            if mode == "Down":
+                return f"holds {keys} down on the computer"
+            if mode == "Up":
+                return f"lets {keys} go"
+            return f"presses {keys} on the computer"
+        if kind == "Media":
+            name = MEDIA_NAMES.get(on.lower(), on.replace("_", " ").lower()) or "media"
+            return f"presses the computer's {name} key"
+        if kind == "MMC":
+            return f"tells the recorder to {(mode or 'Play').lower()}"
+        if kind == "Start":
+            return "sends MIDI Start"
+        if kind == "Stop":
+            return "sends MIDI Stop"
+        if kind == "Panic":
+            return "silences every note"
+        if kind == "Song":
+            return f"selects song {on}" if mode in ("", "Select") else "sends a song position"
+        if kind == "SysEx":
+            return f"sends SysEx string {number or '0'}"
+        if kind == "NRPN":
+            return f"sends {(mode or 'NRPN').split()[0]} {number}"
+        if kind == "Wait":
+            if mode in ("", "Time"):
+                return f"waits {duration} ms" if duration else "waits"
+            if mode == "Count":
+                return f"counts in {number or 'a bar'}"
+            return f"waits for the next {mode.lower()}"
+        if kind == "CCInc":
+            return f"steps CC {number} (channel {ch}) {(mode or 'Up').split()[0].lower()}" + (" while held" if "Repeat" in mode else "")
+        if kind == "PCInc":
+            return f"goes to the {'previous' if (mode or 'Up').startswith('Down') else 'next'} preset"
+        if kind == "Macro":
+            return f"runs the {(mode or 'Short').lower()} list of button {number} in bank {on or 'this'}".replace("bank this", "this bank")
+        if kind == "Button":
+            return f"works button {number}" + (f" ({mode.lower()})" if mode else "")
+        if kind == "Exp":
+            pedal = on or "1"
+            if mode == "Off":
+                return f"turns expression pedal {pedal} off"
+            if mode == "Own":
+                return f"gives expression pedal {pedal} back its own CC"
+            if mode in ("", "CC"):
+                return f"points expression pedal {pedal} at CC {number}"
+            return {
+                "Speed": f"makes expression pedal {pedal} set the speed of the LFOs",
+                "Add": f"makes expression pedal {pedal} send CC {number} too",
+                "Wheel": f"makes expression pedal {pedal} scroll the computer",
+                "Arrows": f"makes expression pedal {pedal} press the arrow keys",
+            }.get(mode, f"changes what expression pedal {pedal} sends")
+        if kind == "Seq":
+            return f"plays the steps {on}" + (f", every {mode}" if mode else "")
+        if kind == "Scene":
+            return "saves a scene" if mode.startswith("Save") else "recalls a scene"
+        if kind == "Chan":
+            return f"sends what follows to the {mode or 'both'} output" if mode else "sends what follows to both outputs"
+        if kind == "Value":
+            return f"changes value {number}"
+        return f"sends {kind}"
+
+    def sentence(self, row: dict, press: str) -> str:
+        row = row or {}
+        cmds = []
+        for slot in SLOTS:
+            cmd = {f: str(row.get(f"{slot}_{f}", "") or "") for f in CMD_FIELDS}
+            if cmd["CommandType"].strip() and cmd["CommandType"].strip() != NO_COMMAND:
+                cmds.append(cmd)
+        if not cmds:
+            return ""
+        short = press == "Short"
+        off_after_hold = short and _yes(row.get("Off_After_Hold"))
+        listens = [c for c in cmds if c["CommandType"].strip() == "Listen"]
+        parts, states, swing = [], [], None
+        for cmd in cmds:
+            kind = cmd["CommandType"].strip()
+            if kind == "Listen":
+                continue
+            if kind == "Cycle":       # a new state: the next press runs what follows
+                states.append(parts)
+                parts = []
+                continue
+            if kind in ("If", "Leave"):
+                continue
+            if kind in ("LFO", "Ramp"):     # moves the CC that follows
+                every = cmd.get("OnValue_(CC/PB)", "").strip()
+                ms = cmd.get("Duration_(Note/PB)", "").strip()
+                swing = ("swings", f" every {every}" if every else " in time") if kind == "LFO" else ("ramps", f" over {ms} ms" if ms else "")
+                continue
+            parts.append(self.clause(cmd, off_after_hold, swing))
+            swing = None
+        states.append(parts)
+        states = [s for s in states if s]
+        if not states:
+            out = f"{PRESS_WORDS.get(press, 'Pressed')}, it sends nothing of its own." if listens else ""
+        elif len(states) == 1:
+            out = f"{PRESS_WORDS.get(press, 'Pressed')}, it {_join(states[0])}."
+        else:
+            out = (f"{PRESS_WORDS.get(press, 'Pressed')}, it {_join(states[0])}; "
+                   + "; ".join(f"the next press {_join(s)}" for s in states[1:]) + ", and round again.")
+        extras = []
+        if listens:
+            c = listens[0]
+            extras.append(f"Its light follows CC {c.get('Number_(PC/CC/Note)', '').strip()} from the device.")
+        if short:
+            group = str(row.get("Group", "") or "").strip()
+            if group not in ("", "None", "0"):
+                extras.append(f"Lighting it switches off the others of group {group}.")
+            if _yes(row.get("Momentary_Hold")):
+                extras.append("Held, it stays on only while held.")
+        return " ".join([out] + extras).strip()
+
+
+def _join(clauses: list) -> str:
+    if len(clauses) <= 2:
+        return " and ".join(clauses)
+    return ", ".join(clauses[:-1]) + " and " + clauses[-1]
+
+
+def describe(row: dict, press: str = "Short", devices=None, global_channel="", presets=None, banks=None) -> str:
+    """One sentence for a button's list; "" when it sends nothing. `devices`
+    is {channel: device name}, `presets` {program: name}, `banks` {number:
+    (name, info line)}."""
+    return _Words(devices, global_channel, presets, banks).sentence(row, press)
