@@ -152,13 +152,13 @@ def shade(color):
 
 appFonts.load()
 SANS = appFonts.family("sans")
-MONO = appFonts.family("mono") or ("Menlo" if sys.platform == "darwin" else "Consolas" if sys.platform == "win32" else "")
+MONO_FAMILY = appFonts.family("mono") or ("Menlo" if sys.platform == "darwin" else "Consolas" if sys.platform == "win32" else "DejaVu Sans Mono")
 FONT_TITLE = (SANS, 19, "bold")
 FONT_HEADING = (SANS, 15, "bold")
 FONT_BODY = (SANS, 13)
 FONT_SMALL = (SANS, 12)
 FONT_SECTION = (SANS, 12, "bold")
-FONT_MONO = (MONO, 12)
+FONT_MONO = (MONO_FAMILY, 12)
 
 
 def _draw_without_flush(cls):
@@ -277,8 +277,15 @@ BANK_SWITCH_CHOICES = [f"{sw} / {pr}" for sw, pr in BANK_SWITCH_LISTS]
 SLOT_TARGETS = ["Active"] + CONFIG_SLOT_NAMES
 MEDIA_NAMES = list(MEDIA_KEYS.keys())
 
-BOLD = ("", 13, "bold")
-MONO = ("Menlo", 12) if sys.platform == "darwin" else ("Consolas", 11) if sys.platform == "win32" else ("DejaVu Sans Mono", 11)
+# The tabs in three groups: what the switches do, how the pedal behaves, playing it
+TAB_SECTIONS = (
+    ("Edit", ("Buttons", "Banks", "Bank Enter", "Bank Switch", "Combos", "Setlist", "Expression")),
+    ("Settings", ("Global", "SysEx", "MIDI Map", "Presets")),
+    ("Play", ("Virtual Pedal", "Monitor")),
+)
+
+BOLD = (SANS, 13, "bold")
+MONO = FONT_MONO
 
 # --- MIDI monitor -----------------------------------------------------------
 MONITOR_POLL_MS = 50
@@ -1366,72 +1373,61 @@ class MidiCommanderGUI(ctk.CTk):
         self.label_entry = None
         self.on_label_entry = None
 
-        self.grid_columnconfigure(1, weight=1)
-        self.grid_rowconfigure(0, weight=1)
+        self.grid_columnconfigure(0, weight=1)
+        self.grid_rowconfigure(2, weight=1)
 
-        # Sidebar: the file on the left of the workflow, the pedal on the right
-        self.sidebar = ctk.CTkFrame(self, width=210, corner_radius=0, fg_color=SIDEBAR_BG)
-        self.sidebar.grid(row=0, column=0, sticky="nsew")
-        self.sidebar.grid_columnconfigure(0, weight=1)
-        self.sidebar.grid_rowconfigure(20, weight=1)
-
-        ctk.CTkLabel(self.sidebar, text="Midi Commander", font=FONT_TITLE).grid(
-            row=0, column=0, padx=20, pady=(22, 0), sticky="w")
-        ctk.CTkLabel(self.sidebar, text="Configurator", font=FONT_BODY, text_color=MUTED).grid(
-            row=1, column=0, padx=20, pady=(0, 18), sticky="w")
-
-        def section(row, text):
-            ctk.CTkLabel(self.sidebar, text=text, font=FONT_SECTION, text_color=MUTED).grid(
-                row=row, column=0, padx=20, pady=(14, 4), sticky="w")
-
-        def action(row, text, command, **kw):
-            b = ctk.CTkButton(self.sidebar, text=text, command=command, height=34, **kw)
-            b.grid(row=row, column=0, padx=20, pady=4, sticky="ew")
-            return b
-
-        section(2, "FILE")
-        action(3, "Load CSV\u2026", self.load_csv, fg_color=FIELD, hover_color=FIELD_HOVER)
-        save_row = ctk.CTkFrame(self.sidebar, fg_color="transparent")
-        save_row.grid(row=4, column=0, padx=20, pady=4, sticky="ew")
-        save_row.grid_columnconfigure((0, 1), weight=1)
-        ctk.CTkButton(save_row, text="Save CSV", command=self.save_csv, height=34,
-                      fg_color=FIELD, hover_color=FIELD_HOVER).grid(row=0, column=0, sticky="ew", padx=(0, 3))
-        ctk.CTkButton(save_row, text="Save As\u2026", command=self.save_csv_as, height=34,
-                      fg_color=FIELD, hover_color=FIELD_HOVER).grid(row=0, column=1, sticky="ew", padx=(3, 0))
-        action(5, "Your Rig\u2026", self.rig_wizard, fg_color=FIELD, hover_color=FIELD_HOVER)
-        action(6, "Cheat Sheet\u2026", self.cheat_sheet, fg_color=FIELD, hover_color=FIELD_HOVER)
-
-        section(7, "PEDAL")
-        # Configuration slot used by Read from Device and Flash to Device
-        slot_row = ctk.CTkFrame(self.sidebar, fg_color="transparent")
-        slot_row.grid(row=8, column=0, padx=20, pady=4, sticky="ew")
-        ctk.CTkLabel(slot_row, text="Slot", font=FONT_BODY).pack(side="left")
-        self.slot_selector = ctk.CTkOptionMenu(slot_row, values=SLOT_TARGETS, width=100)
+        # Header: the configuration on the left, the pedal on the right. The
+        # rest of what the side bar held is in the menu bar (_build_menus).
+        head = ctk.CTkFrame(self, corner_radius=0, fg_color=CARD, border_width=0)
+        head.grid(row=0, column=0, sticky="ew")
+        head.grid_columnconfigure(1, weight=1)
+        ctk.CTkLabel(head, text="Midi Commander", font=FONT_TITLE).grid(row=0, column=0, padx=(20, 18), pady=12, sticky="w")
+        file_box = ctk.CTkFrame(head, fg_color="transparent")
+        file_box.grid(row=0, column=1, sticky="w")
+        self.lbl_file = ctk.CTkLabel(file_box, text="No configuration open", font=FONT_BODY, anchor="w")
+        self.lbl_file.pack(side="left")
+        self.lbl_state = ctk.CTkLabel(file_box, text="", font=FONT_SMALL, text_color=WARN, anchor="w")
+        self.lbl_state.pack(side="left", padx=(12, 0))
+        pedal_box = ctk.CTkFrame(head, fg_color="transparent")
+        pedal_box.grid(row=0, column=2, padx=(0, 20), sticky="e")
+        # Configuration slot used by Read from the pedal and Write to pedal
+        ctk.CTkLabel(pedal_box, text="Slot", font=FONT_BODY, text_color=MUTED).pack(side="left", padx=(0, 6))
+        self.slot_selector = ctk.CTkOptionMenu(pedal_box, values=SLOT_TARGETS, width=96)
         self.slot_selector.set("Active")
-        self.slot_selector.pack(side="right")
-        action(9, "Read from Device", self.read_device, fg_color=FIELD, hover_color=FIELD_HOVER)
-        action(10, "Flash to Device", self.flash_device, fg_color=DANGER, text_color=ON_ACCENT, hover_color=DANGER_HOVER,
-               font=("", 13, "bold"))
-        action(11, "Back Up All Slots\u2026", self.backup_slots, fg_color=FIELD, hover_color=FIELD_HOVER)
-        action(12, "Restore Backup\u2026", self.restore_slots, fg_color=FIELD, hover_color=FIELD_HOVER)
-        action(13, "Update Firmware\u2026", self.update_firmware, fg_color=FIELD, hover_color=FIELD_HOVER)
-        action(14, "Banner Text\u2026", self.banner_text, fg_color=FIELD, hover_color=FIELD_HOVER)
+        self.slot_selector.pack(side="left", padx=(0, 10))
+        ctk.CTkButton(pedal_box, text="Read from the pedal", command=self.read_device, height=34).pack(side="left", padx=(0, 8))
+        ctk.CTkButton(pedal_box, text="Write to pedal", command=self.flash_device, height=34, border_width=0,
+                      fg_color=ACCENT, text_color=ON_ACCENT, hover_color=ACCENT_HOVER,
+                      font=(SANS, 13, "bold")).pack(side="left")
+        ctk.CTkFrame(self, height=1, corner_radius=0, fg_color=CARD_EDGE).grid(row=0, column=0, sticky="sew")
 
-        self.lbl_file = ctk.CTkLabel(self.sidebar, text="no file loaded", font=FONT_SMALL,
-                                     text_color=MUTED, wraplength=170, justify="left")
-        self.lbl_file.grid(row=21, column=0, padx=20, pady=(0, 18), sticky="sw")
+        # The tabs in groups, as in the web configurator: what the switches do,
+        # how the pedal behaves, playing it
+        nav = ctk.CTkFrame(self, fg_color="transparent")
+        nav.grid(row=1, column=0, padx=16, pady=(12, 0), sticky="ew")
+        self.section_bar = ctk.CTkSegmentedButton(nav, values=[name for name, _ in TAB_SECTIONS],
+                                                  command=self._show_section, font=FONT_SECTION, height=32)
+        self.section_bar.pack(side="left")
+        self.page_bar = ctk.CTkSegmentedButton(nav, values=["Buttons"], command=self._show_page, height=32)
+        self.page_bar.pack(side="left", padx=(16, 0))
+        self.last_page = {name: pages[0] for name, pages in TAB_SECTIONS}
 
-        # Tabs
-        self.tabview = ctk.CTkTabview(self, width=900, fg_color=CARD, segmented_button_fg_color=FIELD,
-                                      segmented_button_selected_color=ACCENT,
-                                      segmented_button_selected_hover_color=ACCENT_HOVER,
-                                      segmented_button_unselected_color=FIELD,
-                                      segmented_button_unselected_hover_color=FIELD_HOVER)
-        self.tabview.grid(row=0, column=1, padx=16, pady=(12, 16), sticky="nsew")
-        # In the order a configuration is usually built
-        for name in ("Buttons", "Banks", "Bank Enter", "Bank Switch", "Combos", "Setlist",
-                     "Expression", "SysEx", "MIDI Map", "Presets", "Global", "Virtual Pedal", "Monitor"):
+        self.tabview = ctk.CTkTabview(self, width=900, fg_color=CARD, border_width=1, border_color=CARD_EDGE)
+        self.tabview.grid(row=2, column=0, padx=16, pady=(0, 16), sticky="nsew")
+        for name in (page for _, pages in TAB_SECTIONS for page in pages):
             self.tabview.add(name)
+        # Its own row of tabs gives way to the two above; set() still works,
+        # and follows them
+        self.tabview._segmented_button.grid_forget()
+        set_tab = self.tabview.set
+
+        def set_and_follow(name):
+            set_tab(name)
+            self._follow_tab(name)
+        self.tabview.set = set_and_follow
+        self._follow_tab(self.tabview.get())
+        self._build_menus()
+        self.after(1500, self._watch_unsaved)
 
         self.global_scroll = ctk.CTkScrollableFrame(self.tabview.tab("Global"))
         self.global_scroll.pack(fill="both", expand=True)
@@ -1751,14 +1747,73 @@ class MidiCommanderGUI(ctk.CTk):
             self.bank_switch_selector.set(BANK_SWITCH_CHOICES[0])
             self._on_bank_switch_change(BANK_SWITCH_CHOICES[0])
 
+    # --- Header, tabs and menus --------------------------------------------------
+    def _follow_tab(self, name):
+        """The section and page bars show the tab on show."""
+        for section, pages in TAB_SECTIONS:
+            if name in pages:
+                self.last_page[section] = name
+                self.section_bar.set(section)
+                self.page_bar.configure(values=list(pages))
+                self.page_bar.set(name)
+                return
+
+    def _show_section(self, section):
+        self.tabview.set(self.last_page[section])
+
+    def _show_page(self, name):
+        self.tabview.set(name)
+
+    def _build_menus(self):
+        """The menu bar: what the side bar held, with the usual shortcuts."""
+        mod = "Command" if sys.platform == "darwin" else "Control"
+        key = "Cmd" if sys.platform == "darwin" else "Ctrl"
+        bar = tk.Menu(self)
+        file = tk.Menu(bar, tearoff=0)
+        file.add_command(label="Open a CSV File\u2026", accelerator=f"{key}+O", command=self.load_csv)
+        file.add_command(label="Start from Your Rig\u2026", command=self.rig_wizard)
+        file.add_separator()
+        file.add_command(label="Save", accelerator=f"{key}+S", command=self.save_csv)
+        file.add_command(label="Save As\u2026", accelerator=f"{key}+Shift+S", command=self.save_csv_as)
+        file.add_separator()
+        file.add_command(label="Print a Cheat Sheet\u2026", accelerator=f"{key}+P", command=self.cheat_sheet)
+        bar.add_cascade(label="File", menu=file)
+        pedal = tk.Menu(bar, tearoff=0)
+        pedal.add_command(label="Read from the Pedal", accelerator=f"{key}+R", command=self.read_device)
+        pedal.add_command(label="Write to Pedal", accelerator=f"{key}+W" if sys.platform != "darwin" else f"{key}+Shift+W",
+                          command=self.flash_device)
+        pedal.add_separator()
+        pedal.add_command(label="Back Up All Slots\u2026", command=self.backup_slots)
+        pedal.add_command(label="Restore a Backup\u2026", command=self.restore_slots)
+        pedal.add_separator()
+        pedal.add_command(label="Update Firmware\u2026", command=self.update_firmware)
+        pedal.add_command(label="Banner Text\u2026", command=self.banner_text)
+        bar.add_cascade(label="Pedal", menu=pedal)
+        self.configure(menu=bar)
+        self.menubar = bar
+        for keys, command in ((f"<{mod}-o>", self.load_csv), (f"<{mod}-s>", self.save_csv),
+                              (f"<{mod}-S>", self.save_csv_as), (f"<{mod}-p>", self.cheat_sheet),
+                              (f"<{mod}-r>", self.read_device),
+                              (f"<{mod}-W>" if sys.platform == "darwin" else f"<{mod}-w>", self.flash_device)):
+            self.bind_all(keys, lambda _e, c=command: (c(), "break")[1])
+
+    def _watch_unsaved(self):
+        """Unsaved changes in the header, looked at every second or so."""
+        try:
+            if self.winfo_exists():
+                self.lbl_state.configure(text="Unsaved changes" if self._unsaved() else "")
+                self.after(1200, self._watch_unsaved)
+        except tk.TclError:
+            pass
+
     def _show_file(self):
         if hasattr(self, "lbl_file"):
             if self.current_csv_path:
                 name = os.path.basename(self.current_csv_path)
             elif self.loaded_name:
-                name = f"{self.loaded_name}\n(comes with the tools: Save asks where to keep your copy)"
+                name = f"{self.loaded_name}  (comes with the tools: Save asks where to keep your copy)"
             else:
-                name = "no file loaded"
+                name = "No configuration open"
             self.lbl_file.configure(text=name)
 
     def _pad_bank_exp(self, df):
@@ -2595,7 +2650,7 @@ class MidiCommanderGUI(ctk.CTk):
 
         if not silent:
             messagebox.showinfo(
-                "Info", "Changes applied to memory (Don't forget to Save CSV!)"
+                "Info", "Changes applied to memory (don't forget to Save!)"
             )
 
     # --- Expression tab -----------------------------------------------------------
@@ -3936,7 +3991,7 @@ class MidiCommanderGUI(ctk.CTk):
             return False
         if is_reference_csv(path):
             messagebox.showerror(
-                "Save CSV", f"{os.path.basename(path)} comes with the tools and is kept as it is. "
+                "Save", f"{os.path.basename(path)} comes with the tools and is kept as it is. "
                 "Choose another name or folder.")
             return False
         try:

@@ -47,6 +47,23 @@ class GuiTest(unittest.TestCase):
                 self.app.update()
                 self.assertEqual(self.app.tabview.get(), name)
 
+    def test_the_tabs_are_in_groups(self):
+        import gui_configurator as g
+        app = self.app
+        pages = [p for _, group in g.TAB_SECTIONS for p in group]
+        self.assertEqual(sorted(pages), sorted(app.tabview._name_list))
+        app.tabview.set("Monitor")
+        app.update()
+        self.assertEqual((app.section_bar.get(), app.page_bar.get()), ("Play", "Monitor"))
+        app._show_section("Edit")       # back to the page last open there
+        app.update()
+        self.assertIn(app.tabview.get(), dict(g.TAB_SECTIONS)["Edit"])
+        app._show_section("Play")
+        self.assertEqual(app.tabview.get(), "Monitor")
+        menus = [app.menubar.entrycget(i, "label") for i in range(app.menubar.index("end") + 1)
+                 if app.menubar.type(i) == "cascade"]
+        self.assertEqual(menus, ["File", "Pedal"])
+
     def test_a_small_screen_reaches_everything(self):
         # 1366x768 less the taskbar (#206): the last thing in these tabs can be scrolled to
         app = self.app
