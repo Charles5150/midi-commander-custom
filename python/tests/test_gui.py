@@ -63,6 +63,10 @@ class GuiTest(unittest.TestCase):
         menus = [app.menubar.entrycget(i, "label") for i in range(app.menubar.index("end") + 1)
                  if app.menubar.type(i) == "cascade"]
         self.assertEqual(menus, ["File", "Pedal"])
+        # The Play tabs are a dark stage, and leaving them brings the desk back
+        self.assertTrue(app.stage_on)
+        app._show_section("Settings")
+        self.assertFalse(app.stage_on)
 
     def test_the_button_says_what_it_does(self):
         import gui_configurator as g

@@ -151,6 +151,18 @@ def shade(color):
     return color
 
 
+# The Play tabs, Virtual Pedal and Monitor, are a dark stage in either look,
+# to be read from a stand, as the web configurator's Live pedal and Stage
+STAGE_BG = "#24211D"
+STAGE_SURFACE = "#2F2B26"
+STAGE_LINE = "#3A352F"
+STAGE_TEXT = "#F3EEE4"
+STAGE_MUTED = "#B9B1A3"
+STAGE_FAINT = "#8E8678"
+AMBER = "#F0A63A"
+AMBER_HOVER = "#F4B65C"
+STAGE_WARN = "#FF8A6B"
+
 appFonts.load()
 SANS = appFonts.family("sans")
 MONO_FAMILY = appFonts.family("mono") or ("Menlo" if sys.platform == "darwin" else "Consolas" if sys.platform == "win32" else "DejaVu Sans Mono")
@@ -160,6 +172,19 @@ FONT_BODY = (SANS, 13)
 FONT_SMALL = (SANS, 12)
 FONT_SECTION = (SANS, 12, "bold")
 FONT_MONO = (MONO_FAMILY, 12)
+STAGE_FONT = appFonts.family("stage") or SANS
+STAGE_DISPLAY = appFonts.family("stage-display") or SANS
+
+# The stage's widgets, by kind
+STAGE_BUTTON = dict(fg_color=STAGE_SURFACE, hover_color=STAGE_LINE, border_color=STAGE_LINE, border_width=1,
+                    text_color=STAGE_TEXT, text_color_disabled=STAGE_FAINT, font=(STAGE_FONT, 13))
+STAGE_PRIMARY = dict(fg_color=AMBER, hover_color=AMBER_HOVER, border_width=0, text_color=STAGE_BG,
+                     text_color_disabled="#6B5A3E", font=(STAGE_FONT, 13, "bold"))
+STAGE_OPTION = dict(fg_color=STAGE_SURFACE, button_color=STAGE_LINE, button_hover_color="#4A443C",
+                    text_color=STAGE_TEXT, dropdown_fg_color=STAGE_SURFACE, dropdown_text_color=STAGE_TEXT,
+                    dropdown_hover_color=STAGE_LINE, font=(STAGE_FONT, 13))
+STAGE_CHECK = dict(text_color=STAGE_TEXT, fg_color=AMBER, hover_color=AMBER_HOVER, border_color=STAGE_FAINT,
+                   checkmark_color=STAGE_BG, font=(STAGE_FONT, 13))
 
 
 def _draw_without_flush(cls):
@@ -225,19 +250,21 @@ _apply_theme()
 class Help(ctk.CTkFrame):
     """A one line summary, with the full explanation behind a small "?" toggle."""
 
-    def __init__(self, master, summary, details=None, wraplength=780):
+    def __init__(self, master, summary, details=None, wraplength=780, stage=False):
         super().__init__(master, fg_color="transparent")
         row = ctk.CTkFrame(self, fg_color="transparent")
         row.pack(anchor="w", fill="x")
-        ctk.CTkLabel(row, text=summary, text_color=MUTED, font=FONT_BODY, justify="left",
+        muted = STAGE_MUTED if stage else MUTED
+        body, small = ((STAGE_FONT, 13), (STAGE_FONT, 12)) if stage else (FONT_BODY, FONT_SMALL)
+        ctk.CTkLabel(row, text=summary, text_color=muted, font=body, justify="left",
                      wraplength=wraplength).pack(side="left")
         self.details = None
         if details:
-            self.details = ctk.CTkLabel(self, text=details, text_color=MUTED, font=FONT_SMALL,
+            self.details = ctk.CTkLabel(self, text=details, text_color=muted, font=small,
                                         justify="left", wraplength=wraplength)
+            look = dict(STAGE_BUTTON, font=(STAGE_FONT, 12, "bold")) if stage else dict(fg_color=FIELD, hover_color=FIELD_HOVER, font=FONT_SECTION)
             self.toggle = ctk.CTkButton(row, text="?", width=22, height=22, corner_radius=11,
-                                        fg_color=FIELD, hover_color=FIELD_HOVER, font=FONT_SECTION,
-                                        command=self._toggle)
+                                        command=self._toggle, **look)
             self.toggle.pack(side="left", padx=8)
 
     def _toggle(self):
@@ -305,16 +332,16 @@ PEDAL_BOT_LED_Y, PEDAL_BOT_SWITCH_Y = 422, 495
 PEDAL_SCREEN_ZOOM = 3
 PEDAL_SCREEN_CENTER = (PEDAL_W // 2, (PEDAL_TOP_LED_Y + PEDAL_BOT_LED_Y) // 2)
 SWEEP_W, SWEEP_H = 240, 64       # the calibration sweep plot
-PEDAL_BG = "#242426"            # the tab behind the pedal (CARD)
-PEDAL_BODY = "#1c1c1e"
-PEDAL_BODY_EDGE = "#3a3a3c"
-PEDAL_RING = "#3a3a3c"
-PEDAL_NUT = "#7c7c80"
-PEDAL_CAP = "#d1d1d6"
-PEDAL_CAP_DOWN = "#8e8e93"
-PEDAL_NUT_DOWN = "#5a5a5e"
-PEDAL_LED_OFF = (0x2c, 0x2c, 0x2e)
-PEDAL_LED_ON = (0xff, 0x45, 0x3a)
+PEDAL_BG = STAGE_BG             # the tab behind the pedal
+PEDAL_BODY = "#1A1815"
+PEDAL_BODY_EDGE = STAGE_LINE
+PEDAL_RING = STAGE_LINE
+PEDAL_NUT = STAGE_FAINT
+PEDAL_CAP = "#E9E2D0"          # the stage's tape colour
+PEDAL_CAP_DOWN = "#A39D8E"
+PEDAL_NUT_DOWN = "#5E584E"
+PEDAL_LED_OFF = (0x33, 0x2E, 0x28)
+PEDAL_LED_ON = (0xFF, 0x5A, 0x43)
 PEDAL_PIXEL_ON = "#eef6ff"
 PEDAL_PIXEL_OFF = "#040506"
 PEDAL_STATE_EVERY = 2   # poll the pedal state on every second live view tick (120 ms)
@@ -1448,7 +1475,9 @@ class MidiCommanderGUI(ctk.CTk):
         head = ctk.CTkFrame(self, corner_radius=0, fg_color=CARD, border_width=0)
         head.grid(row=0, column=0, sticky="ew")
         head.grid_columnconfigure(1, weight=1)
-        ctk.CTkLabel(head, text="Midi Commander", font=FONT_TITLE).grid(row=0, column=0, padx=(20, 18), pady=12, sticky="w")
+        self.header = head
+        self.title_label = ctk.CTkLabel(head, text="Midi Commander", font=FONT_TITLE)
+        self.title_label.grid(row=0, column=0, padx=(20, 18), pady=12, sticky="w")
         file_box = ctk.CTkFrame(head, fg_color="transparent")
         file_box.grid(row=0, column=1, sticky="w")
         self.lbl_file = ctk.CTkLabel(file_box, text="No configuration open", font=FONT_BODY, anchor="w")
@@ -1458,15 +1487,20 @@ class MidiCommanderGUI(ctk.CTk):
         pedal_box = ctk.CTkFrame(head, fg_color="transparent")
         pedal_box.grid(row=0, column=2, padx=(0, 20), sticky="e")
         # Configuration slot used by Read from the pedal and Write to pedal
-        ctk.CTkLabel(pedal_box, text="Slot", font=FONT_BODY, text_color=MUTED).pack(side="left", padx=(0, 6))
+        self.slot_label = ctk.CTkLabel(pedal_box, text="Slot", font=FONT_BODY, text_color=MUTED)
+        self.slot_label.pack(side="left", padx=(0, 6))
         self.slot_selector = ctk.CTkOptionMenu(pedal_box, values=SLOT_TARGETS, width=96)
         self.slot_selector.set("Active")
         self.slot_selector.pack(side="left", padx=(0, 10))
-        ctk.CTkButton(pedal_box, text="Read from the pedal", command=self.read_device, height=34).pack(side="left", padx=(0, 8))
-        ctk.CTkButton(pedal_box, text="Write to pedal", command=self.flash_device, height=34, border_width=0,
-                      fg_color=ACCENT, text_color=ON_ACCENT, hover_color=ACCENT_HOVER,
-                      font=(SANS, 13, "bold")).pack(side="left")
-        ctk.CTkFrame(self, height=1, corner_radius=0, fg_color=CARD_EDGE).grid(row=0, column=0, sticky="sew")
+        self.btn_read = ctk.CTkButton(pedal_box, text="Read from the pedal", command=self.read_device, height=34)
+        self.btn_read.pack(side="left", padx=(0, 8))
+        self.btn_write = ctk.CTkButton(pedal_box, text="Write to pedal", command=self.flash_device, height=34, border_width=0,
+                                       fg_color=ACCENT, text_color=ON_ACCENT, hover_color=ACCENT_HOVER,
+                                       font=(SANS, 13, "bold"))
+        self.btn_write.pack(side="left")
+        self.header_line = ctk.CTkFrame(self, height=1, corner_radius=0, fg_color=CARD_EDGE)
+        self.header_line.grid(row=0, column=0, sticky="sew")
+        self.stage_on = False
 
         # The tabs in groups, as in the web configurator: what the switches do,
         # how the pedal behaves, playing it
@@ -1901,7 +1935,46 @@ class MidiCommanderGUI(ctk.CTk):
                 self.section_bar.set(section)
                 self.page_bar.configure(values=list(pages))
                 self.page_bar.set(name)
+                self._stage_look(section == "Play")
                 return
+
+    def _stage_look(self, on):
+        """The whole window a dark stage while a Play tab is open, as on the web."""
+        if on == self.stage_on:
+            return
+        self.stage_on = on
+        if on:
+            self.configure(fg_color=STAGE_BG)
+            self.header.configure(fg_color=STAGE_BG)
+            self.header_line.configure(fg_color=STAGE_LINE)
+            self.title_label.configure(text_color=STAGE_TEXT, font=(STAGE_DISPLAY, 22, "bold"))
+            self.lbl_file.configure(text_color=STAGE_MUTED)
+            self.slot_label.configure(text_color=STAGE_FAINT)
+            self.slot_selector.configure(**STAGE_OPTION)
+            self.btn_read.configure(**STAGE_BUTTON)
+            self.btn_write.configure(**STAGE_PRIMARY)
+            for bar in (self.section_bar, self.page_bar):
+                bar.configure(fg_color=STAGE_SURFACE, selected_color=STAGE_LINE, selected_hover_color=STAGE_LINE,
+                              unselected_color=STAGE_SURFACE, unselected_hover_color=STAGE_LINE, text_color=STAGE_TEXT)
+            self.tabview.configure(fg_color=STAGE_BG, border_color=STAGE_LINE)
+        else:
+            self.configure(fg_color=BG)
+            self.header.configure(fg_color=CARD)
+            self.header_line.configure(fg_color=CARD_EDGE)
+            self.title_label.configure(text_color=TEXT, font=FONT_TITLE)
+            self.lbl_file.configure(text_color=TEXT)
+            self.slot_label.configure(text_color=MUTED)
+            self.slot_selector.configure(fg_color=FIELD, button_color=FIELD_BUTTON, button_hover_color=FIELD_BUTTON_HOVER,
+                                         text_color=TEXT, dropdown_fg_color=CARD, dropdown_text_color=TEXT,
+                                         dropdown_hover_color=FIELD_HOVER, font=FONT_BODY)
+            self.btn_read.configure(fg_color=FIELD, hover_color=FIELD_HOVER, border_color=LINE_STRONG, border_width=1,
+                                    text_color=TEXT, text_color_disabled=DISABLED, font=FONT_BODY)
+            self.btn_write.configure(fg_color=ACCENT, hover_color=ACCENT_HOVER, border_width=0, text_color=ON_ACCENT,
+                                     font=(SANS, 13, "bold"))
+            for bar in (self.section_bar, self.page_bar):
+                bar.configure(fg_color=SEGMENT_BG, selected_color=SEGMENT_ON, selected_hover_color=SEGMENT_ON,
+                              unselected_color=SEGMENT_BG, unselected_hover_color=FIELD_HOVER, text_color=TEXT)
+            self.tabview.configure(fg_color=CARD, border_color=CARD_EDGE)
 
     def _show_section(self, section):
         self.tabview.set(self.last_page[section])
@@ -2854,7 +2927,7 @@ class MidiCommanderGUI(ctk.CTk):
             # The sweep as it is read and what it says about the pedal, shown
             # from the first Calibrate on (lib/pedalCheck.py)
             w["sweep"] = ctk.CTkFrame(box, fg_color="transparent")
-            w["plot"] = tk.Canvas(w["sweep"], width=SWEEP_W, height=SWEEP_H, bg=PEDAL_BG, highlightthickness=0)
+            w["plot"] = tk.Canvas(w["sweep"], width=SWEEP_W, height=SWEEP_H, bg=shade(FIELD), highlightthickness=0)
             w["plot"].pack(side="left", padx=(0, 10))
             w["verdict"] = ctk.CTkLabel(w["sweep"], text="", anchor="w", justify="left", wraplength=420)
             w["verdict"].pack(side="left", fill="x", expand=True)
@@ -3091,14 +3164,16 @@ class MidiCommanderGUI(ctk.CTk):
     # --- Virtual Pedal tab --------------------------------------------------------
     def _setup_pedal_tab(self):
         tab = self.tabview.tab("Virtual Pedal")
-        frame = ctk.CTkScrollableFrame(tab, fg_color="transparent")   # the pedal and the self-test, on a small screen (#206)
+        # Scrolls: the pedal and the self-test, on a small screen (#206)
+        frame = ctk.CTkScrollableFrame(tab, fg_color=STAGE_BG, scrollbar_button_color=STAGE_LINE,
+                                       scrollbar_button_hover_color=STAGE_FAINT)
         frame.pack(fill="both", expand=True, padx=10, pady=10)
 
         top = ctk.CTkFrame(frame, fg_color="transparent")
         top.pack(anchor="w", pady=(0, 6))
-        self.btn_pedal_live = ctk.CTkButton(top, text="Connect", width=150, command=self._live_toggle)
+        self.btn_pedal_live = ctk.CTkButton(top, text="Connect", width=150, command=self._live_toggle, **STAGE_PRIMARY)
         self.btn_pedal_live.pack(side="left")
-        self.lbl_pedal_live = ctk.CTkLabel(top, text="not connected", text_color=MUTED)
+        self.lbl_pedal_live = ctk.CTkLabel(top, text="not connected", text_color=STAGE_MUTED, font=(STAGE_FONT, 13))
         self.lbl_pedal_live.pack(side="left", padx=10)
 
         Help(
@@ -3106,12 +3181,13 @@ class MidiCommanderGUI(ctk.CTk):
             "Click a switch to tap it, hold it for a long press, click twice quickly for a double press.",
             "The display and the LEDs are the pedal's own, read back as they are. The press goes "
             "through the same path as a foot. A switch held here lets go by itself after 10 seconds.",
+            stage=True,
         ).pack(anchor="w", pady=(0, 8))
 
         c = tk.Canvas(frame, width=PEDAL_W, height=PEDAL_H, bg=PEDAL_BG, highlightthickness=0)
         c.pack(anchor="w")
         # The eight values a Value command keeps, under the pedal
-        self.lbl_pedal_values = ctk.CTkLabel(frame, text="", text_color=MUTED)
+        self.lbl_pedal_values = ctk.CTkLabel(frame, text="", text_color=STAGE_MUTED, font=(MONO_FAMILY, 12))
         self.lbl_pedal_values.pack(anchor="w", pady=(6, 0))
         self.pedal_canvas = c
 
@@ -3120,7 +3196,7 @@ class MidiCommanderGUI(ctk.CTk):
         test = ctk.CTkFrame(frame, fg_color="transparent")
         test.pack(anchor="w", fill="x", pady=(10, 0))
         self.btn_self_test = ctk.CTkButton(test, text="Start the self-test", width=170, state="disabled",
-                                           command=self._self_test_toggle)
+                                           command=self._self_test_toggle, **STAGE_BUTTON)
         self.btn_self_test.pack(side="left", anchor="n")
         Help(
             test,
@@ -3128,9 +3204,10 @@ class MidiCommanderGUI(ctk.CTk):
             "Press each switch a few times as on stage, watch every LED light in turn, and sweep each "
             "expression pedal slowly, stopping here and there. A switch that bounces (fires twice from "
             "one press), one stuck down or a pot that jumps is named when you stop. Needs firmware 1.40.",
+            stage=True,
         ).pack(side="left", padx=10, anchor="n")
-        self.lbl_self_test = ctk.CTkLabel(frame, text="", text_color=MUTED, justify="left", anchor="w",
-                                          wraplength=PEDAL_W)
+        self.lbl_self_test = ctk.CTkLabel(frame, text="", text_color=STAGE_MUTED, justify="left", anchor="w",
+                                          wraplength=PEDAL_W, font=(STAGE_FONT, 13))
         self.lbl_self_test.pack(anchor="w", pady=(6, 0))
         self._pedal_rounded_rect(8, 8, PEDAL_W - 8, PEDAL_H - 8, 26, fill=PEDAL_BODY, outline=PEDAL_BODY_EDGE, width=2)
 
@@ -3138,12 +3215,12 @@ class MidiCommanderGUI(ctk.CTk):
         cx, cy = PEDAL_SCREEN_CENTER
         sw, sh = SCREEN_VISIBLE_WIDTH * PEDAL_SCREEN_ZOOM, SCREEN_HEIGHT * PEDAL_SCREEN_ZOOM
         self._pedal_rounded_rect(cx - sw // 2 - 10, cy - sh // 2 - 10, cx + sw // 2 + 10, cy + sh // 2 + 10, 8,
-                                 fill="#0b0b0c", outline="#48484a", width=2)
+                                 fill="#0b0b0c", outline=STAGE_LINE, width=2)
         self.pedal_screen_base = tk.PhotoImage(width=SCREEN_VISIBLE_WIDTH, height=SCREEN_HEIGHT)
         self.pedal_screen_image = None
         self.pedal_screen_item = c.create_image(cx, cy)
-        self.pedal_screen_note = c.create_text(cx, cy, text="not connected", fill="#636366",
-                                               font=FONT_BODY)
+        self.pedal_screen_note = c.create_text(cx, cy, text="not connected", fill=STAGE_FAINT,
+                                               font=(STAGE_FONT, 14))
         self._pedal_draw_screen(None)
 
         self.pedal_widgets = {}
@@ -3157,16 +3234,16 @@ class MidiCommanderGUI(ctk.CTk):
                 sid = VIRTUAL_SWITCHES.index(name)
                 x = PEDAL_COL_X[col]
                 tag = f"sw{sid}"
-                c.create_oval(x - 46, switch_y - 46, x + 46, switch_y + 46, fill=PEDAL_RING, outline="#0f0f10",
+                c.create_oval(x - 46, switch_y - 46, x + 46, switch_y + 46, fill=PEDAL_RING, outline="#14120F",
                               width=2, tags=tag)
                 nut = c.create_oval(x - 36, switch_y - 36, x + 36, switch_y + 36, fill=PEDAL_NUT,
-                                    outline="#48484a", tags=tag)
+                                    outline=STAGE_LINE, tags=tag)
                 cap = c.create_oval(x - 25, switch_y - 25, x + 25, switch_y + 25, fill=PEDAL_CAP,
-                                    outline="#f2f2f7", tags=tag)
-                c.create_text(x, caption_y, text=PEDAL_CAPTIONS.get(name, name), fill="#aeaeb2",
-                              font=BOLD)
+                                    outline="#F7F2E6", tags=tag)
+                c.create_text(x, caption_y, text=PEDAL_CAPTIONS.get(name, name), fill=STAGE_MUTED,
+                              font=(STAGE_DISPLAY, 15, "bold"))
                 glow = c.create_oval(x - 17, led_y - 17, x + 17, led_y + 17, fill=PEDAL_BODY, outline="")
-                c.create_oval(x - 10, led_y - 10, x + 10, led_y + 10, fill="#0f0f10", outline="#48484a")
+                c.create_oval(x - 10, led_y - 10, x + 10, led_y + 10, fill="#14120F", outline=STAGE_LINE)
                 lens = c.create_oval(x - 7, led_y - 7, x + 7, led_y + 7, fill=led_color(0), outline="")
                 c.tag_bind(tag, "<ButtonPress-1>", lambda _e, i=sid: self._pedal_press(i, True))
                 c.tag_bind(tag, "<ButtonRelease-1>", lambda _e, i=sid: self._pedal_press(i, False))
@@ -3200,11 +3277,11 @@ class MidiCommanderGUI(ctk.CTk):
         self.pedal_shown = {}
         if self.self_test is not None and version is None:
             self.self_test = None
-            self.btn_self_test.configure(text="Start the self-test", fg_color=ACCENT, text_color=ON_ACCENT)
+            self.btn_self_test.configure(text="Start the self-test", **STAGE_BUTTON)
             self.lbl_self_test.configure(text="")
         self.btn_self_test.configure(state="normal" if version and version_at_least(version, 1, 40) else "disabled")
         if version is None:
-            self.lbl_pedal_live.configure(text="not connected", text_color=MUTED)
+            self.lbl_pedal_live.configure(text="not connected", text_color=STAGE_MUTED)
             self.btn_pedal_live.configure(text="Connect")
             self._pedal_draw_screen(None)
             self.pedal_canvas.itemconfigure(self.pedal_screen_note, text="not connected", state="normal")
@@ -3214,7 +3291,7 @@ class MidiCommanderGUI(ctk.CTk):
             return
         self.btn_pedal_live.configure(text="Disconnect")
         if self.pedal_supported:
-            self.lbl_pedal_live.configure(text=f"connected, firmware {version}", text_color=MUTED)
+            self.lbl_pedal_live.configure(text=f"connected, firmware {version}", text_color=STAGE_MUTED)
             self.pedal_canvas.itemconfigure(self.pedal_screen_note, state="hidden")
         else:
             self.lbl_pedal_live.configure(
@@ -3228,8 +3305,8 @@ class MidiCommanderGUI(ctk.CTk):
                 return
             self.self_test = self_test.Tally()
             self.self_test_start = time.monotonic()
-            self.btn_self_test.configure(text="Stop and check", fg_color=WARN, text_color=ON_ACCENT)
-            self.lbl_self_test.configure(text="Press each switch a few times.", text_color=MUTED)
+            self.btn_self_test.configure(text="Stop and check", **STAGE_PRIMARY)
+            self.lbl_self_test.configure(text="Press each switch a few times.", text_color=STAGE_MUTED)
             return
         tally, self.self_test = self.self_test, None
         if self.live is not None:
@@ -3237,10 +3314,10 @@ class MidiCommanderGUI(ctk.CTk):
                 self.live.self_test(False, timeout=0.3)
             except DeviceTimeout:
                 pass                    # it ends by itself in 3 s
-        self.btn_self_test.configure(text="Start the self-test", fg_color=ACCENT, text_color=ON_ACCENT)
+        self.btn_self_test.configure(text="Start the self-test", **STAGE_BUTTON)
         found = tally.report()
         clean = found == ["Every switch pressed cleanly, with no bounce."]
-        self.lbl_self_test.configure(text="\n".join(found), text_color=TEXT if clean else WARN)
+        self.lbl_self_test.configure(text="\n".join(found), text_color=STAGE_TEXT if clean else STAGE_WARN)
 
     def _self_test_step(self, readings):
         """One round of the self-test, from the live poll."""
@@ -3273,7 +3350,7 @@ class MidiCommanderGUI(ctk.CTk):
         try:
             self.live.press_button(sid, down, timeout=0.5)
         except DeviceTimeout:
-            self.lbl_pedal_live.configure(text="the pedal did not answer", text_color=WARN)
+            self.lbl_pedal_live.configure(text="the pedal did not answer", text_color=STAGE_WARN)
 
     def _pedal_show(self, state):
         """Paint the LEDs the pedal reports, touching only what changed."""
@@ -3333,7 +3410,7 @@ class MidiCommanderGUI(ctk.CTk):
         c.delete("all")
         for frac in (0.25, 0.5, 0.75):
             y = SWEEP_H - 2 - frac * (SWEEP_H - 4)
-            c.create_line(0, y, SWEEP_W, y, fill=shade(FIELD))
+            c.create_line(0, y, SWEEP_W, y, fill=shade(CARD_EDGE))
         shown = seen[-SWEEP_W // 2 :]
         if len(shown) > 1:
             pts = []
@@ -3367,11 +3444,10 @@ class MidiCommanderGUI(ctk.CTk):
 
         top = ctk.CTkFrame(frame, fg_color="transparent")
         top.pack(fill="x", pady=(0, 6))
-        self.btn_monitor = ctk.CTkButton(top, text="Start", width=110, command=self._monitor_toggle)
+        self.btn_monitor = ctk.CTkButton(top, text="Start", width=110, command=self._monitor_toggle, **STAGE_PRIMARY)
         self.btn_monitor.pack(side="left")
-        ctk.CTkButton(top, text="Clear", width=80, fg_color=FIELD, hover_color=FIELD_HOVER,
-                      command=self._monitor_clear).pack(side="left", padx=8)
-        self.lbl_monitor = ctk.CTkLabel(top, text="not listening", text_color=MUTED)
+        ctk.CTkButton(top, text="Clear", width=80, command=self._monitor_clear, **STAGE_BUTTON).pack(side="left", padx=8)
+        self.lbl_monitor = ctk.CTkLabel(top, text="not listening", text_color=STAGE_MUTED, font=(STAGE_FONT, 13))
         self.lbl_monitor.pack(side="left", padx=6)
 
         Help(
@@ -3382,31 +3458,34 @@ class MidiCommanderGUI(ctk.CTk):
             "already arrived too, over the last 2000 messages. Clock and the pedal's replies to "
             "the configurator's own questions (many a second while the Virtual Pedal is "
             "connected) start hidden. Scroll up to stop following; scroll to the bottom to follow again.",
+            stage=True,
         ).pack(anchor="w", pady=(0, 6))
 
         filters = ctk.CTkFrame(frame, fg_color="transparent")
         filters.pack(fill="x", pady=(0, 6))
         self.monitor_kinds = {}
         for k in midi_monitor.KINDS:
-            box = ctk.CTkCheckBox(filters, text=k, width=20, command=self._monitor_filter_changed)
+            box = ctk.CTkCheckBox(filters, text=k, width=20, command=self._monitor_filter_changed, **STAGE_CHECK)
             if k in self.monitor_filter.kinds:
                 box.select()
             box.pack(side="left", padx=(0, 10))
             self.monitor_kinds[k] = box
         choose = ctk.CTkFrame(frame, fg_color="transparent")
         choose.pack(fill="x", pady=(0, 6))
-        ctk.CTkLabel(choose, text="Channel").pack(side="left")
+        ctk.CTkLabel(choose, text="Channel", text_color=STAGE_MUTED, font=(STAGE_FONT, 13)).pack(side="left")
         self.monitor_channel = ctk.CTkOptionMenu(choose, values=["Any"] + CHANNELS, width=80,
-                                                 command=lambda _v: self._monitor_filter_changed())
+                                                 command=lambda _v: self._monitor_filter_changed(), **STAGE_OPTION)
         self.monitor_channel.pack(side="left", padx=(6, 16))
-        ctk.CTkLabel(choose, text="Port").pack(side="left")
+        ctk.CTkLabel(choose, text="Port", text_color=STAGE_MUTED, font=(STAGE_FONT, 13)).pack(side="left")
         self.monitor_port = ctk.CTkOptionMenu(choose, values=[MONITOR_ALL_PORTS], width=240,
-                                              command=lambda _v: self._monitor_filter_changed())
+                                              command=lambda _v: self._monitor_filter_changed(), **STAGE_OPTION)
         self.monitor_port.pack(side="left", padx=6)
 
-        head = ctk.CTkLabel(frame, text=MONITOR_HEADING, font=MONO, text_color=MUTED, anchor="w")
+        head = ctk.CTkLabel(frame, text=MONITOR_HEADING, font=MONO, text_color=STAGE_FAINT, anchor="w")
         head.pack(fill="x", padx=(6, 0))
-        self.monitor_text = ctk.CTkTextbox(frame, font=MONO, wrap="none", fg_color=BG)
+        self.monitor_text = ctk.CTkTextbox(frame, font=MONO, wrap="none", fg_color=STAGE_SURFACE, text_color=STAGE_TEXT,
+                                           border_color=STAGE_LINE, border_width=1, scrollbar_button_color=STAGE_LINE,
+                                           scrollbar_button_hover_color=STAGE_FAINT)
         self.monitor_text.pack(fill="both", expand=True)
         self.monitor_text.configure(state="disabled")
 
@@ -3429,7 +3508,7 @@ class MidiCommanderGUI(ctk.CTk):
         if self.monitor_port.get() not in mon.names:
             self.monitor_port.set(MONITOR_ALL_PORTS)
             self._monitor_filter_changed()
-        self.btn_monitor.configure(text="Stop", fg_color=WARN, text_color=ON_ACCENT)
+        self.btn_monitor.configure(text="Stop", **STAGE_BUTTON)
         self.after(MONITOR_POLL_MS, self._monitor_poll, mon)
 
     def _monitor_stop(self):
@@ -3437,7 +3516,7 @@ class MidiCommanderGUI(ctk.CTk):
             return
         mon, self.monitor = self.monitor, None
         mon.close()
-        self.btn_monitor.configure(text="Start", fg_color=ACCENT, text_color=ON_ACCENT)
+        self.btn_monitor.configure(text="Start", **STAGE_PRIMARY)
         self._monitor_status()
 
     def _monitor_clear(self):
