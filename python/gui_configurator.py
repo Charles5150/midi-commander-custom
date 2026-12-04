@@ -92,6 +92,7 @@ from lib import rigWizard as rig_wizard  # noqa: E402
 from lib import songFile as song_file  # noqa: E402
 from lib import midiMonitor as midi_monitor  # noqa: E402
 from lib import appFonts  # noqa: E402
+from lib import buttonWords as button_words  # noqa: E402
 from lib.firmwareUpdate import UpdateError, check_image  # noqa: E402
 from lib.slotIO import pack_sections  # noqa: E402
 import lib.channelPorts as channelPorts  # noqa: E402
@@ -557,6 +558,70 @@ class DeviceContext:
 NAMED_TYPES = ("CC", "PC", "Note")
 
 
+# --- The pedal's buttons as tiles ---------------------------------------------
+# A command type's kind, for its colour (MSG): the same as the web configurator's
+KIND_OF = {"CC": "cc", "CCInc": "cc", "Listen": "cc", "PC": "pc", "Note": "note", "SysEx": "sysex", "Bank": "bank"}
+KIND_NAMES = (("cc", "Control Change"), ("pc", "Program Change"), ("note", "Note"), ("sysex", "SysEx"),
+              ("bank", "Bank"), ("other", "Other"))
+
+
+def kind_of(cmd_type) -> str:
+    cmd_type = clean(cmd_type)
+    return KIND_OF.get(cmd_type, "other") if cmd_type else "none"
+
+
+def tile_summary(row) -> str:
+    """The first command in a few characters, "CC 6 +2" with two more after it."""
+    get = lambda col: clean(row.get(col)) if row is not None else ""  # noqa: E731
+    kind = get("A_CommandType")
+    if not kind:
+        return ""
+    n, on, mode = get("A_Number_(PC/CC/Note)"), get("A_OnValue_(CC/PB)"), get("A_KeyMode_(Key)")
+    main = {"PC": n, "CC": n, "Note": n, "CCInc": n, "Listen": n, "Bank": f"{mode} {on}".strip(), "Tap": mode,
+            "Key": on, "Media": on, "Wait": mode, "MMC": mode}.get(kind, "")
+    more = sum(1 for slot in "BCDEFGHIJ" if get(f"{slot}_CommandType"))
+    return f"{kind} {main}".strip() + (f" +{more}" if more else "")
+
+
+class PedalTile(ctk.CTkFrame):
+    """One of the pedal's buttons on the Buttons tab: its identifier, its label,
+    its first command, and a bar in the colour of what that command sends.
+    Clicked anywhere, or invoke(), it runs `command`."""
+
+    def __init__(self, master, btn_id, label, summary, kind, command):
+        super().__init__(master, width=132, height=86, corner_radius=8, border_width=1,
+                         fg_color=CARD, border_color=CARD_EDGE)
+        self.grid_propagate(False)
+        self.pack_propagate(False)
+        self.command = command
+        self.chosen = False
+        self.id_label = ctk.CTkLabel(self, text=btn_id, font=FONT_SMALL, text_color=MUTED, height=16, anchor="w")
+        self.id_label.place(x=12, y=7)
+        self.name = ctk.CTkLabel(self, text=label or " ", font=(SANS, 17, "bold"), height=24, anchor="w")
+        self.name.place(x=12, y=24)
+        self.sum = ctk.CTkLabel(self, text=summary, font=(MONO_FAMILY, 11), text_color=MUTED, height=16, anchor="w")
+        self.sum.place(x=12, y=50)
+        if kind != "none":
+            ctk.CTkFrame(self, height=3, width=108, corner_radius=2, fg_color=MSG[kind]).place(x=12, y=72)
+        for w in (self, self.id_label, self.name, self.sum):
+            w.bind("<Button-1>", lambda _e: self.invoke())
+            w.bind("<Enter>", lambda _e: self._hover(True))
+            w.bind("<Leave>", lambda _e: self._hover(False))
+        self.configure(cursor="hand2")
+
+    def invoke(self):
+        self.command()
+
+    def _hover(self, on):
+        if not self.chosen:
+            self.configure(fg_color=FIELD if on else CARD)
+
+    def set_chosen(self, chosen):
+        self.chosen = chosen
+        self.configure(fg_color=ACCENT_SOFT if chosen else CARD, border_color=ACCENT if chosen else CARD_EDGE,
+                       border_width=2 if chosen else 1)
+
+
 class SlotEditor:
     """One row of the button editor: command type plus the fields it needs."""
 
@@ -568,9 +633,9 @@ class SlotEditor:
         self.frame = ctk.CTkFrame(parent, fg_color="transparent", height=36)
         self.frame.pack(fill="x", padx=6, pady=1, anchor="w")
 
-        ctk.CTkLabel(self.frame, text=slot, width=24, font=BOLD).pack(
-            side="left", padx=(0, 4)
-        )
+        # The letter in the colour of what the command sends, as on the tiles
+        self.letter = ctk.CTkLabel(self.frame, text=slot, width=24, font=BOLD)
+        self.letter.pack(side="left", padx=(0, 4))
         cmd_type = clean(initial.get("CommandType"))
         try:
             cmd_type = command_type(cmd_type)   # a hand written "cc" is the CC command
@@ -741,6 +806,8 @@ class SlotEditor:
         self._rebuild(cmd_type)
 
     def _rebuild(self, cmd_type: str):
+        kind = kind_of("" if cmd_type == NO_COMMAND else cmd_type)
+        self.letter.configure(text_color=MUTED if kind == "none" else MSG[kind])
         for w in self.params.winfo_children():
             w.destroy()
         self.widgets = {}
@@ -1512,9 +1579,16 @@ class MidiCommanderGUI(ctk.CTk):
         self.paste_button_button.pack(side="left", padx=6)
 
         # The eight buttons laid out as on the pedal: 1-4 on top, A-D below
-        self.button_matrix = ctk.CTkFrame(tab, fg_color="transparent")
-        self.button_matrix.grid(row=1, column=0, columnspan=2, sticky="w", padx=5, pady=(0, 4))
+        pedal = ctk.CTkFrame(tab, fg_color="transparent")
+        pedal.grid(row=1, column=0, columnspan=2, sticky="w", padx=5, pady=(4, 4))
+        self.button_matrix = ctk.CTkFrame(pedal, fg_color="transparent")
+        self.button_matrix.pack(anchor="w")
         self.button_widgets = {}
+        legend = ctk.CTkFrame(pedal, fg_color="transparent")
+        legend.pack(anchor="w", pady=(2, 0))
+        for kind, name in KIND_NAMES:
+            ctk.CTkFrame(legend, width=14, height=3, corner_radius=2, fg_color=MSG[kind]).pack(side="left", padx=(0, 5))
+            ctk.CTkLabel(legend, text=name, font=FONT_SMALL, text_color=MUTED, height=18).pack(side="left", padx=(0, 14))
 
         self.cmd_editor = ctk.CTkScrollableFrame(tab, fg_color=CARD_RAISED, corner_radius=10)
         self.cmd_editor.grid(row=2, column=0, columnspan=2, sticky="nsew", padx=5, pady=5)
@@ -1746,6 +1820,77 @@ class MidiCommanderGUI(ctk.CTk):
             self.bank_switch_row = None
             self.bank_switch_selector.set(BANK_SWITCH_CHOICES[0])
             self._on_bank_switch_change(BANK_SWITCH_CHOICES[0])
+
+    # --- What the button does, in a sentence ------------------------------------
+    def _editor_row(self) -> dict:
+        """The row on show as the editor holds it, not yet applied: its cells as strings."""
+        if self.press_mode == "Long press":
+            df, idx = self.df_long, self._long_row_index(self.editing_row)
+        elif self.press_mode == "Double press":
+            df, idx = self.df_double, self._double_row_index(self.editing_row)
+        else:
+            df, idx = self.df_buttons, self.editing_row
+        row = {col: clean(v) for col, v in df.loc[idx].items()} if idx is not None else {}
+        for editor in self.slot_editors:
+            for field, val in editor.values().items():
+                row[f"{editor.slot}_{field}"] = clean(val)
+        for col, widget in (("Group", self.group), ("Momentary_Hold", self.momentary_hold),
+                            ("Off_After_Hold", self.off_after_hold)):
+            if widget is not None:
+                row[col] = widget.value()
+        return row
+
+    def _say_button(self):
+        """Says what the list on show does; looks again while the editor is open."""
+        label = getattr(self, "says_label", None)
+        try:
+            if label is None or not label.winfo_exists():
+                return
+        except tk.TclError:
+            return
+        press = {"Long press": "Long", "Double press": "Double"}.get(self.press_mode, "Short")
+        try:
+            text = button_words.describe(self._editor_row(), press, *self._says_context)
+        except Exception:  # noqa: BLE001 - a half-typed command says nothing yet
+            text = ""
+        empty = {"Short": "Pressed, it does nothing yet.",
+                 "Long": "Held, it does nothing yet: a long press list is optional.",
+                 "Double": "Pressed twice, it does nothing yet: a double press list is optional."}[press]
+        if label.cget("text") != (text or empty):
+            label.configure(text=text or empty, text_color=TEXT if text else MUTED)
+            self._says_box.configure(fg_color=ACCENT_SOFT if text else "transparent")
+        self.after(700, self._say_button)
+
+    def _words_devices(self) -> dict:
+        try:
+            return device_dict.guess(device_dict.config_commands(self._sections_for_words()), {})
+        except Exception:  # noqa: BLE001
+            return {}
+
+    def _sections_for_words(self) -> dict:
+        return {name: df for name, df in (("Global_Settings", self.df_global), ("Button_Settings", self.df_buttons),
+                                          ("LongPress_Settings", self.df_long), ("DoublePress_Settings", self.df_double),
+                                          ("Expression_Settings", self.df_exp)) if df is not None}
+
+    def _global_value(self, label) -> str:
+        df = self.df_global
+        if df is None or "Label" not in df.columns:
+            return ""
+        hit = df[df["Label"].map(clean) == label]
+        return clean(hit.iloc[0].get("Value")) if len(hit) else ""
+
+    def _preset_names(self) -> dict:
+        df = self.df_preset_names
+        if df is None or "Program" not in df.columns:
+            return {}
+        return {clean(r.get("Program")): clean(r.get("Name")) for _, r in df.iterrows() if clean(r.get("Name"))}
+
+    def _bank_titles(self) -> dict:
+        df = self.df_banks
+        if df is None or "Bank_Number" not in df.columns:
+            return {}
+        return {clean(r.get("Bank_Number")): (clean(r.get("Bank_Name_Large")), clean(r.get("Bank_Info_Small")))
+                for _, r in df.iterrows()}
 
     # --- Header, tabs and menus --------------------------------------------------
     def _follow_tab(self, name):
@@ -2019,6 +2164,13 @@ class MidiCommanderGUI(ctk.CTk):
     # --- Button tab -------------------------------------------------------------
     def on_bank_change(self, bank_val):
         self.apply_button_changes(silent=True)
+        self._draw_tiles(bank_val)
+
+    def _draw_tiles(self, bank_val=None):
+        """The bank's eight tiles, as the configuration holds them now."""
+        if self.df_buttons is None:
+            return
+        bank_val = self.bank_selector.get() if bank_val is None else bank_val
         for w in self.button_matrix.winfo_children():
             w.destroy()
         self.button_widgets = {}
@@ -2032,18 +2184,9 @@ class MidiCommanderGUI(ctk.CTk):
                 continue
             pos = BUTTON_IDS.index(btn_id)
             label = clean(row_data.get("Label"))
-            b = ctk.CTkButton(
-                self.button_matrix,
-                text=f"{btn_id}\n{label}" if label else btn_id,
-                width=96,
-                height=52,
-                corner_radius=10,
-                font=BOLD,
-                fg_color=FIELD,
-                hover_color=FIELD_HOVER,
-                command=lambda rid=idx, bid=btn_id: self.load_button_commands(rid, bid),
-            )
-            b.grid(row=pos // 4, column=pos % 4, padx=4, pady=4)
+            b = PedalTile(self.button_matrix, btn_id, label, tile_summary(row_data), kind_of(row_data.get("A_CommandType")),
+                          command=lambda rid=idx, bid=btn_id: self.load_button_commands(rid, bid))
+            b.grid(row=pos // 4, column=pos % 4, padx=(0, 8), pady=(0, 8))
             self.button_widgets[btn_id] = b
 
         # Keep the highlight when the button being edited belongs to this bank
@@ -2054,10 +2197,7 @@ class MidiCommanderGUI(ctk.CTk):
 
     def _highlight_button(self, btn_id):
         for bid, b in self.button_widgets.items():
-            chosen = bid == btn_id
-            b.configure(fg_color=ACCENT if chosen else FIELD,
-                        hover_color=ACCENT_HOVER if chosen else FIELD_HOVER,
-                        text_color=ON_ACCENT if chosen else TEXT)
+            b.set_chosen(bid == btn_id)
 
     # --- Copy and paste a whole bank -------------------------------------------------
     def copy_bank(self):
@@ -2442,11 +2582,23 @@ class MidiCommanderGUI(ctk.CTk):
         long_mode = self.press_mode == "Long press"
         double_mode = self.press_mode == "Double press"
 
-        ctk.CTkLabel(
-            self.cmd_editor,
-            text=f"Bank {self.bank_selector.get()} - Button {btn_id}",
-            font=FONT_HEADING,
-        ).pack(anchor="w", padx=10, pady=(5, 5))
+        shown = clean(self.df_buttons.loc[row_index].get("Label"))
+        heading = ctk.CTkFrame(self.cmd_editor, fg_color="transparent")
+        heading.pack(anchor="w", padx=10, pady=(6, 4))
+        self._editor_heading = heading
+        ctk.CTkLabel(heading, text=f"Bank {self.bank_selector.get()}, button {btn_id}", font=FONT_HEADING).pack(side="left")
+        if shown:
+            ctk.CTkLabel(heading, text=shown, font=FONT_HEADING, text_color=MUTED).pack(side="left", padx=(10, 0))
+        # What the list on show does, in a sentence, said again as it changes
+        says = ctk.CTkFrame(self.cmd_editor, fg_color=ACCENT_SOFT, corner_radius=6)
+        says.pack(anchor="w", fill="x", padx=10, pady=(0, 10))
+        ctk.CTkFrame(says, width=3, height=10, corner_radius=0, fg_color=ACCENT).pack(side="left", fill="y")
+        self.says_label = ctk.CTkLabel(says, text="", font=FONT_BODY, justify="left", anchor="w", wraplength=860)
+        self.says_label.pack(side="left", padx=12, pady=8, fill="x")
+        self._says_box = says
+        self._says_context = (self._words_devices(), self._global_value("Global_Channel"),
+                              self._preset_names(), self._bank_titles())
+        self._say_button()
 
         current = self.df_buttons.loc[row_index]
 
@@ -2541,8 +2693,9 @@ class MidiCommanderGUI(ctk.CTk):
                 wraplength=720,
             ).pack(anchor="w", padx=10, pady=(0, 8))
 
+        # Which list is on show, just under the heading, above what it does
         mode_frame = ctk.CTkFrame(self.cmd_editor, fg_color="transparent")
-        mode_frame.pack(anchor="w", padx=10, pady=(0, 4))
+        mode_frame.pack(anchor="w", padx=10, pady=(0, 8), after=self._editor_heading)
         self.mode_switch = ctk.CTkSegmentedButton(
             mode_frame, values=["Short press", "Long press", "Double press"], command=self._set_press_mode
         )
@@ -2649,6 +2802,7 @@ class MidiCommanderGUI(ctk.CTk):
             self.df_buttons.at[idx, "On_Label"] = self.on_label_entry.value().strip()
 
         if not silent:
+            self._draw_tiles()
             messagebox.showinfo(
                 "Info", "Changes applied to memory (don't forget to Save!)"
             )

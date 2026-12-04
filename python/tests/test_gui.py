@@ -64,6 +64,27 @@ class GuiTest(unittest.TestCase):
                  if app.menubar.type(i) == "cascade"]
         self.assertEqual(menus, ["File", "Pedal"])
 
+    def test_the_button_says_what_it_does(self):
+        import gui_configurator as g
+        app = self.app
+        app.load_csv(CSVS[0])
+        app.tabview.set("Buttons")
+        app.bank_selector.set("1")
+        app.on_bank_change("1")
+        app.update()
+        self.assertEqual(app.button_widgets["A"].name.cget("text"), "TRK1")
+        self.assertEqual(app.button_widgets["A"].sum.cget("text"), "CC 6")
+        app.button_widgets["A"].invoke()
+        app.update()
+        self.assertTrue(app.button_widgets["A"].chosen)
+        self.assertEqual(app.says_label.cget("text"), "Pressed, it sends 127 on CC 6 (channel 1), then 0 on the "
+                         "next press. Lighting it switches off the others of group 1.")
+        # Said again as the editor changes, before it is applied
+        app.slot_editors[0].widgets["toggle"].deselect()
+        app._say_button()
+        self.assertIn("while held, and 0 on release", app.says_label.cget("text"))
+        self.assertEqual(g.kind_of("PC"), "pc")
+
     def test_a_small_screen_reaches_everything(self):
         # 1366x768 less the taskbar (#206): the last thing in these tabs can be scrolled to
         app = self.app
