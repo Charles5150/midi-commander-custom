@@ -3769,6 +3769,7 @@ class MidiCommanderGUI(ctk.CTk):
         for w in self.setlist_frame.winfo_children():
             w.destroy()
         self.setlist_widgets = []
+        self.setlist_info = []
         try:
             self.setlist_lists = setlists(self.df_setlist)
         except ValueError:
@@ -3778,10 +3779,21 @@ class MidiCommanderGUI(ctk.CTk):
             line = ctk.CTkFrame(self.setlist_frame, fg_color="transparent")
             line.pack(fill="x", pady=2)
             ctk.CTkLabel(line, text=f"{i + 1:>2}", width=28, font=BOLD).pack(side="left")
-            w = Option(line, choices, NO_COMMAND, width=200)
+            w = Option(line, choices, NO_COMMAND, width=200, command=lambda _v, n=i: self._setlist_song(n))
             w.pack(side="left", padx=6)
             self.setlist_widgets.append(w)
+            # The song beside its bank: the bank's info line
+            info = ctk.CTkLabel(line, text="", text_color=MUTED, anchor="w")
+            info.pack(side="left", padx=6)
+            self.setlist_info.append(info)
         self._show_setlist()
+
+    def _setlist_song(self, i):
+        """Position i's info line, from the bank it holds; empty positions dimmed."""
+        bank = self.setlist_widgets[i].get().split(" ")[0]
+        info = self._bank_titles().get(bank, ("", ""))[1] if bank.isdigit() else ""
+        self.setlist_info[i].configure(text=info)
+        self.setlist_widgets[i].configure(text_color=TEXT if bank.isdigit() else MUTED)
 
     def _show_setlist(self):
         """The setlist picked, into the rows and the name."""
@@ -3793,6 +3805,7 @@ class MidiCommanderGUI(ctk.CTk):
         for i, w in enumerate(self.setlist_widgets):
             w.configure(values=choices)
             w.set(choices[banks[i] + 1] if i < len(banks) else NO_COMMAND)
+            self._setlist_song(i)
 
     def _keep_setlist(self):
         """The rows and the name, into the setlist picked."""
@@ -4064,7 +4077,8 @@ class MidiCommanderGUI(ctk.CTk):
             line.pack(fill="x", pady=2)
             ctk.CTkLabel(line, text=f"{i:>2}", width=24, font=BOLD).pack(side="left")
             src = rows.get(str(i))
-            entry = TextEntry(line, 80, clean(src.get("Bytes")) if src is not None else "", width=430)
+            entry = TextEntry(line, 80, clean(src.get("Bytes")) if src is not None else "", width=520)
+            entry.configure(font=FONT_MONO)       # the bytes line up, as in the device's manual
             entry.pack(side="left", padx=6)
             status = ctk.CTkLabel(line, text="", text_color=MUTED, width=160, anchor="w", justify="left",
                                   wraplength=360)
