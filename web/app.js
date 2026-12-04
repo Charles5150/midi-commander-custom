@@ -3,7 +3,8 @@
 // built from python/lib/configSchema.py, packing is python/lib (see py.js).
 
 import { Tools } from "./py.js";
-import { Pedal, Timeout, SWITCHES, LED_LEVELS, SCREEN_WIDTH, SCREEN_HEIGHT, versionAtLeast, isIOS, noWebMidi, SelfTestTally, selfTestLeds } from "./pedal.js";
+import { Pedal, Timeout, SWITCHES, LED_LEVELS, SCREEN_WIDTH, SCREEN_HEIGHT, versionAtLeast, isIOS, noWebMidi, SelfTestTally, selfTestLeds, TEXT_PLACE, TEXT_KEEP } from "./pedal.js";
+import { FULL, settingsOf, toMidi, checkSweep, calibrate, checkValues, median, taper } from "./expcal.js";
 import { loadImage, flash, Dfu, DFU_FILTER, UpdateError } from "./dfu.js";
 import { Simulator } from "./sim.js";
 import { shareLink, linkedCsv } from "./share.js";
@@ -871,18 +872,381 @@ function channelPortsCard() {
 }
 
 // --- Expression ----------------------------------------------------------------
+// One card per pedal: what it reads and sends live, a guided calibration and a
+// check, then its settings. The math is in expcal.js.
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// One reader of GET_PEDALS for every view that wants it, about 20 times a
+// second, while one is on the page and the page is in sight
+const expFeed = { listeners: new Set(), running: false };
+function onPedals(fn) {
+  expFeed.listeners.add(fn);
+  runExpFeed();
+  return () => expFeed.listeners.delete(fn);
+}
+async function runExpFeed() {
+  if (expFeed.running) return;
+  expFeed.running = true;
+  try {
+    while (expFeed.listeners.size && state.pedal) {
+      if (document.visibilityState === "visible" && !state.busy) {
+        try {
+          const p = await state.pedal.getPedals();
+          const t = performance.now();
+          for (const fn of [...expFeed.listeners]) fn(p, t);
+        } catch (e) { /* busy or gone: try again */ }
+      }
+      await sleep(40);
+    }
+  } finally {
+    expFeed.running = false;
+  }
+}
+
+// SVG, which h() cannot make
+function svg(tag, attrs = {}, ...children) {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs)) if (v !== undefined && v !== null && v !== false) el.setAttribute(k, v);
+  for (const c of children.flat()) if (c) el.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return el;
+}
+
+const expSettings = (sec, row) => settingsOf((col) => cell(sec, row, col));
+const pct = (raw) => `${(100 * Math.max(0, Math.min(FULL, raw))) / FULL}%`;
+
+// Why the pedal cannot be calibrated from here, or ""
+function calibrationBlocked() {
+  if (!state.pedal) return "Connect the pedal to calibrate it.";
+  if (state.simulated) return "The simulated pedal has nothing in its jacks to calibrate.";
+  if (!versionAtLeast(state.version, 0, 27)) return `The pedal runs ${state.version}: update it in the Firmware tab.`;
+  return "";
+}
+
 function renderExpression(main) {
   const sec = section("Expression_Settings");
   if (!sec) {
     main.append(h("p", {}, "This configuration has no expression pedal settings: the pedal uses its defaults."));
     return;
   }
-  main.append(h("div", { class: "global" }, sec.rows.map((row) => h("section", { class: "card" },
-    h("h3", {}, `Pedal ${cell(sec, row, "Pedal")}`),
-    h("div", { class: "fields" }, state.schema.expressionFields.map((f) => {
-      const ctl = fieldControl(f, () => cell(sec, row, f.col), (v) => setCell(sec, row, f.col, v));
-      return f.kind === "check" ? h("label", { class: "check" }, ctl, f.label) : labelled(f.label, ctl);
-    }))))));
+  const blocked = calibrationBlocked();
+  main.append(h("section", { class: "exp-intro" },
+    h("div", {},
+      h("strong", {}, "Live view and calibration"),
+      h("p", { class: "hint" }, state.pedal
+        ? state.simulated
+          ? "The simulated pedal has nothing in its jacks: move its pedals in the Live pedal tab, and the bars here follow them. Calibrating needs the real pedal."
+          : "Each bar shows what the jack reads, 0 to 4095, and the CC it sends with the settings below. Calibrate measures your pedal and fills in its readings, so it goes evenly from 0 to 127."
+        : "Connect the pedal to see each expression pedal move here, and to calibrate it: a sweep, then five positions held, and the readings are worked out for you.")),
+    h("details", { class: "help" }, h("summary", {}, "How calibrating works"),
+      h("ol", {},
+        h("li", {}, h("strong", {}, "Sweep."), " Ten seconds of moving the pedal slowly from heel to toe and back: it finds the two ends and says if the pot or its wiring look wrong."),
+        h("li", {}, h("strong", {}, "Hold positions."), " Heel, a quarter, halfway, three quarters and toe, four seconds each. The pedal's display says where to go."),
+        h("li", {}, h("strong", {}, "Result."), " The heel and toe readings, with a small margin so 0 and 127 are always reached, and for a pedal that does not rise evenly the readings at ¼ ½ ¾ (firmware 1.41 or later). Apply puts them in this configuration; Write to pedal sends them."),
+        h("li", {}, h("strong", {}, "Check."), " Once written, a sweep counts the values the pedal sends and flags any jump.")))));
+  main.append(h("div", { class: "global exp-grid" }, sec.rows.map((row, i) => {
+    const n = int(cell(sec, row, "Pedal")) || i + 1;
+    const index = n - 1;
+    const check = h("div", { class: "exp-check", hidden: true });
+    return h("section", { class: "card exp-card" },
+      h("div", { class: "exp-head" },
+        h("h3", {}, h("span", { class: "exp-badge" }, `EXP${n}`), ` Pedal ${n}`),
+        h("div", { class: "exp-actions" },
+          h("button", { class: "primary", disabled: Boolean(blocked) || state.busy, title: blocked || "Measure the pedal and work out its readings", onclick: () => calibrateWizard(sec, row, index, n) }, "Calibrate…"),
+          h("button", { disabled: Boolean(blocked) || state.busy, title: blocked || "Sweep the pedal and count the values it sends", onclick: () => checkSweepView(check, index, n) }, "Check"))),
+      expLiveView(sec, row, index),
+      check,
+      h("div", { class: "fields" }, state.schema.expressionFields.map((f) => {
+        const ctl = fieldControl(f, () => cell(sec, row, f.col), (v) => setCell(sec, row, f.col, v));
+        return f.kind === "check" ? h("label", { class: "check" }, ctl, f.label) : labelled(f.label, ctl);
+      })));
+  })));
+}
+
+// The jack's reading on a bar, with the heel, middle and toe readings marked,
+// and the CC it sends with these settings
+function expLiveView(sec, row, index) {
+  const c = expSettings(sec, row);
+  const marks = [["heel", c.min], ...(c.mid || []).map((v, k) => [["¼", "½", "¾"][k], v]), ["toe", c.max]];
+  const fill = h("div", { class: "exp-fill" });
+  const needle = h("div", { class: "exp-needle" });
+  const raw = h("span", { class: "exp-raw" }, "—");
+  const cc = h("span", { class: "exp-cc" }, "—");
+  const ccFill = h("div", { class: "exp-cc-fill" });
+  // One line of fixed height, so the card never grows or shrinks as it changes
+  const sent = h("span", { class: "hint exp-sent" }, "");
+  let differs = 0;	// readings in a row where the pedal's own value is 2 or more away
+  const view = h("div", { class: `exp-live${state.pedal ? "" : " off"}` },
+    h("div", { class: "exp-meter", "aria-hidden": "true" },
+      h("div", { class: "exp-track" }, fill, needle, marks.map(([name, v]) => h("span", { class: "exp-mark", style: `left:${pct(v)}`, title: `${name}: ${v}` }, h("i", {}, name)))),
+      h("div", { class: "exp-scale" }, h("span", {}, "0"), h("span", {}, "jack reading"), h("span", {}, "4095"))),
+    h("div", { class: "exp-readouts" },
+      h("div", { class: "exp-readout" }, h("span", { class: "exp-label" }, "Reads"), raw),
+      h("div", { class: "exp-readout" }, h("span", { class: "exp-label" }, "Sends"), cc, h("div", { class: "exp-cc-bar" }, ccFill)),
+      sent));
+  if (!state.pedal) return view;
+  const stop = onPedals((p) => {
+    if (!view.isConnected) { stop(); return; }
+    const [r, v] = p[index];
+    const now = toMidi(expSettings(sec, row), r);
+    raw.textContent = String(r);
+    cc.textContent = String(now);
+    fill.style.width = pct(r);
+    needle.style.left = pct(r);
+    ccFill.style.width = `${(100 * now) / 127}%`;
+    // A reading or two behind while the pedal moves is not a difference: only one that
+    // lasts about half a second (10 readings) says the pedal holds other settings
+    differs = Math.abs(v - now) >= 2 ? differs + 1 : 0;
+    sent.textContent = differs >= 10 ? `the pedal sends ${v} with what it holds now` : "as the pedal sends it";
+  });
+  return view;
+}
+
+// The pedal's display line, for the steps of a calibration; given back at the end
+function pedalSays(text) {
+  if (!state.pedal || !versionAtLeast(state.version, 0, 46)) return Promise.resolve();
+  return state.pedal.setText(text, TEXT_PLACE.line, text ? TEXT_KEEP.always : TEXT_KEEP.bank).catch(() => {});
+}
+
+// Raw → CC over the whole jack, before and after, with the positions held
+function calChart(before, after, held) {
+  const W = 560, H = 230, L = 40, B = 26, T = 10, R = 12;
+  const x = (raw) => L + ((W - L - R) * raw) / FULL, y = (v) => T + ((H - T - B) * (127 - v)) / 127;
+  const line = (c) => Array.from({ length: 257 }, (_, i) => Math.min(FULL, i * 16)).map((raw) => `${x(raw).toFixed(1)},${y(toMidi(c, raw)).toFixed(1)}`).join(" ");
+  const grid = [0, 32, 64, 96, 127].map((v) => [svg("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), class: "grid" }), svg("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end" }, v)]);
+  const xs = [0, 1024, 2048, 3072, 4095].map((raw) => svg("text", { x: x(raw), y: H - 8, "text-anchor": "middle" }, raw));
+  const dots = held.map(([name, raw], j) => raw === null || raw === undefined ? null : svg("g", {},
+    svg("line", { x1: x(raw), x2: x(raw), y1: T, y2: H - B, class: "held" }),
+    svg("circle", { cx: x(raw), cy: y(toMidi(after, raw)), r: 4.5, class: "dot" }),
+    svg("text", { x: x(raw) + 4, y: T + 34 + j * 12, class: "held-label" }, name)));
+  return svg("svg", { class: "cal-chart", viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "What each reading sends, before and after" },
+    grid, xs, dots,
+    svg("polyline", { points: line(before), class: "before" }),
+    svg("polyline", { points: line(after), class: "after" }),
+    svg("g", { class: "legend" },
+      svg("line", { x1: L + 10, x2: L + 34, y1: T + 14, y2: T + 14, class: "before" }), svg("text", { x: L + 40, y: T + 18 }, "now"),
+      svg("line", { x1: L + 80, x2: L + 104, y1: T + 14, y2: T + 14, class: "after" }), svg("text", { x: L + 110, y: T + 18 }, "calibrated")));
+}
+
+// A trace of the sweep, reading against time
+function sweepTrace(samples) {
+  const W = 560, H = 110;
+  const pts = samples.map((v, i) => `${((W * i) / Math.max(1, samples.length - 1)).toFixed(1)},${(H - 4 - ((H - 8) * v) / FULL).toFixed(1)}`).join(" ");
+  return svg("svg", { class: "sweep-trace", viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none", "aria-hidden": "true" },
+    [0.25, 0.5, 0.75].map((f) => svg("line", { x1: 0, x2: W, y1: H * f, y2: H * f, class: "grid" })),
+    svg("polyline", { points: pts, class: "after" }));
+}
+
+const HOLD_POSITIONS = [
+  ["HEEL", "Heel", "all the way back, heel down"],
+  ["1/4", "A quarter", "a quarter of the way down"],
+  ["1/2", "Halfway", "halfway down"],
+  ["3/4", "Three quarters", "three quarters of the way down"],
+  ["TOE", "Toe", "all the way down, toe down"],
+];
+const SWEEP_MS = 10000, HOLD_MS = 4000, SETTLE_MS = 1500;
+
+// The guided calibration of one pedal, in a dialog: sweep, hold, result
+function calibrateWizard(sec, row, index, n) {
+  const run = { stop: false };
+  let sweep = [], held = [null, null, null, null, null];
+  const body = h("div", { class: "wizard-body" });
+  const steps = ["Sweep", "Hold positions", "Result"].map((s, k) => h("li", {}, h("span", {}, String(k + 1)), s));
+  const dlg = h("dialog", { class: "dialog wizard", "aria-label": `Calibrate pedal ${n}` },
+    h("div", { class: "wizard-head" }, h("h3", {}, `Calibrate EXP${n}`), h("ol", { class: "wizard-steps" }, steps)),
+    body);
+  const step = (k) => steps.forEach((el, j) => { el.className = j < k ? "done" : j === k ? "current" : ""; });
+  const close = () => { run.stop = true; if (dlg.open) dlg.close(); };
+  dlg.addEventListener("close", () => { run.stop = true; pedalSays(""); dlg.remove(); });
+  document.body.append(dlg);
+  dlg.showModal();
+  const buttons = (...b) => h("div", { class: "dialog-buttons" }, h("button", { onclick: close }, "Cancel"), ...b);
+
+  // Readings for ms milliseconds, each given to each(raw, elapsed); [] when stopped
+  const collect = (ms, each) => new Promise((resolve) => {
+    const start = performance.now(), got = [];
+    const stop = onPedals((p, t) => {
+      if (run.stop) { stop(); resolve([]); return; }
+      const el = t - start;
+      got.push([p[index][0], el]);
+      each(p[index][0], el);
+      if (el >= ms) { stop(); resolve(got); }
+    });
+    if (!state.pedal) { stop(); resolve([]); }
+  });
+
+  const live = h("span", { class: "wizard-live" }, "—");
+  const timeBar = () => { const f = h("div", { class: "time-fill" }); return [h("div", { class: "time-bar" }, f), f]; };
+
+  const showSweepIntro = () => {
+    step(0);
+    body.replaceChildren(
+      h("p", { class: "lead-sm" }, "Move the pedal slowly from heel to toe and back, all the way, three or four times in ten seconds."),
+      h("p", { class: "hint" }, "Rock it at an even speed, without stopping in the middle: the readings it passes through tell how its pot rises. Nothing is sent to your devices that the pedal would not send anyway."),
+      buttons(h("button", { class: "primary", onclick: doSweep }, "Start the sweep")));
+  };
+
+  const doSweep = async () => {
+    const [bar, fill] = timeBar();
+    const trace = h("div", { class: "trace-box" }, sweepTrace([]));
+    const left = h("span", { class: "wizard-count" }, "10");
+    body.replaceChildren(
+      h("div", { class: "wizard-now" }, h("span", { class: "wizard-big" }, "Sweep"), left, h("span", { class: "hint" }, "reading "), live),
+      bar, trace,
+      h("p", { class: "hint" }, "Heel to toe and back, slowly, all the way."),
+      buttons());
+    pedalSays("SWEEP");
+    const samples = [];
+    const got = await collect(SWEEP_MS, (raw, el) => {
+      samples.push(raw);
+      live.textContent = String(raw);
+      left.textContent = String(Math.max(0, Math.ceil((SWEEP_MS - el) / 1000)));
+      fill.style.width = `${Math.min(100, (100 * el) / SWEEP_MS)}%`;
+      if (samples.length % 3 === 0) trace.replaceChildren(sweepTrace(samples));
+    });
+    if (run.stop) return;
+    pedalSays("");
+    sweep = got.map(([v]) => v);
+    showSweepResult();
+  };
+
+  const showSweepResult = () => {
+    const verdict = checkSweep(sweep);
+    const lo = sweep.length ? Math.min(...sweep) : 0, hi = sweep.length ? Math.max(...sweep) : 0;
+    const taperWords = { linear: "rises evenly (linear)", log: "rises late: logarithmic, audio taper", "reverse log": "rises early: reverse logarithmic", jump: "jumps" }[verdict.taper];
+    body.replaceChildren(
+      h("div", { class: "trace-box" }, sweepTrace(sweep)),
+      h("dl", { class: "wizard-facts" },
+        h("dt", {}, "Lowest reading"), h("dd", {}, String(lo)),
+        h("dt", {}, "Highest reading"), h("dd", {}, String(hi)),
+        h("dt", {}, "Readings"), h("dd", {}, `${sweep.length} in ${SWEEP_MS / 1000} s`),
+        verdict.fatal ? null : [h("dt", {}, "The pot"), h("dd", {}, taperWords || "—")]),
+      verdict.warnings.length
+        ? h("ul", { class: verdict.fatal ? "wizard-warn bad" : "wizard-warn" }, verdict.warnings.map((w) => h("li", {}, w)))
+        : h("p", { class: "wizard-ok" }, "The pedal looks right."),
+      buttons(h("button", { onclick: doSweep }, "Sweep again"),
+        verdict.fatal ? null : h("button", { class: "primary", onclick: () => doHold(0) }, "Next: hold positions")));
+  };
+
+  const doHold = async (k) => {
+    step(1);
+    if (k >= HOLD_POSITIONS.length) { showResult(); return; }
+    const [short, name, where] = HOLD_POSITIONS[k];
+    const [bar, fill] = timeBar();
+    const phase = h("span", { class: "wizard-phase" }, "Move there");
+    const results = h("ol", { class: "hold-list" }, HOLD_POSITIONS.map(([, nm], j) => h("li", { class: j < k ? "done" : j === k ? "current" : "" }, nm, h("span", {}, held[j] === null ? "" : String(Math.round(held[j]))))));
+    body.replaceChildren(
+      h("div", { class: "wizard-now" }, h("span", { class: "wizard-big" }, name), phase, h("span", { class: "hint" }, "reading "), live),
+      h("p", { class: "lead-sm" }, `Put the pedal ${where}, and hold it still.`),
+      bar, results,
+      h("p", { class: "hint" }, `${k + 1} of ${HOLD_POSITIONS.length}. The pedal's display says ${short}. Four seconds each: the last two and a half count.`),
+      buttons(h("button", { onclick: () => { run.skip = true; } }, "Skip: use the sweep only")));
+    pedalSays(short);
+    run.skip = false;
+    const got = await collect(HOLD_MS, (raw, el) => {
+      if (run.skip) run.stop = true;
+      live.textContent = String(raw);
+      fill.style.width = `${Math.min(100, (100 * el) / HOLD_MS)}%`;
+      fill.classList.toggle("holding", el >= SETTLE_MS);
+      phase.textContent = el >= SETTLE_MS ? `Hold still… ${Math.max(0, Math.ceil((HOLD_MS - el) / 1000))}` : "Move there";
+    });
+    if (run.skip) { run.stop = false; run.skip = false; held = [null, null, null, null, null]; pedalSays(""); showResult(); return; }
+    if (run.stop) return;
+    const still = got.filter(([, el]) => el >= SETTLE_MS).map(([v]) => v);
+    held[k] = still.length ? median(still) : null;
+    doHold(k + 1);
+  };
+
+  const showResult = () => {
+    step(2);
+    pedalSays("");
+    let cal;
+    try {
+      cal = calibrate({ sweep, held });
+    } catch (e) {
+      body.replaceChildren(h("ul", { class: "wizard-warn bad" }, h("li", {}, `Cannot calibrate: ${e.message}. Try again, moving the pedal all the way.`)),
+        buttons(h("button", { class: "primary", onclick: showSweepIntro }, "Start again")));
+      return;
+    }
+    const before = expSettings(sec, row);
+    const after = settingsOf((col) => ({ Min_ADC: cal.min, Max_ADC: cal.max, Middle_Points: cal.mid, Curve: cal.curve, Invert: cal.invert ? "Y" : "N" }[col] ?? cell(sec, row, col)));
+    const quarters = held.slice(1, 4).every((v) => v !== null) ? held.slice(1, 4) : [0.25, 0.5, 0.75].map((x) => taper(Math.min(cal.heel, cal.toe), Math.max(cal.heel, cal.toe), cal.k, cal.invert ? 1 - x : x));
+    const at = (c) => quarters.map((r) => toMidi(c, r)).join(" · ");
+    const old = (col) => cell(sec, row, col) || "—";
+    const tr = (name, was, now) => h("tr", { class: String(was) === String(now) ? "" : "changed" }, h("td", {}, name), h("td", {}, String(was)), h("td", {}, String(now) || "—"));
+    const needsNewer = cal.mid && !versionAtLeast(state.version, 1, 41);
+    body.replaceChildren(
+      h("div", { class: "result-grid" },
+        h("div", {},
+          h("table", { class: "grid result-table" },
+            h("thead", {}, h("tr", {}, h("th", {}), h("th", {}, "Now"), h("th", {}, "Calibrated"))),
+            h("tbody", {},
+              tr("Heel reading", old("Min_ADC"), cal.min),
+              tr("Toe reading", old("Max_ADC"), cal.max),
+              tr("Readings at ¼ ½ ¾", old("Middle_Points"), cal.mid || "—"),
+              tr("Curve", old("Curve"), cal.curve),
+              tr("Invert", yes(cell(sec, row, "Invert")) ? "Y" : "N", cal.invert ? "Y" : "N"),
+              tr("Sends where you held ¼ ½ ¾", at(before), at(after)))),
+          h("p", { class: "hint" }, cal.linear
+            ? "The pedal rises about evenly: the heel and toe readings are enough, no middle points needed."
+            : `The pedal does not rise evenly (shape ${cal.k.toFixed(3)}, 1 is even; fit within ${Math.round(cal.rms)} counts): the middle points make each quarter of the travel a quarter of the range.`),
+          cal.invert ? h("p", { class: "hint" }, "It reads higher at the heel than at the toe, so Invert is ticked.") : null,
+          needsNewer ? h("p", { class: "wizard-warn" }, `Middle points need firmware 1.41 or later; the pedal runs ${state.version}. Update it, or it ignores them.`) : null),
+        h("div", { class: "chart-box" }, calChart(before, after, HOLD_POSITIONS.map(([s], j) => [s, held[j]])),
+          h("p", { class: "hint" }, "What each reading of the jack sends, now and calibrated; the lines are the positions you held."))),
+      h("p", { class: "hint" }, "Apply puts these in the configuration open here, marked as changed. Then Write to pedal, and Check."),
+      buttons(h("button", { onclick: showSweepIntro }, "Start again"),
+        h("button", { class: "primary", onclick: () => {
+          setCell(sec, row, "Min_ADC", String(cal.min));
+          setCell(sec, row, "Max_ADC", String(cal.max));
+          setCell(sec, row, "Middle_Points", cal.mid);
+          setCell(sec, row, "Curve", cal.curve);
+          setCell(sec, row, "Invert", cal.invert ? "Y" : "N");
+          close();
+          render();
+          toast(`EXP${n} calibrated in the configuration. Write to pedal, then Check.`);
+        } }, "Apply")));
+  };
+
+  showSweepIntro();
+}
+
+// After writing: a sweep that counts the values the pedal sends, and flags jumps
+async function checkSweepView(box, index, n) {
+  const [bar, fill] = [h("div", { class: "time-bar" }), h("div", { class: "time-fill" })];
+  bar.append(fill);
+  const left = h("strong", {}, "10");
+  box.hidden = false;
+  box.replaceChildren(h("p", {}, "Sweep the pedal slowly, heel to toe and back, for ", left, " seconds."),
+    bar, state.dirty ? h("p", { class: "hint" }, "The configuration open has changes the pedal does not have: the check measures what the pedal holds.") : null);
+  pedalSays("CHECK");
+  const values = [];
+  await new Promise((resolve) => {
+    const start = performance.now();
+    const stop = onPedals((p, t) => {
+      if (!box.isConnected) { stop(); resolve(); return; }
+      const el = t - start;
+      values.push(p[index][1]);
+      left.textContent = String(Math.max(0, Math.ceil((SWEEP_MS - el) / 1000)));
+      fill.style.width = `${Math.min(100, (100 * el) / SWEEP_MS)}%`;
+      if (el >= SWEEP_MS) { stop(); resolve(); }
+    });
+    if (!state.pedal) { stop(); resolve(); }
+  });
+  pedalSays("");
+  if (!box.isConnected) return;
+  if (!values.length) { box.replaceChildren(h("p", { class: "wizard-warn bad" }, "No reading came from the pedal.")); return; }
+  const c = checkValues(values);
+  const good = !c.jumps.length && c.lo === 0 && c.hi === 127 && c.distinct >= 30;
+  const shown = c.sequence.length > 48 ? [...c.sequence.slice(0, 24), "…", ...c.sequence.slice(-23)] : c.sequence;
+  box.replaceChildren(
+    h("p", { class: good ? "wizard-ok" : "wizard-warn" }, good
+      ? `EXP${n} looks right: ${c.distinct} different values, from 0 to 127, no jumps.`
+      : [`${c.distinct} different values, from ${c.lo} to ${c.hi}.`,
+        c.lo > 0 || c.hi < 127 ? " It does not reach both ends: calibrate again, or sweep all the way." : "",
+        c.jumps.length ? ` ${c.jumps.length} jump${c.jumps.length > 1 ? "s" : ""} wider than 20: ${c.jumps.slice(0, 4).map(([a, b]) => `${a} → ${b}`).join(", ")}. A quick sweep jumps too: if it does again slowly, calibrate.` : "",
+        c.distinct < 30 && !c.jumps.length ? " Few values: sweep more slowly, or calibrate." : ""].join("")),
+    h("p", { class: "check-seq" }, shown.join(" ")),
+    h("button", { onclick: () => checkSweepView(box, index, n) }, "Check again"));
 }
 
 // --- Bank switches -------------------------------------------------------------

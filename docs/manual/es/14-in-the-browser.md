@@ -62,7 +62,15 @@ Las pestañas siguen las del configurador de escritorio:
 
 <img src="../../images/web_banks.png" width="600" alt="La pestaña Banks, editando un botón de la demo">
 
-La pestaña Expression no tiene vista en directo ni **Calibrate**: calibra el pedal con el [configurador de escritorio](08-expression.md#conectar-y-calibrar), o escribe sus lecturas en **Heel reading** y **Toe reading**.
+### Calibrar un pedal de expresión
+
+Con la pedalera conectada, la pestaña Expression muestra cada pedal de expresión en directo: una barra con lo que lee el jack, de 0 a 4095, con las lecturas de talón, intermedias y punta marcadas, y el CC que envía con los ajustes de debajo. **Calibrate…** mide el pedal en tres pasos, con la pantalla de la pedalera diciendo dónde ponerlo (firmware 0.46 o posterior):
+
+1. **Barrido.** Diez segundos moviendo el pedal despacio de talón a punta y vuelta. Encuentra los dos extremos y dice, como el [configurador de escritorio](08-expression.md#conectar-y-calibrar), si el cable, la polaridad o el potenciómetro parecen estar mal.
+2. **Posiciones fijas.** Talón, un cuarto, la mitad, tres cuartos y punta, cuatro segundos cada una; **Skip** usa solo el barrido.
+3. **Resultado.** Las lecturas de talón y punta, con un pequeño margen para que siempre se lleguen a 0 y 127, **Invert** para un pedal que lee más en el talón y, para un pedal que no sube por igual, las **Readings at ¼ ½ ¾** (firmware 1.41 o posterior), con una gráfica de lo que envía cada lectura ahora y calibrado. **Apply** las pone en la configuración abierta; **Write to pedal** las envía.
+
+**Check**, una vez escrito, vuelve a barrer el pedal diez segundos, cuenta los valores que envía y señala cualquier salto de más de 20. El pedal simulado no tiene nada en los jacks que calibrar. La vista en directo, la calibración y la comprobación vienen del fork de geppo1988.
 
 Cada cambio se comprueba al hacerlo. Si la configuración no se puede empaquetar, una línea roja bajo la cabecera dice qué está mal y dónde, y no se puede guardar ni escribir hasta arreglarlo.
 

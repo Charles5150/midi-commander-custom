@@ -62,7 +62,15 @@ The tabs follow the desktop configurator's:
 
 <img src="../../images/web_banks.png" width="600" alt="The Banks tab, editing a button of the demo">
 
-The Expression tab has no live view and no **Calibrate**: calibrate a pedal with the [desktop configurator](08-expression.md#connecting-and-calibrating), or type its readings in **Heel reading** and **Toe reading**.
+### Calibrating an expression pedal
+
+With the pedal connected, the Expression tab shows each expression pedal live: a bar with what the jack reads, 0 to 4095, the heel, middle and toe readings marked on it, and the CC it sends with the settings below. **Calibrate…** measures the pedal in three steps, with the pedal's display saying where to put it (firmware 0.46 or later):
+
+1. **Sweep.** Ten seconds of moving the pedal slowly from heel to toe and back. It finds the two ends and says, as the [desktop configurator](08-expression.md#connecting-and-calibrating) does, if the cable, the polarity or the pot look wrong.
+2. **Hold positions.** Heel, a quarter, halfway, three quarters and toe, four seconds each; **Skip** uses the sweep alone.
+3. **Result.** The heel and toe readings, with a small margin so 0 and 127 are always reached, **Invert** for a pedal that reads higher at the heel, and, for a pedal that does not rise evenly, the **Readings at ¼ ½ ¾** (firmware 1.41 or later), with a chart of what each reading sends now and calibrated. **Apply** puts them in the configuration open; **Write to pedal** sends them.
+
+**Check**, once written, sweeps the pedal again for ten seconds, counts the values it sends and names any jump wider than 20. The simulated pedal has nothing in its jacks to calibrate. The live view, the calibration and the check come from geppo1988's fork.
 
 Every change is checked as it is made. When the configuration could not be packed, a red line under the header says what is wrong and where, and it can be neither saved nor written until that is fixed.
 

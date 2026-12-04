@@ -13,12 +13,16 @@ export const CMD = {
   PRESS_BUTTON: 66, RSP_PRESS_BUTTON: 67,
   GET_STATE: 68, RSP_GET_STATE: 69,
   GET_SCREEN: 70, RSP_GET_SCREEN: 71,
+  SET_TEXT: 72, RSP_SET_TEXT: 73,
   ENTER_DFU: 74, RSP_ENTER_DFU: 75,
   BANNER: 76, RSP_BANNER: 77,
   SET_PEDAL: 80, RSP_SET_PEDAL: 81,
   SELF_TEST: 84, RSP_SELF_TEST: 85,
 };
 const ENTER_DFU_CHECK = [0x44, 0x46];
+// Where host text goes on the display, and how long it stays (midiDevice.TEXT_PLACES, TEXT_KEEP)
+export const TEXT_PLACE = { info: 0, name: 1, line: 2, small: 3 };
+export const TEXT_KEEP = { bank: 0, always: 1, moment: 2 };
 export const SWITCHES = ["1", "2", "3", "4", "A", "B", "C", "D", "DOWN", "UP"];
 export const LED_LEVELS = 16;
 export const SCREEN_WIDTH = 130;         // columns in the pedal's buffer, 128 shown
@@ -58,7 +62,7 @@ const pedalPort = (ports) => {
 };
 
 export function versionAtLeast(version, major, minor) {
-  const parts = String(version).trim().split(".").slice(0, 2).map(Number);
+  const parts = String(version).trim().split(".").slice(0, 2).map((p) => parseInt(p, 10));     // "1.45-cfw.1" is 1.45
   if (parts.some(Number.isNaN)) return false;
   while (parts.length < 2) parts.push(0);
   return parts[0] > major || (parts[0] === major && parts[1] >= minor);
@@ -423,6 +427,14 @@ export class Pedal {
   // hold false give it back its jack (firmware 0.70)
   async setPedal(pedal, hold, position = 0) {
     await this.ask([CMD.SET_PEDAL, pedal, hold ? 1 : 0, (position >> 7) & 0x7f, position & 0x7f], CMD.RSP_SET_PEDAL, 1000);
+  }
+
+  // Text on the display (firmware 0.46), as midiDevice.text_sysex: place
+  // TEXT_PLACE (line: the whole line, large), keep TEXT_KEEP; an empty text
+  // gives the place back to the bank. Only what the display draws is sent.
+  async setText(text, place = TEXT_PLACE.line, keep = TEXT_KEEP.always) {
+    const body = [...String(text)].map((c) => (c.charCodeAt(0) >= 0x20 && c.charCodeAt(0) <= 0x7e ? c.charCodeAt(0) : 0x3f)).slice(0, 32);
+    await this.ask([CMD.SET_TEXT, place, keep, ...body], CMD.RSP_SET_TEXT, 1000);
   }
 
   // [[raw 0-4095, CC value], ...] for the two expression jacks

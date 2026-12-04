@@ -29,7 +29,7 @@ Si no ve nada de esto, dice que el pedal parece estar bien.
 - si el valor en bruto no sigue al pedal, el problema es el cable o el jack;
 - si lo sigue pero no llega ningún CC a tu monitor MIDI, revisa el canal y el número de CC, y los ajustes propios del banco (mira [Otro destino en cada banco](#otro-destino-en-cada-banco)).
 
-El configurador web no tiene vista en directo ni **Calibrate**: calibra con el configurador de escritorio, o escribe las lecturas en **Heel reading** y **Toe reading** del navegador, y los puntos intermedios en **Readings at ¼ ½ ¾**.
+El configurador web también calibra, con un **Calibrate…** guiado en su pestaña Expression, que además calcula las **Readings at ¼ ½ ¾** para un pedal que no sube por igual; mira [En el navegador](14-in-the-browser.md#calibrar-un-pedal-de-expresión).
 
 *Calibración: firmware 0.8 o posterior.*
 
