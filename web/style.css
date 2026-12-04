@@ -1,41 +1,91 @@
+/* Midi Commander configurator. Two looks:
+   - editing, light and precise like a studio patchbay: IBM Plex, a blue for
+     the one thing that changes the pedal, and a colour for each kind of
+     message that follows it through the app;
+   - playing (Live pedal, Stage), dark like a stage floor: Archivo, amber,
+     and labels like strips of gaffer tape (.stage-look below).
+   Fonts ship in web/fonts (SIL Open Font License), so the page works offline. */
+
+@font-face { font-family: "IBM Plex Sans"; src: url("fonts/IBMPlexSans.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url("fonts/IBMPlexMono-Medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Archivo"; src: url("fonts/Archivo.woff2") format("woff2"); font-weight: 400 600; font-display: swap; }
+@font-face { font-family: "Archivo Narrow"; src: url("fonts/ArchivoNarrow.woff2") format("woff2"); font-weight: 600 700; font-display: swap; }
+
 :root {
-  --bg: #f4f4f6;
-  --card: #ffffff;
-  --text: #1c1c1e;
-  --muted: #6c6c72;
-  --line: #d8d8de;
-  --field: #f7f7f9;
-  --accent: #d63b2f;
-  --accent-text: #ffffff;
-  --ok: #2f8f4e;
-  --sim: #6a4fd8;
-  --warn-bg: #fff1ef;
-  --warn: #b3261e;
-  --on-warn: #ffffff;
-  --pedal: #1c1c1e;
-  --pedal-edge: #3a3a3c;
-  --cap: #d1d1d6;
-  --cap-down: #8e8e93;
+  --font: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  --stage-font: "Archivo", "IBM Plex Sans", system-ui, sans-serif;
+  --stage-display: "Archivo Narrow", "Archivo", system-ui, sans-serif;
+
+  --bg: #EEF1F4;          /* the desk */
+  --card: #FFFFFF;
+  --text: #18212B;        /* ink */
+  --muted: #56636F;
+  --line: #D3D9DF;
+  --line-strong: #B9C2CB;
+  --field: #F7F9FA;
+  --accent: #2F5FD0;      /* writes to the pedal, and what is selected */
+  --accent-soft: #EAF0FC;
+  --accent-text: #FFFFFF;
+  --ok: #2E8A57;
+  --sim: #6A4FD8;
+  --warn-bg: #FDEEEC;
+  --warn: #B3261E;
+  --on-warn: #FFFFFF;
+  --changed: #A35A00;
+
+  /* One colour for each kind of message, wherever it shows */
+  --msg-cc: #1F7A8C;
+  --msg-pc: #6B4FBB;
+  --msg-note: #C4621D;
+  --msg-sysex: #5A6270;
+  --msg-bank: #2F5FD0;
+
+  --pedal: #1D252E;
+  --pedal-edge: #34404C;
+  --cap: #D1D6DB;
+  --cap-down: #8E979F;
+
+  /* The stage look */
+  --stage-bg: #24211D;
+  --stage-surface: #2F2B26;
+  --stage-line: #3A352F;
+  --stage-text: #F3EEE4;
+  --stage-muted: #B9B1A3;
+  --stage-faint: #8E8678;
+  --stage-amber: #F0A63A;
+  --tape: #E9E2D0;
+  --led: #FF5A43;
+
+  --radius: 8px;
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #161618;
-    --card: #232326;
-    --text: #ececf0;
-    --muted: #9a9aa2;
-    --line: #38383d;
-    --field: #2c2c30;
-    --accent: #ff5a4c;
-    --accent-text: #1c0c0a;
-    --ok: #5cc27d;
-    --sim: #a592ff;
-    --warn-bg: #3a1d1b;
-    --warn: #ff8a80;
-  --on-warn: #1c0c0a;
-    --pedal: #0e0e10;
-    --pedal-edge: #3a3a3c;
+    --bg: #141B22;
+    --card: #1C252E;
+    --text: #E6EBF0;
+    --muted: #9AA8B5;
+    --line: #2E3A46;
+    --line-strong: #44525F;
+    --field: #222C36;
+    --accent: #7097F2;
+    --accent-soft: #233150;
+    --accent-text: #0E1626;
+    --ok: #5CC27D;
+    --sim: #A592FF;
+    --warn-bg: #3A1D1B;
+    --warn: #FF8A80;
+    --on-warn: #1C0C0A;
+    --changed: #F0A63A;
+    --msg-cc: #4FB3C6;
+    --msg-pc: #A592FF;
+    --msg-note: #F08A4B;
+    --msg-sysex: #9AA3B0;
+    --msg-bank: #7097F2;
+    --pedal: #10161C;
+    --pedal-edge: #34404C;
     color-scheme: dark;
   }
 }
@@ -47,106 +97,120 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 14px/1.45 var(--font);
+  -webkit-font-smoothing: antialiased;
 }
 
-h1, h2, h3 { margin: 0; font-weight: 650; }
-h2 { font-size: 20px; }
+h1, h2, h3 { margin: 0; font-weight: 600; }
+h2 { font-size: 20px; letter-spacing: -.005em; }
 h3 { font-size: 15px; margin-bottom: 8px; }
 
-button, select, input {
+button, select, input, textarea {
   font: inherit;
   color: inherit;
 }
 
 button {
-  background: var(--field);
-  border: 1px solid var(--line);
-  border-radius: 7px;
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
   padding: 6px 12px;
+  min-height: 32px;
   cursor: pointer;
 }
 button:hover:not(:disabled) { border-color: var(--muted); }
 button:disabled { opacity: .45; cursor: default; }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+button.primary:hover:not(:disabled) { filter: brightness(1.08); border-color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-select, input:not([type="checkbox"]) {
-  background: var(--field);
-  border: 1px solid var(--line);
+select, input:not([type="checkbox"]):not([type="range"]), textarea {
+  background: var(--card);
+  border: 1px solid var(--line-strong);
   border-radius: 6px;
-  padding: 4px 6px;
-  min-height: 30px;
+  padding: 4px 8px;
+  min-height: 32px;
 }
-input.num { width: 76px; }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+input.num { width: 76px; font-variant-numeric: tabular-nums; }
 input.short { width: 96px; }
 input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); }
 
-.hint { color: var(--muted); font-size: 12.5px; }
-.problem { background: var(--warn-bg); color: var(--warn); padding: 8px 16px; margin: 0; }
-.problem.card { border-radius: 9px; padding: 12px 16px; margin: 12px 0; }
+.hint { color: var(--muted); font-size: 13px; }
+.problem { background: var(--warn-bg); color: var(--warn); padding: 8px 24px; margin: 0; }
+.problem.card { border-radius: var(--radius); padding: 12px 16px; margin: 12px 0; }
 .problem.card p { margin: 6px 0 10px; }
-.notice { position: relative; background: var(--warn-bg); color: var(--warn); padding: 10px 44px 10px 16px; }
+.notice { position: relative; background: var(--warn-bg); color: var(--warn); padding: 10px 44px 10px 24px; }
 .notice p { margin: 4px 0 0; max-width: 80ch; }
 .notice .close { position: absolute; top: 6px; right: 10px; border: 0; background: none; color: inherit; font-size: 20px; min-height: 0; padding: 0 6px; cursor: pointer; }
 
+/* --- Header: what is open, the pedal, and the one action that changes it --- */
 header.top {
   display: flex;
   align-items: center;
-  gap: 20px;
-  padding: 12px 16px;
+  gap: 18px;
+  padding: 10px 24px;
   background: var(--card);
   border-bottom: 1px solid var(--line);
   flex-wrap: wrap;
 }
 .brand { display: flex; align-items: baseline; gap: 8px; }
-.brand h1 { font-size: 18px; letter-spacing: .2px; }
-.brand .sub { color: var(--muted); }
-.file { flex: 1; display: flex; gap: 12px; align-items: baseline; min-width: 0; }
-#config-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pill { padding: 5px 10px; border-radius: 999px; background: var(--field); border: 1px solid var(--line); font-size: 13px; }
+.brand h1 { font-size: 17px; font-weight: 700; letter-spacing: -.005em; }
+.file { flex: 1; display: flex; gap: 10px; align-items: baseline; min-width: 0; }
+#config-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#config-state { color: var(--changed); font-size: 13px; white-space: nowrap; }
+#config-state::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor; margin-right: 6px; vertical-align: 1px; }
+#config-state:empty { display: none; }
+.actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pill { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; background: var(--field); border: 1px solid var(--line); font-size: 13px; color: var(--muted); }
 .pill.sim { border-color: var(--sim); }
 .pill.ok.sim::before, .pill.sim::before { background: var(--sim); }
 #connection { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .pill.ok::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); margin-right: 7px; }
 
-.toolbar {
-  display: flex;
-  gap: 8px;
-  padding: 10px 16px;
-  flex-wrap: wrap;
-  border-bottom: 1px solid var(--line);
+/* The File menu: everything that opens, keeps or reads a configuration */
+.menu-button::after { content: ""; display: inline-block; margin-left: 8px; border: 4px solid transparent; border-top-color: currentColor; vertical-align: -2px; }
+.menu[popover] {
+  margin: 0; inset: auto; padding: 6px; min-width: 240px;
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--card); color: var(--text);
+  box-shadow: 0 10px 30px rgba(15, 25, 35, .16);
 }
-.toolbar .spacer { flex: 1; }
+.menu-group { display: flex; flex-direction: column; padding: 4px 0; }
+.menu-group + .menu-group { border-top: 1px solid var(--line); }
+.menu-group > span { color: var(--muted); font-size: 12px; padding: 4px 10px 2px; }
+.menu button { border: 0; background: none; text-align: left; border-radius: 5px; padding: 7px 10px; min-height: 0; }
+.menu button:hover:not(:disabled), .menu button:focus-visible { background: var(--accent-soft); outline: none; }
 
 #busy {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 8px 16px;
-  background: var(--field);
+  padding: 8px 24px;
+  background: var(--accent-soft);
   border-bottom: 1px solid var(--line);
 }
-#busy progress { flex: 1; max-width: 360px; }
+#busy progress { flex: 1; max-width: 360px; accent-color: var(--accent); }
 
-nav#tabs {
-  display: flex;
-  gap: 2px;
-  padding: 10px 16px 0;
-  overflow-x: auto;
+/* --- Navigation: four sections, then the pages of the one open --- */
+nav#tabs { display: flex; flex-direction: column; background: var(--card); border-bottom: 1px solid var(--line); }
+.sections { display: flex; gap: 2px; padding: 0 24px; }
+.sections button {
+  border: 0; border-radius: 0; background: none; min-height: 0;
+  padding: 10px 14px 9px; color: var(--muted); font-weight: 500;
+  border-bottom: 2px solid transparent;
 }
-.tab {
-  border: none;
-  background: none;
-  border-radius: 7px 7px 0 0;
-  padding: 8px 14px;
-  color: var(--muted);
-  white-space: nowrap;
-}
-.tab.active { background: var(--card); color: var(--text); font-weight: 600; }
+.sections button:hover:not(:disabled) { color: var(--text); }
+.sections button.active { color: var(--text); border-bottom-color: var(--accent); }
+.pages { display: flex; gap: 4px; padding: 8px 24px; background: var(--bg); border-top: 1px solid var(--line); overflow-x: auto; }
+.pages:empty { display: none; }
+.tab { border: 1px solid transparent; background: none; border-radius: 6px; padding: 5px 12px; min-height: 30px; color: var(--muted); white-space: nowrap; }
+.tab:hover:not(:disabled) { color: var(--text); border-color: transparent; }
+.tab.active { background: var(--card); border-color: var(--line-strong); color: var(--text); font-weight: 500; }
 
-main { background: var(--card); margin: 0 16px 16px; border-radius: 0 10px 10px 10px; padding: 16px; min-height: 60vh; }
+main { background: var(--card); margin: 20px 24px 24px; border: 1px solid var(--line); border-radius: 10px; padding: 20px 22px; min-height: 60vh; }
 
-.card { border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin-bottom: 14px; background: var(--card); }
+.card { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 14px; background: var(--card); }
 details.card > summary { cursor: pointer; font-weight: 600; }
 details.card[open] > summary { margin-bottom: 10px; }
 
@@ -271,7 +335,7 @@ table.grid td:nth-child(2) input { min-width: 300px; }
 ol.monitor {
   list-style: none; margin: 8px 0 0; padding: 6px 8px; height: 220px; overflow-y: auto;
   background: var(--field); border: 1px solid var(--line); border-radius: 8px;
-  font: 12.5px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font: 500 12.5px/1.6 var(--mono);
 }
 ol.monitor .port { display: inline-block; width: 44px; color: var(--muted); }
 ol.monitor .port.din { color: var(--accent); }
@@ -318,7 +382,7 @@ canvas.screen { width: 384px; max-width: 100%; image-rendering: pixelated; borde
 dialog.dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text); max-width: 480px; padding: 20px; }
 dialog.dialog::backdrop { background: rgba(0,0,0,.4); }
 .dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
-.share-link { width: 100%; box-sizing: border-box; font: 12px/1.4 ui-monospace, monospace; word-break: break-all; resize: vertical; }
+.share-link { width: 100%; box-sizing: border-box; font: 500 12px/1.4 var(--mono); word-break: break-all; resize: vertical; }
 dialog.dialog .community-devices { width: 100%; margin: 4px 0 8px; }
 .rig { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
 .rig-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -329,14 +393,15 @@ dialog.dialog .community-devices { width: 100%; margin: 4px 0 8px; }
 ul.changes { max-height: 40vh; overflow-y: auto; margin: 8px 0; padding-left: 20px; font-size: 13px; }
 ul.changes:empty { display: none; }
 
-footer { color: var(--muted); font-size: 12.5px; padding: 0 16px 24px; }
+footer { color: var(--muted); font-size: 13px; padding: 0 24px 28px; }
 footer a { color: inherit; }
 
 @media (max-width: 760px) {
   .banks { grid-template-columns: 1fr; }
   .bank-list { flex-direction: row; overflow-x: auto; max-height: none; }
   .pedal-grid { grid-template-columns: repeat(2, 1fr); }
-  main { margin: 0 8px 8px; padding: 12px; }
+  main { margin: 12px 8px 8px; padding: 14px; }
+  header.top, .sections, .pages { padding-left: 12px; padding-right: 12px; }
   .global { grid-template-columns: 1fr; }
   .setting { grid-template-columns: 1fr; }
   .footswitch { width: 48px; height: 48px; font-size: 10px; padding: 0; line-height: 1.1; }

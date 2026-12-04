@@ -579,6 +579,17 @@ const TABS = [
   ["live", "Live pedal"], ["stage", "Stage"],
   ["firmware", "Firmware"],
 ];
+// The tabs in four sections: what the buttons do, how the pedal behaves, playing it, its firmware
+const SECTIONS = [
+  ["Edit", ["banks", "bankswitch", "expression", "combos", "setlist"]],
+  ["Settings", ["global", "sysex", "midimap", "presets"]],
+  ["Play", ["live", "stage"]],
+  ["Firmware", ["firmware"]],
+];
+const tabLabel = Object.fromEntries(TABS);
+const sectionOf = (tab) => SECTIONS.find(([, tabs]) => tabs.includes(tab));
+// The tab last open in each section, so going back to one finds it as it was left
+const lastTab = Object.fromEntries(SECTIONS.map(([name, tabs]) => [name, tabs[0]]));
 
 function renderToolbar() {
   keepingFocus(drawToolbar);
@@ -599,7 +610,8 @@ function drawToolbar() {
     conn.append(h("button", { disabled: state.busy, onclick: simulate, title: "The pedal's own firmware, running in this page" }, "Try without a pedal"));
   }
   const name = $("#config-name");
-  name.textContent = state.config ? configName() + (state.dirty ? " • changed" : "") : "No configuration open";
+  name.textContent = state.config ? configName() : "No configuration open";
+  $("#config-state").textContent = state.config && state.dirty ? "Unsaved changes" : "";
   $("#btn-save").disabled = !state.config || state.busy;
   $("#btn-print").disabled = !state.config || state.busy;
   $("#btn-share").disabled = !state.config || state.busy;
@@ -621,11 +633,19 @@ function render() {
 function draw() {
   drawToolbar();
   const nav = $("#tabs");
-  nav.replaceChildren(...TABS.map(([id, label]) => h("button", {
-    class: state.tab === id ? "tab active" : "tab",
-    "aria-current": state.tab === id ? "page" : null,
-    onclick: () => { state.tab = id; render(); },
-  }, label)));
+  const [open, pages] = sectionOf(state.tab);
+  lastTab[open] = state.tab;
+  nav.replaceChildren(
+    h("div", { class: "sections" }, SECTIONS.map(([name]) => h("button", {
+      class: name === open ? "active" : "",
+      "aria-current": name === open ? "true" : null,
+      onclick: () => { state.tab = lastTab[name]; render(); },
+    }, name))),
+    h("div", { class: "pages" }, pages.length < 2 ? [] : pages.map((id) => h("button", {
+      class: state.tab === id ? "tab active" : "tab",
+      "aria-current": state.tab === id ? "page" : null,
+      onclick: () => { state.tab = id; render(); },
+    }, tabLabel[id]))));
   const main = $("#main");
   main.replaceChildren();
   const needsConfig = !["live", "stage", "firmware"].includes(state.tab);
@@ -1903,6 +1923,16 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("#btn-share").addEventListener("click", shareConfig);
   $("#btn-write").addEventListener("click", writeToPedal);
   $("#btn-backup").addEventListener("click", backupSlots);
+  // The File menu opens under its button, and closes once an item is chosen
+  const menu = $("#file-menu"), menuButton = $("#btn-menu");
+  menu.addEventListener("toggle", (e) => {
+    if (e.newState !== "open") return;
+    const r = menuButton.getBoundingClientRect();
+    menu.style.top = `${r.bottom + 6}px`;
+    menu.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - menu.offsetWidth - 8))}px`;
+    menu.querySelector("button:not(:disabled)")?.focus();
+  });
+  menu.addEventListener("click", (e) => { if (e.target.closest("button")) menu.hidePopover(); });
   render();
   try {
     state.tools = await Tools.load((s) => { $("#py-status").textContent = s + "…"; });
