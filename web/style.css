@@ -230,48 +230,70 @@ details.card[open] > summary { margin-bottom: 10px; }
 .scene { display: inline-flex; flex-direction: column; font-size: 12px; color: var(--muted); align-items: center; }
 
 /* Banks */
-.banks { display: grid; grid-template-columns: 170px 1fr; gap: 16px; }
-.bank-list { display: flex; flex-direction: column; gap: 2px; max-height: 78vh; overflow-y: auto; }
-.bank-list button { text-align: left; border: none; background: none; padding: 5px 8px; display: flex; gap: 10px; }
-.bank-list button .num { color: var(--muted); width: 20px; text-align: right; }
-.bank-list button.active { background: var(--field); font-weight: 600; }
-.bank-head { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-bottom: 12px; }
+.banks { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 24px; }
+.bank-list { display: flex; flex-direction: column; gap: 1px; max-height: 78vh; overflow-y: auto; padding-right: 4px; }
+.bank-list button { text-align: left; border: 0; background: none; padding: 5px 10px; min-height: 30px; display: flex; gap: 12px; border-radius: 6px; }
+.bank-list button:hover:not(:disabled):not(.active) { background: var(--field); }
+.bank-list button .num { color: var(--muted); width: 20px; text-align: right; font-variant-numeric: tabular-nums; }
+.bank-list button.active { background: var(--text); color: var(--card); font-weight: 600; }
+.bank-list button.active .num { color: inherit; opacity: .7; }
+.bank-head { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-bottom: 16px; }
+.bank-head h2 { font-size: 22px; font-weight: 700; }
 .song-buttons { display: flex; gap: 8px; margin-left: auto; }
 
+/* The eight buttons, laid out as on the pedal; the bar under each label is the colour of what it sends first */
+.kind-cc { --kind: var(--msg-cc); }
+.kind-pc { --kind: var(--msg-pc); }
+.kind-note { --kind: var(--msg-note); }
+.kind-sysex { --kind: var(--msg-sysex); }
+.kind-bank { --kind: var(--msg-bank); }
+.kind-other { --kind: var(--muted); }
+.kind-none { --kind: transparent; }
 .pedal-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
-  background: var(--pedal);
-  border: 1px solid var(--pedal-edge);
-  border-radius: 12px;
-  padding: 14px;
-  margin-bottom: 14px;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  margin-bottom: 8px;
 }
 .pedal-button {
-  background: #2c2c2e;
-  color: #f2f2f7;
-  border: 2px solid #3a3a3c;
-  border-radius: 10px;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 10px 6px;
-  min-height: 78px;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 10px 12px 12px;
+  min-height: 84px;
+  text-align: left;
 }
-.pedal-button .id { font-size: 12px; color: #8e8e93; }
-.pedal-button .label { font: 700 20px/1.1 ui-monospace, Menlo, monospace; letter-spacing: 1px; }
-.pedal-button .sum { font-size: 11.5px; color: #aeaeb2; text-align: center; }
-.pedal-button.active { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
+.pedal-button .id { font-size: 12px; color: var(--muted); }
+.pedal-button .label { font-size: 19px; font-weight: 700; letter-spacing: .02em; line-height: 1.15; }
+.pedal-button .sum { font: 500 12px/1.3 var(--mono); color: var(--muted); }
+.pedal-button::after { content: ""; align-self: stretch; height: 4px; border-radius: 2px; background: var(--kind); margin-top: auto; }
+.pedal-button:hover:not(:disabled) { border-color: var(--line-strong); }
+.pedal-button.active { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
+.kinds { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 16px; color: var(--muted); font-size: 12.5px; }
+.kinds span::before { content: ""; display: inline-block; width: 14px; height: 4px; border-radius: 2px; background: var(--kind); margin-right: 6px; vertical-align: middle; }
 
-.subtabs { display: flex; gap: 6px; margin-bottom: 12px; }
-.subtabs button.active { background: var(--text); color: var(--card); border-color: var(--text); }
+.editor { padding: 16px 18px; }
+.editor-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.editor-head h3 { margin: 0; font-size: 18px; display: flex; align-items: baseline; gap: 10px; }
+.editor-label { font-weight: 500; color: var(--muted); }
+.subtabs { display: inline-flex; gap: 0; margin-left: auto; border: 1px solid var(--line-strong); border-radius: 7px; padding: 2px; background: var(--field); }
+.subtabs button { border: 0; background: none; border-radius: 5px; min-height: 28px; padding: 4px 12px; color: var(--muted); }
+.subtabs button.active { background: var(--card); color: var(--text); font-weight: 500; box-shadow: 0 1px 2px rgba(15, 25, 35, .12); }
+.bank-main > .subtabs, .card > .subtabs { margin-left: 0; margin-bottom: 12px; }
 
-.commands { display: flex; flex-direction: column; gap: 6px; }
-.command { display: flex; gap: 8px; align-items: flex-start; padding: 6px; border-radius: 8px; background: var(--field); }
-.command.empty { background: none; }
-.command .slot { font-weight: 700; width: 18px; padding-top: 6px; color: var(--muted); }
+.commands { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.command { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 7px; background: var(--field); border: 1px solid var(--line); border-left: 4px solid var(--kind); }
+.command.empty { background: none; border-style: dashed; border-left: 1px dashed var(--line-strong); }
+.command .slot { font-weight: 600; width: 18px; padding-top: 6px; color: var(--muted); }
 .command select.type { width: 110px; }
 .command select.device { width: 92px; }
 .command .device-name { color: var(--ok); }
@@ -399,7 +421,8 @@ footer a { color: inherit; }
 @media (max-width: 760px) {
   .banks { grid-template-columns: 1fr; }
   .bank-list { flex-direction: row; overflow-x: auto; max-height: none; }
-  .pedal-grid { grid-template-columns: repeat(2, 1fr); }
+  .pedal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .subtabs { margin-left: 0; }
   main { margin: 12px 8px 8px; padding: 14px; }
   header.top, .sections, .pages { padding-left: 12px; padding-right: 12px; }
   .global { grid-template-columns: 1fr; }

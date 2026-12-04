@@ -557,7 +557,14 @@ function commandRow(sec, row, slot, types, redraw) {
   if (hint) params.append(h("span", { class: "hint" }, hint));
   showName();
   params.append(nameHint);
-  return h("div", { class: `command${type === noCommand ? " empty" : ""}` }, h("span", { class: "slot" }, slot), typeSel, picker, params);
+  return h("div", { class: `command kind-${type === noCommand ? "none" : kindOf(type)}${type === noCommand ? " empty" : ""}` }, h("span", { class: "slot" }, slot), typeSel, picker, params);
+}
+
+// The colour family of a command type, as the legend under the buttons names them
+const KIND_OF = { CC: "cc", CCInc: "cc", Listen: "cc", PC: "pc", Note: "note", SysEx: "sysex", Bank: "bank" };
+const kindOf = (type) => KIND_OF[type] || (type ? "other" : "none");
+function firstType(sec, row) {
+  return row ? cell(sec, row, "A_CommandType").trim() : "";
 }
 
 function summary(sec, row) {
@@ -728,12 +735,16 @@ function renderBanks(main) {
     // On the Long press tab the labels a Reveal button shows
     const lr = state.press === "Long" ? rowOf("LongPress_Settings", { Bank_Number: state.bank, Button_Identifier: id }, false) : null;
     const label = state.press === "Long" ? (lr ? cell(lr.sec, lr.row, "Long_Label") : "") : r ? cell(r.sec, r.row, "Label") : "";
+    const kind = kindOf(state.press === "Long" ? firstType(lr && lr.sec, lr && lr.row) : firstType(btnSec, r && r.row));
     return h("button", {
-      class: `pedal-button${id === state.button ? " active" : ""}`,
+      class: `pedal-button kind-${kind}${id === state.button ? " active" : ""}`,
       "aria-current": id === state.button ? "true" : null,
       onclick: () => { state.button = id; render(); },
     }, h("span", { class: "id" }, id), h("span", { class: "label" }, label || " "), h("span", { class: "sum" }, state.press === "Long" ? summary(lr && lr.sec, lr && lr.row) : summary(btnSec, r && r.row)));
   }));
+  const legend = h("div", { class: "kinds", "aria-label": "Colours of the messages" },
+    [["cc", "Control Change"], ["pc", "Program Change"], ["note", "Note"], ["sysex", "SysEx"], ["bank", "Bank"], ["other", "Other"]].map(([k, name]) =>
+      h("span", { class: `kind-${k}` }, name)));
 
   const presses = [["Short", "Press", "Button_Settings", shortCommandTypes], ["Long", "Long press", "LongPress_Settings", commandTypes], ["Double", "Double press", "DoublePress_Settings", commandTypes]];
   const pressTabs = h("div", { class: "subtabs" }, presses.map(([id, label]) => h("button", {
@@ -741,7 +752,10 @@ function renderBanks(main) {
   }, label)));
   const [, , secName, types] = presses.find((p) => p[0] === state.press);
   const r = rowOf(secName, { Bank_Number: state.bank, Button_Identifier: state.button });
-  const editor = h("section", { class: "card" }, h("h3", {}, `Button ${state.button}`), pressTabs);
+  const own0 = rowOf("Button_Settings", { Bank_Number: state.bank, Button_Identifier: state.button }, false);
+  const shownLabel = own0 ? cell(own0.sec, own0.row, "Label") : "";
+  const editor = h("section", { class: "card editor" },
+    h("div", { class: "editor-head" }, h("h3", {}, `Button ${state.button}`, shownLabel ? h("span", { class: "editor-label" }, shownLabel) : null), pressTabs));
   if (state.press === "Short") {
     const own = rowOf("Button_Settings", { Bank_Number: state.bank, Button_Identifier: state.button });
     editor.append(h("div", { class: "fields" }, buttonFields.map((f) => {
@@ -776,7 +790,7 @@ function renderBanks(main) {
     h("p", { class: "hint" }, "Shown large in the Stage tab while the pedal is on this bank. Kept in the CSV file, and in a song file saved from this bank; the pedal never holds them, so reading from the pedal brings none."),
     note);
 
-  main.append(h("div", { class: "banks" }, list, h("div", { class: "bank-main" }, head, pedal, editor, noteCard, enterCard, exp ? expCard : null)));
+  main.append(h("div", { class: "banks" }, list, h("div", { class: "bank-main" }, head, pedal, legend, editor, noteCard, enterCard, exp ? expCard : null)));
 }
 
 // --- Global --------------------------------------------------------------------
