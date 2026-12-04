@@ -91,41 +91,74 @@ from lib import selfTest as self_test  # noqa: E402
 from lib import rigWizard as rig_wizard  # noqa: E402
 from lib import songFile as song_file  # noqa: E402
 from lib import midiMonitor as midi_monitor  # noqa: E402
+from lib import appFonts  # noqa: E402
 from lib.firmwareUpdate import UpdateError, check_image  # noqa: E402
 from lib.slotIO import pack_sections  # noqa: E402
 import lib.channelPorts as channelPorts  # noqa: E402
 
-ctk.set_appearance_mode("Dark")
+ctk.set_appearance_mode("System")
 ctk.set_default_color_theme("blue")
 
 # --- Look -------------------------------------------------------------------
-# One palette and one type scale for the whole window. Blue is kept for actions,
-# red for the one that writes to the pedal, green for Apply; values sit in a
-# neutral grey so they no longer look like buttons.
-BG = "#1c1c1e"
-SIDEBAR_BG = "#161618"
-CARD = "#242426"
-CARD_EDGE = "#333336"
-CARD_RAISED = "#2c2c2e"
-FIELD = "#3a3a3c"
-FIELD_HOVER = "#48484a"
-FIELD_BUTTON = "#48484a"
-FIELD_BUTTON_HOVER = "#5a5a5e"
-ACCENT = "#0a84ff"
-ACCENT_HOVER = "#0071e3"
-DANGER = "#e5484d"
-DANGER_HOVER = "#c93b40"
-SUCCESS = "#2e9d57"
-SUCCESS_HOVER = "#257f46"
-TEXT = "#f2f2f7"
-MUTED = "#98989f"
-WARN = "#ff9f0a"
+# The web configurator's: a light desk to edit on, IBM Plex Sans and Plex Mono,
+# one blue for what is chosen and what acts, and a dark variant when the
+# computer is set to dark. Each colour is (light, dark), as customtkinter takes
+# them. Buttons are quiet, a field with an edge; the few that act on the pedal
+# or the configuration are filled, with ON_ACCENT text.
+BG = ("#EEF1F4", "#141B22")             # the desk
+SIDEBAR_BG = ("#E3E8ED", "#10161C")
+CARD = ("#FFFFFF", "#1C252E")
+CARD_EDGE = ("#D3D9DF", "#2E3A46")      # a hairline
+CARD_RAISED = ("#FFFFFF", "#1C252E")
+FIELD = ("#F7F9FA", "#222C36")
+FIELD_HOVER = ("#E8EDF1", "#2A3540")
+FIELD_BUTTON = ("#E3E8ED", "#2E3A46")   # an option menu's arrow
+FIELD_BUTTON_HOVER = ("#D3D9DF", "#3A4754")
+LINE_STRONG = ("#B9C2CB", "#44525F")
+SEGMENT_BG = ("#E3E8ED", "#10161C")
+SEGMENT_ON = ("#FFFFFF", "#2E3A46")
+ACCENT = ("#2F5FD0", "#7097F2")
+ACCENT_HOVER = ("#264FB0", "#86A8F5")
+ACCENT_SOFT = ("#EAF0FC", "#233150")
+ON_ACCENT = ("#FFFFFF", "#0E1626")
+DANGER = ("#B3261E", "#FF8A80")
+DANGER_HOVER = ("#951F19", "#FFA59D")
+SUCCESS = ("#2E8A57", "#5CC27D")
+SUCCESS_HOVER = ("#256F46", "#78D093")
+TEXT = ("#18212B", "#E6EBF0")           # ink
+MUTED = ("#56636F", "#9AA8B5")
+DISABLED = ("#9AA5AF", "#56636F")
+WARN = ("#A35A00", "#F0A63A")
+WARN_HOVER = ("#874A00", "#F4B65C")
 
-FONT_TITLE = ("", 20, "bold")
-FONT_HEADING = ("", 15, "bold")
-FONT_BODY = ("", 13)
-FONT_SMALL = ("", 12)
-FONT_SECTION = ("", 11, "bold")
+# One colour for each kind of message, wherever it shows
+MSG = {
+    "cc": ("#1F7A8C", "#4FB3C6"),
+    "pc": ("#6B4FBB", "#A592FF"),
+    "note": ("#C4621D", "#F08A4B"),
+    "sysex": ("#5A6270", "#9AA3B0"),
+    "bank": ("#2F5FD0", "#7097F2"),
+    "other": ("#8C96A0", "#6E7B88"),
+}
+
+
+
+def shade(color):
+    """A (light, dark) colour as plain Tk takes it, for the look in use."""
+    if isinstance(color, (tuple, list)):
+        return color[1] if ctk.get_appearance_mode() == "Dark" else color[0]
+    return color
+
+
+appFonts.load()
+SANS = appFonts.family("sans")
+MONO = appFonts.family("mono") or ("Menlo" if sys.platform == "darwin" else "Consolas" if sys.platform == "win32" else "")
+FONT_TITLE = (SANS, 19, "bold")
+FONT_HEADING = (SANS, 15, "bold")
+FONT_BODY = (SANS, 13)
+FONT_SMALL = (SANS, 12)
+FONT_SECTION = (SANS, 12, "bold")
+FONT_MONO = (MONO, 12)
 
 
 def _draw_without_flush(cls):
@@ -155,26 +188,34 @@ def _apply_theme():
 
     def both(widget, **kw):
         for key, color in kw.items():
-            t[widget][key] = [color, color]
+            t[widget][key] = list(color) if isinstance(color, tuple) else [color, color]
 
     both("CTk", fg_color=BG)
     both("CTkToplevel", fg_color=BG)
     both("CTkFrame", fg_color=CARD, top_fg_color=CARD, border_color=CARD_EDGE)
     both("CTkScrollableFrame", label_fg_color=CARD)
-    both("CTkButton", fg_color=ACCENT, hover_color=ACCENT_HOVER, text_color="#ffffff",
-         text_color_disabled="#6e6e73", border_color=CARD_EDGE)
+    both("CTkButton", fg_color=FIELD, hover_color=FIELD_HOVER, text_color=TEXT,
+         text_color_disabled=DISABLED, border_color=LINE_STRONG)
+    t["CTkButton"]["border_width"] = 1
     both("CTkOptionMenu", fg_color=FIELD, button_color=FIELD_BUTTON,
-         button_hover_color=FIELD_BUTTON_HOVER, text_color=TEXT, text_color_disabled="#6e6e73")
-    both("CTkComboBox", fg_color=FIELD, border_color=FIELD_BUTTON, button_color=FIELD_BUTTON,
+         button_hover_color=FIELD_BUTTON_HOVER, text_color=TEXT, text_color_disabled=DISABLED)
+    both("CTkComboBox", fg_color=FIELD, border_color=LINE_STRONG, button_color=FIELD_BUTTON,
          button_hover_color=FIELD_BUTTON_HOVER, text_color=TEXT)
-    both("CTkEntry", fg_color=FIELD, border_color=FIELD_BUTTON, text_color=TEXT)
-    both("CTkCheckBox", fg_color=ACCENT, hover_color=ACCENT_HOVER, border_color=FIELD_BUTTON_HOVER,
-         checkmark_color="#ffffff", text_color=TEXT)
-    both("CTkSegmentedButton", fg_color=FIELD, selected_color=ACCENT, selected_hover_color=ACCENT_HOVER,
-         unselected_color=FIELD, unselected_hover_color=FIELD_HOVER, text_color=TEXT)
+    both("CTkEntry", fg_color=FIELD, border_color=LINE_STRONG, text_color=TEXT, placeholder_text_color=MUTED)
+    both("CTkTextbox", fg_color=FIELD, border_color=LINE_STRONG, text_color=TEXT)
+    both("CTkCheckBox", fg_color=ACCENT, hover_color=ACCENT_HOVER, border_color=LINE_STRONG,
+         checkmark_color=ON_ACCENT, text_color=TEXT)
+    both("CTkSwitch", progress_color=ACCENT, text_color=TEXT)
+    both("CTkSegmentedButton", fg_color=SEGMENT_BG, selected_color=SEGMENT_ON, selected_hover_color=SEGMENT_ON,
+         unselected_color=SEGMENT_BG, unselected_hover_color=FIELD_HOVER, text_color=TEXT)
+    both("CTkScrollbar", button_color=LINE_STRONG, button_hover_color=MUTED)
+    both("CTkSlider", button_color=ACCENT, button_hover_color=ACCENT_HOVER, progress_color=ACCENT, fg_color=LINE_STRONG)
     both("CTkLabel", text_color=TEXT)
-    both("CTkProgressBar", fg_color=FIELD, progress_color=ACCENT, border_color=FIELD)
+    both("CTkProgressBar", fg_color=FIELD_BUTTON, progress_color=ACCENT, border_color=FIELD_BUTTON)
     both("DropdownMenu", fg_color=CARD, hover_color=FIELD_HOVER, text_color=TEXT)
+    # Every widget's text in Plex Sans, where no font is given
+    if SANS:      # loading the theme kept only this platform's entry
+        t["CTkFont"]["family"] = SANS
 
 
 _apply_theme()
@@ -557,7 +598,8 @@ class SlotEditor:
             self.learn_button.configure(
                 text="Stop" if on else "Learn",
                 fg_color=WARN if on else FIELD,
-                hover_color=WARN if on else FIELD_HOVER,
+                hover_color=WARN_HOVER if on else FIELD_HOVER,
+                text_color=ON_ACCENT if on else TEXT,
             )
         if on:
             self.learned_text(f"listening, {LEARN_SECONDS} s")
@@ -1368,7 +1410,7 @@ class MidiCommanderGUI(ctk.CTk):
         self.slot_selector.set("Active")
         self.slot_selector.pack(side="right")
         action(9, "Read from Device", self.read_device, fg_color=FIELD, hover_color=FIELD_HOVER)
-        action(10, "Flash to Device", self.flash_device, fg_color=DANGER, hover_color=DANGER_HOVER,
+        action(10, "Flash to Device", self.flash_device, fg_color=DANGER, text_color=ON_ACCENT, hover_color=DANGER_HOVER,
                font=("", 13, "bold"))
         action(11, "Back Up All Slots\u2026", self.backup_slots, fg_color=FIELD, hover_color=FIELD_HOVER)
         action(12, "Restore Backup\u2026", self.restore_slots, fg_color=FIELD, hover_color=FIELD_HOVER)
@@ -1959,7 +2001,8 @@ class MidiCommanderGUI(ctk.CTk):
         for bid, b in self.button_widgets.items():
             chosen = bid == btn_id
             b.configure(fg_color=ACCENT if chosen else FIELD,
-                        hover_color=ACCENT_HOVER if chosen else FIELD_HOVER)
+                        hover_color=ACCENT_HOVER if chosen else FIELD_HOVER,
+                        text_color=ON_ACCENT if chosen else TEXT)
 
     # --- Copy and paste a whole bank -------------------------------------------------
     def copy_bank(self):
@@ -1974,7 +2017,7 @@ class MidiCommanderGUI(ctk.CTk):
             self.df_buttons, self.df_long, self.df_enter, bank, df_double=self.df_double,
             df_bank_exp=self.df_bank_exp)
         self.paste_bank_button.configure(state="normal", text=f"Paste bank {clean(bank)} here",
-                                         fg_color=ACCENT, hover_color=ACCENT_HOVER)
+                                         fg_color=ACCENT, text_color=ON_ACCENT, hover_color=ACCENT_HOVER)
 
     def paste_bank(self):
         if not self.bank_clipboard or self.df_buttons is None:
@@ -2253,7 +2296,7 @@ class MidiCommanderGUI(ctk.CTk):
         bank, btn = clean(row["Bank_Number"]), clean(row["Button_Identifier"]).upper()
         self.button_clipboard = bank_reorder.copy_button(self.df_buttons, self.df_long, self.df_double, bank, btn)
         self.paste_button_button.configure(state="normal", text=f"Paste button {bank}/{btn} here",
-                                           fg_color=ACCENT, hover_color=ACCENT_HOVER)
+                                           fg_color=ACCENT, text_color=ON_ACCENT, hover_color=ACCENT_HOVER)
 
     def paste_button(self):
         if not self.button_clipboard or self.df_buttons is None:
@@ -2509,7 +2552,7 @@ class MidiCommanderGUI(ctk.CTk):
             self.cmd_editor,
             text="Apply Changes to Memory",
             command=self.apply_button_changes,
-            fg_color=SUCCESS,
+            fg_color=SUCCESS, text_color=ON_ACCENT,
             hover_color=SUCCESS_HOVER,
         ).pack(anchor="w", padx=10, pady=12)
 
@@ -2774,8 +2817,8 @@ class MidiCommanderGUI(ctk.CTk):
             self.lbl_live.configure(text=f"connected, firmware {version}")
             self.btn_live.configure(text="Disconnect")
         for w in getattr(self, "exp_widgets", {}).values():
-            w["cal"].configure(state="normal", fg_color=ACCENT, hover_color=ACCENT_HOVER)
-            w["take"].configure(state="normal", fg_color=ACCENT, hover_color=ACCENT_HOVER)
+            w["cal"].configure(state="normal", fg_color=ACCENT, text_color=ON_ACCENT, hover_color=ACCENT_HOVER)
+            w["take"].configure(state="normal", fg_color=ACCENT, text_color=ON_ACCENT, hover_color=ACCENT_HOVER)
         self.pedal_supported = version_at_least(version, 0, 27)
         self._pedal_connection_changed(version)
         self._live_poll()
@@ -2792,8 +2835,8 @@ class MidiCommanderGUI(ctk.CTk):
             self.lbl_live.configure(text="not connected")
             self.btn_live.configure(text="Connect live view")
             for w in getattr(self, "exp_widgets", {}).values():
-                w["cal"].configure(state="disabled", text="Calibrate", fg_color=FIELD, hover_color=FIELD_HOVER)
-                w["take"].configure(state="disabled", fg_color=FIELD, hover_color=FIELD_HOVER)
+                w["cal"].configure(state="disabled", text="Calibrate", fg_color=FIELD, hover_color=FIELD_HOVER, text_color=TEXT)
+                w["take"].configure(state="disabled", fg_color=FIELD, hover_color=FIELD_HOVER, text_color=TEXT)
         self.pedal_supported = False
         if hasattr(self, "pedal_widgets"):
             self._pedal_connection_changed(None)
@@ -2948,7 +2991,7 @@ class MidiCommanderGUI(ctk.CTk):
         self.pedal_shown = {}
         if self.self_test is not None and version is None:
             self.self_test = None
-            self.btn_self_test.configure(text="Start the self-test", fg_color=ACCENT)
+            self.btn_self_test.configure(text="Start the self-test", fg_color=ACCENT, text_color=ON_ACCENT)
             self.lbl_self_test.configure(text="")
         self.btn_self_test.configure(state="normal" if version and version_at_least(version, 1, 40) else "disabled")
         if version is None:
@@ -2976,7 +3019,7 @@ class MidiCommanderGUI(ctk.CTk):
                 return
             self.self_test = self_test.Tally()
             self.self_test_start = time.monotonic()
-            self.btn_self_test.configure(text="Stop and check", fg_color=WARN)
+            self.btn_self_test.configure(text="Stop and check", fg_color=WARN, text_color=ON_ACCENT)
             self.lbl_self_test.configure(text="Press each switch a few times.", text_color=MUTED)
             return
         tally, self.self_test = self.self_test, None
@@ -2985,7 +3028,7 @@ class MidiCommanderGUI(ctk.CTk):
                 self.live.self_test(False, timeout=0.3)
             except DeviceTimeout:
                 pass                    # it ends by itself in 3 s
-        self.btn_self_test.configure(text="Start the self-test", fg_color=ACCENT)
+        self.btn_self_test.configure(text="Start the self-test", fg_color=ACCENT, text_color=ON_ACCENT)
         found = tally.report()
         clean = found == ["Every switch pressed cleanly, with no bounce."]
         self.lbl_self_test.configure(text="\n".join(found), text_color=TEXT if clean else WARN)
@@ -3045,14 +3088,14 @@ class MidiCommanderGUI(ctk.CTk):
         w = self.exp_widgets[i]
         if i not in self.calibrating:
             self.calibrating[i] = []
-            w["cal"].configure(text="Done", fg_color=WARN)
+            w["cal"].configure(text="Done", fg_color=WARN, text_color=ON_ACCENT)
             w["sweep"].pack(fill="x", padx=8, pady=(2, 4), after=w["head"])
             w["verdict"].configure(text="Sweep the pedal slowly from heel to toe and back, a couple of times.",
                                    text_color=MUTED)
             self._sweep_draw(w, [])
             return
         seen = self.calibrating.pop(i)
-        w["cal"].configure(text="Calibrate", fg_color=ACCENT)
+        w["cal"].configure(text="Calibrate", fg_color=ACCENT, text_color=ON_ACCENT)
         warnings = pedal_check.check(seen)
         w["verdict"].configure(text="\n".join(warnings) or "The pedal looks right: it sweeps evenly over its whole travel.",
                                text_color=WARN if warnings else MUTED)
@@ -3081,13 +3124,13 @@ class MidiCommanderGUI(ctk.CTk):
         c.delete("all")
         for frac in (0.25, 0.5, 0.75):
             y = SWEEP_H - 2 - frac * (SWEEP_H - 4)
-            c.create_line(0, y, SWEEP_W, y, fill=FIELD)
+            c.create_line(0, y, SWEEP_W, y, fill=shade(FIELD))
         shown = seen[-SWEEP_W // 2 :]
         if len(shown) > 1:
             pts = []
             for x, raw in enumerate(shown):
                 pts += [x * 2, SWEEP_H - 2 - raw * (SWEEP_H - 4) / 4095]
-            c.create_line(*pts, fill=ACCENT, width=2)
+            c.create_line(*pts, fill=shade(ACCENT), width=2)
 
     def _on_close(self):
         if not self._may_discard("Quit"):
@@ -3177,7 +3220,7 @@ class MidiCommanderGUI(ctk.CTk):
         if self.monitor_port.get() not in mon.names:
             self.monitor_port.set(MONITOR_ALL_PORTS)
             self._monitor_filter_changed()
-        self.btn_monitor.configure(text="Stop", fg_color=WARN)
+        self.btn_monitor.configure(text="Stop", fg_color=WARN, text_color=ON_ACCENT)
         self.after(MONITOR_POLL_MS, self._monitor_poll, mon)
 
     def _monitor_stop(self):
@@ -3185,7 +3228,7 @@ class MidiCommanderGUI(ctk.CTk):
             return
         mon, self.monitor = self.monitor, None
         mon.close()
-        self.btn_monitor.configure(text="Start", fg_color=ACCENT)
+        self.btn_monitor.configure(text="Start", fg_color=ACCENT, text_color=ON_ACCENT)
         self._monitor_status()
 
     def _monitor_clear(self):

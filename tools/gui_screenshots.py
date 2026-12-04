@@ -23,6 +23,9 @@ os.chdir(ROOT / "python")
 
 import gui_configurator as g  # noqa: E402
 
+# The light look, whatever the computer is set to
+g.ctk.set_appearance_mode("Light")
+
 SIZE = "1400x820"
 BANK_CHANGE_CC = 32     # the demo's Bank_Change_CC
 
