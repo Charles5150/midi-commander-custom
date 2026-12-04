@@ -33,7 +33,7 @@ Arriba, el nombre de la configuración, con **Unsaved changes** al lado hasta qu
 
 - **Edit**, lo que hacen los pulsadores: Banks, Bank switches, Expression, Combos y Setlist;
 - **Settings**, cómo se comporta la pedalera: Global, SysEx, MIDI map y Preset names;
-- **Play**, la pedalera en pantalla: [Live pedal](#live-pedal) y [Stage](#stage), en oscuro, para leerlas en un pie;
+- **Play**, la pedalera en pantalla: [Live pedal](#la-pedalera-en-directo) y [Stage](#stage), en oscuro, para leerlas en un pie;
 - **Firmware**, [su actualización](#firmware).
 
 Cada grupo vuelve a la pestaña que tenía abierta la última vez.
