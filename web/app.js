@@ -623,6 +623,7 @@ function drawToolbar() {
   $("#btn-print").disabled = !state.config || state.busy;
   $("#btn-share").disabled = !state.config || state.busy;
   $("#btn-write").disabled = !state.config || !state.pedal || state.busy;
+  $("#btn-write").hidden = !state.pedal;     // nothing to write to: Connect the pedal is the action then
   $("#btn-read").disabled = !state.pedal || state.busy || !state.tools;
   $("#btn-backup").disabled = !state.pedal || state.busy || !state.tools;
   $("#btn-open").disabled = !state.tools || state.busy;
@@ -671,16 +672,17 @@ function draw() {
 }
 
 function welcome() {
+  const start = (id, title, text, onclick, disabled) => h("button", { id, class: "start-option", disabled, onclick }, h("strong", {}, title), h("span", {}, text));
   return h("section", { class: "welcome" },
-    h("h2", {}, "Configure your Midi Commander in the browser"),
-    h("p", {}, "Nothing to install. Connect the pedal to read its configuration, open a CSV file made with the configurator, or start from the demo or from the devices on your board."),
+    h("h2", {}, "Configure your Midi Commander"),
+    h("p", { class: "lead" }, "Nothing to install. Pick where to start; you can change everything after, and nothing reaches the pedal until you write it."),
     state.toolsError ? toolsFailed() : state.tools ? null : h("p", { class: "hint" }, "Loading the configurator’s Python… the first time takes a few seconds."),
-    h("div", { class: "buttons" },
-      h("button", { id: "start-read", class: "primary", disabled: !state.pedal || !state.tools || state.busy, onclick: readFromPedal }, "Read from the pedal"),
-      h("button", { id: "start-open", disabled: !state.tools || state.busy, onclick: openFile }, "Open a CSV file"),
-      h("button", { id: "start-demo", disabled: !state.tools || state.busy, onclick: openDemo }, "Open the demo"),
-      h("button", { id: "start-template", disabled: !state.tools || state.busy, onclick: openTemplate }, "Start from your devices")),
-    h("p", { class: "hint" }, "No pedal at hand? Try without a pedal: the pedal’s own firmware runs in the page, with the demo in it, and everything here works on it as on the real one."),
+    h("div", { class: "start-options" },
+      start("start-read", "Read from the pedal", "Edit what the pedal holds now. Connect it first.", readFromPedal, !state.pedal || !state.tools || state.busy),
+      start("start-template", "Start from your devices", "Pick the amps, effects and apps on your board for a ready-made layout.", openTemplate, !state.tools || state.busy),
+      start("start-open", "Open a CSV file", "A configuration saved here, by the desktop configurator or the command line tools.", openFile, !state.tools || state.busy),
+      start("start-demo", "Open the demo", "Every feature in use, to look around and borrow from.", openDemo, !state.tools || state.busy)),
+    h("p", { class: "hint" }, "No pedal at hand? Try without a pedal, at the top: the pedal’s own firmware runs in the page, with the demo in it, and everything here works on it as on the real one."),
     h("p", { class: "hint" }, "Chrome, Edge or Opera on a computer: they have Web MIDI and WebUSB. Firefox has Web MIDI, through a site permission add-on it offers when you connect, but no WebUSB, so no firmware update. The page asks to use MIDI devices with SysEx when you connect."));
 }
 
@@ -893,8 +895,8 @@ function ensureRows(name, keyCol, count, extra = {}) {
 
 function renderSysex(main) {
   const sec = ensureRows("SysEx_Strings", "Index", 16, { Bytes: "" });
-  main.append(h("p", { class: "hint" }, "Up to 23 bytes each, in hex without F0 and F7, for example 41 10 42 12. VV is where a value goes, and CS, last, a Roland checksum. A SysEx command sends one by its number."),
-    table(sec, "Index", "#", state.schema.sectionColumns.SysEx_Strings));
+  main.append(h("div", { class: "sysex" }, h("p", { class: "hint" }, "Up to 23 bytes each, in hex without F0 and F7, for example 41 10 42 12. VV is where a value goes, and CS, last, a Roland checksum. A SysEx command sends one by its number."),
+    table(sec, "Index", "#", state.schema.sectionColumns.SysEx_Strings)));
 }
 
 // The setlists of the Setlist section, {1..4: {name, banks}}: banks by
@@ -940,11 +942,19 @@ function renderSetlist(main) {
   const name = h("input", { type: "text", maxlength: state.schema.setlistNameLen, value: list.name, "aria-label": `Name of setlist ${n}`, placeholder: "no name" });
   name.addEventListener("change", () => { list.name = name.value.trim(); writeSetlists(lists); });
   main.append(h("p", { class: "hint" }, "The order Bank Up and Bank Down follow when Follow the setlist (Global) is on. Up to four, one for each show: the pedal follows the first until a Bank command with the action Setlist picks another, and shows its name as it does."),
-    picks, h("label", { class: "field" }, "Name ", name),
-    h("table", { class: "grid" },
-      h("thead", {}, h("tr", {}, h("th", {}, "Position"), h("th", {}, spec.label))),
-      h("tbody", {}, list.banks.map((b, i) => h("tr", {}, h("td", { class: "key" }, String(i + 1)),
-        h("td", {}, named(fieldControl(spec, () => list.banks[i], (v) => { list.banks[i] = v; writeSetlists(lists); }), `${spec.label}, setlist ${n} position ${i + 1}`)))))));
+    h("div", { class: "setlist-head" }, picks, h("label", { class: "field" }, "Name ", name)),
+    h("table", { class: "grid setlist" },
+      h("thead", {}, h("tr", {}, h("th", {}, "Position"), h("th", {}, spec.label), h("th", {}, "Song"))),
+      h("tbody", {}, list.banks.map((b, i) => {
+        // The bank's name and info line beside its number, as the running order reads
+        const song = h("td", { class: "song" }, b === "" ? "" : bankTitle(Number(b)));
+        return h("tr", { class: b === "" ? "empty" : "" }, h("td", { class: "key" }, String(i + 1)),
+          h("td", {}, named(fieldControl(spec, () => list.banks[i], (v) => {
+            list.banks[i] = v; writeSetlists(lists);
+            song.textContent = v === "" ? "" : bankTitle(Number(v));
+            song.parentElement.classList.toggle("empty", v === "");
+          }), `${spec.label}, setlist ${n} position ${i + 1}`)), song);
+      }))));
 }
 
 function renderCombos(main) {
@@ -1657,7 +1667,7 @@ function setlistPlace(bank, last) {
 function bankTitle(b) {
   const r = rowOf("Bank_Naming", { Bank_Number: b }, false);
   const info = r ? cell(r.sec, r.row, "Bank_Info_Small").trim() : "";
-  return [bankName(b) || `Bank ${b}`, info].filter(Boolean).join(" · ");
+  return [bankName(b) || `Bank ${b}`, info].filter(Boolean).join(", ");
 }
 
 async function keepAwake(me) {

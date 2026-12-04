@@ -214,10 +214,19 @@ main { background: var(--card); margin: 20px 24px 24px; border: 1px solid var(--
 details.card > summary { cursor: pointer; font-weight: 600; }
 details.card[open] > summary { margin-bottom: 10px; }
 
-.welcome { max-width: 640px; margin: 40px auto; text-align: center; }
-.welcome h2 { margin-bottom: 10px; }
+.welcome { max-width: 760px; margin: 28px auto 36px; }
+.welcome h2 { font-size: 26px; font-weight: 700; letter-spacing: -.01em; margin-bottom: 8px; }
+.welcome .lead { font-size: 16px; margin: 0 0 22px; max-width: 62ch; }
+.welcome .hint { max-width: 70ch; }
+.start-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 22px; }
+.start-option { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 16px 18px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--line-strong); }
+.start-option strong { font-size: 16px; font-weight: 600; }
+.start-option span { color: var(--muted); font-size: 13.5px; line-height: 1.4; }
+.start-option:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); }
+.start-option:first-child:not(:disabled) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .buttons { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 18px 0; align-items: center; }
 .firmware .buttons { justify-content: flex-start; }
+input[type="file"]::file-selector-button { font: inherit; background: var(--card); color: var(--text); border: 1px solid var(--line-strong); border-radius: 5px; padding: 3px 10px; margin-right: 10px; cursor: pointer; }
 
 .field { display: inline-flex; align-items: center; gap: 6px; margin: 0 12px 6px 0; }
 .field-label { color: var(--muted); font-size: 12.5px; }
@@ -231,6 +240,7 @@ details.card[open] > summary { margin-bottom: 10px; }
 
 /* Banks */
 .banks { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 24px; }
+.bank-main { min-width: 0; }
 .bank-list { display: flex; flex-direction: column; gap: 1px; max-height: 78vh; overflow-y: auto; padding-right: 4px; }
 .bank-list button { text-align: left; border: 0; background: none; padding: 5px 10px; min-height: 30px; display: flex; gap: 12px; border-radius: 6px; }
 .bank-list button:hover:not(:disabled):not(.active) { background: var(--field); }
@@ -301,11 +311,17 @@ details.card[open] > summary { margin-bottom: 10px; }
 .command .params .hint { margin-bottom: 6px; }
 
 /* Global */
-.global { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 14px; }
+.global { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; align-items: start; }
 .global .card { margin: 0; }
-.setting { display: grid; grid-template-columns: 190px auto; gap: 4px 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
+/* Settings in a card of their own (the expression pedals): a grid, each label over its control */
+.global > .card > .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px 16px; margin: 4px 0 0; }
+.global > .card > .fields > .field { display: flex; flex-direction: column; align-items: stretch; gap: 4px; margin: 0; }
+.global > .card > .fields > .field > select, .global > .card > .fields > .field > input { width: 100%; }
+.global > .card > .fields > .check { margin: 0; align-self: end; min-height: 32px; }
+.setting { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 2px 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
 .setting:first-of-type { border-top: none; }
-.setting .hint { grid-column: 1 / -1; }
+.setting .hint { grid-column: 2; }
+.setting-name { font-weight: 500; }
 .setting > select, .setting > input { justify-self: start; }
 
 table.grid { border-collapse: collapse; margin: 10px 0; }
@@ -313,7 +329,18 @@ table.grid th { text-align: left; color: var(--muted); font-weight: 500; font-si
 table.grid td { padding: 3px 8px; }
 table.grid td.key { color: var(--muted); }
 table.grid input:not([type="checkbox"]) { width: 100%; min-width: 60px; }
-table.grid td:nth-child(2) input { min-width: 300px; }
+.setlist-head { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin: 4px 0 6px; }
+.setlist-head .subtabs { margin: 0; }
+.setlist-head .field { margin: 0; }
+table.setlist td.song { font-weight: 500; padding-left: 14px; }
+table.setlist tr.empty td.key { opacity: .5; }
+.sysex table.grid input { font-family: var(--mono); font-size: 13px; min-width: min(560px, 70vw); letter-spacing: .02em; }
+
+/* A card whose heading carries its own button: the button to the right, quiet */
+.card > h3:has(> button) { display: flex; align-items: center; gap: 10px; }
+.card > h3 > button { margin-left: auto; font-weight: 400; font-size: 13px; min-height: 28px; }
+button[aria-label^="Remove"] { background: none; border-color: transparent; color: var(--muted); }
+button[aria-label^="Remove"]:hover:not(:disabled) { color: var(--warn); border-color: var(--warn); }
 
 /* Live pedal */
 .live { display: flex; flex-direction: column; align-items: center; gap: 12px; }
@@ -452,14 +479,19 @@ footer { color: var(--muted); font-size: 13px; padding: 0 24px 28px; }
 footer a { color: inherit; }
 
 @media (max-width: 760px) {
-  .banks { grid-template-columns: 1fr; }
+  .banks { grid-template-columns: minmax(0, 1fr); }
+  .command { flex-wrap: wrap; }
+  .song-buttons { margin-left: 0; }
+  .file { flex-basis: 100%; order: 3; }
   .bank-list { flex-direction: row; overflow-x: auto; max-height: none; }
   .pedal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .subtabs { margin-left: 0; }
   main { margin: 12px 8px 8px; padding: 14px; }
   header.top, .sections, .pages { padding-left: 12px; padding-right: 12px; }
   .global { grid-template-columns: 1fr; }
+  .start-options { grid-template-columns: 1fr; }
   .setting { grid-template-columns: 1fr; }
+  .setting .hint { grid-column: 1; }
   .footswitch { width: 48px; height: 48px; font-size: 10px; padding: 0; line-height: 1.1; }
   .pedal-body .row { gap: 10px; }
   .exp { grid-template-columns: auto 1fr auto; }
