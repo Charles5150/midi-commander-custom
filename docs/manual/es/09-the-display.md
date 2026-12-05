@@ -41,7 +41,7 @@ Algunas cosas ocupan la pantalla, o parte de ella, un momento y luego devuelven 
 | Al cambiar de configuración | el número y el nombre de la nueva configuración, a pantalla completa; un aviso breve si la ranura pedida está vacía |
 | Bank Up / Down con `Bank_Preview` activado | el banco al que irían, con el nombre invertido, blanco con letras negras, sobre sus etiquetas ([Vista previa de banco](04-banks.md#vista-previa-de-banco)) |
 | Al arrancar en modo seguro | **SAFE MODE**, durante tres segundos ([Modo seguro](10-editing-on-the-pedal.md#modo-seguro)) |
-| Un configurador escribiendo el slot en marcha | **RECEIVING CONFIGURATION**, hasta que la pedalera se reinicia ([Barra lateral](03-the-configurator.md#barra-lateral)) |
+| Un configurador escribiendo el slot en marcha | **RECEIVING CONFIGURATION**, hasta que la pedalera se reinicia ([Write to pedal](03-the-configurator.md#la-cabecera-y-la-barra-de-menús)) |
 | Al reiniciarse tras un bloqueo | **RESTARTED AFTER A LOCK-UP** ([Si algo sale mal](02-getting-started.md#si-algo-sale-mal)) |
 | Al encender | el nombre de la configuración (`ConfigName`) y la versión de firmware un momento, o el [banner](#el-texto-propio-del-banner) cruzando la pantalla cuando `Boot_Banner` está activado |
 | Esperando una actualización de firmware | **FIRMWARE UPDATE** |

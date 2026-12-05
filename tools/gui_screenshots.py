@@ -55,7 +55,7 @@ def select_button(app, bank, button):
 
 
 def shot_workflow(app):
-    app.tabview.set("Global")
+    select_button(app, 2, "1")               # the header, the groups, a button and its sentence
     capture(app, "gui_workflow")
 
 

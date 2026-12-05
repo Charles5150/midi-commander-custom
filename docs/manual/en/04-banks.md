@@ -279,7 +279,7 @@ Optional; four rows, one per switch and press length: `Switch` `Down` or `Up`, `
 
 ## Four configurations
 
-One pedal can hold four complete configurations, one per band or venue for instance, each with its own 32 banks and settings. The configurator's **Slot** selector chooses which one **Read from Device** and **Flash to Device** act on; flashing one never touches the others.
+One pedal can hold four complete configurations, one per band or venue for instance, each with its own 32 banks and settings. The configurator's **Slot** selector chooses which one **Read from the pedal** and **Write to pedal** act on; writing one never touches the others.
 
 To switch between them from the pedal, give a button a `Bank` command with **Action** `Config`, naming the slot, 1 to 4, or `NextConfig`, which moves to the next slot that holds a configuration, wrapping round.
 

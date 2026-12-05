@@ -279,7 +279,7 @@ Opcional; cuatro filas, una por pulsador y duración de la pulsación: `Switch` 
 
 ## Cuatro configuraciones
 
-En una pedalera caben cuatro configuraciones completas, una por banda o por sala, por ejemplo, cada una con sus 32 bancos y sus ajustes. El selector **Slot** del configurador elige en qué ranura actúan **Read from Device** y **Flash to Device**; grabar una nunca toca las demás.
+En una pedalera caben cuatro configuraciones completas, una por banda o por sala, por ejemplo, cada una con sus 32 bancos y sus ajustes. El selector **Slot** del configurador elige en qué ranura actúan **Read from the pedal** y **Write to pedal**; escribir una nunca toca las demás.
 
 Para cambiar entre ellas desde la pedalera, dale a un botón un comando `Bank` con **Action** `Config`, indicando la ranura, de 1 a 4, o `NextConfig`, que pasa a la siguiente ranura que tenga una configuración, dando la vuelta.
 

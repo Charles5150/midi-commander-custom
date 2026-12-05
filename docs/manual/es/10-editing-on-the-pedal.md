@@ -99,7 +99,7 @@ Lo que cambias se escribe en la flash en cuanto el cursor sale del comando, la e
 
 - Una escritura tarda alrededor de una décima de segundo, durante la cual la pedalera está ocupada: cambia lo que necesites entre canciones, no en mitad de una.
 - Después la pedalera vuelve a leer la configuración, así que el comando nuevo funciona al momento.
-- Si vuelves a leer la configuración con `Flash_to_CSV.py`, o con **Read from Device** en el configurador, obtienes un CSV con el cambio.
+- Si vuelves a leer la configuración con `Flash_to_CSV.py`, o con **Read from the pedal** en el configurador, obtienes un CSV con el cambio.
 
 *Firmware 0.53 o posterior.*
 

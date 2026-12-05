@@ -45,7 +45,7 @@ Some pedals send most of their range in the first part of the travel: one measur
 
 1. Calibrate first, as above, and leave **Curve** on **Linear**.
 2. With the live view connected, hold the pedal a quarter of the way down and press **Take** next to **Middle points**. Then halfway, and three quarters of the way, pressing **Take** each time.
-3. Press **Flash to Device**, which writes the configuration and restarts the pedal. A quarter of the way down now sends about 32, halfway about 64.
+3. Press **Write to pedal**, which writes the configuration and restarts the pedal. A quarter of the way down now sends about 32, halfway about 64.
 
 The three readings show in the box, as `2900 3670 3820`, and can be typed there too; **Clear** takes them out, and the pedal goes back to a straight line. A fourth **Take** starts again from the first. They are in the order the jack reads them, so a pedal read toe first works the same. **Curve**, **Invert** and the output range still apply on top.
 

@@ -41,7 +41,7 @@ Some things take the screen, or part of it, for a moment and then give the bank 
 | Switching configuration | the new configuration's number and name, full screen; a short notice when the slot asked for is empty |
 | Bank Up / Down with `Bank_Preview` on | the bank they would go to, its name inverted, white with black letters, over its labels ([Bank preview](04-banks.md#bank-preview)) |
 | Starting in safe mode | **SAFE MODE**, for three seconds ([Safe mode](10-editing-on-the-pedal.md#safe-mode)) |
-| A configurator writing the slot the pedal runs | **RECEIVING CONFIGURATION**, until the pedal restarts ([Sidebar](03-the-configurator.md#sidebar)) |
+| A configurator writing the slot the pedal runs | **RECEIVING CONFIGURATION**, until the pedal restarts ([Write to pedal](03-the-configurator.md#the-header-and-the-menu-bar)) |
 | Restarting after a lock-up | **RESTARTED AFTER A LOCK-UP** ([If something goes wrong](02-getting-started.md#if-something-goes-wrong)) |
 | Power on | the configuration's name (`ConfigName`) and the firmware version for a moment, or the [banner](#the-banners-own-text) crossing the screen when `Boot_Banner` is on |
 | Waiting for a firmware update | **FIRMWARE UPDATE** |

@@ -10,28 +10,30 @@ The configurator, `python/gui_configurator.py`, is where a configuration is buil
 
 <img src="../../images/gui_workflow.png" width="500">
 
-On the left is the sidebar, with the file and the pedal. On the right are the tabs; this chapter takes them in the order a configuration is usually built, which is not quite the app's. Each tab starts with a one line summary; the **?** next to it opens the details.
+At the top is the header: the name of the open file, **Unsaved changes** beside it while there are, and on the right the pedal's **Slot**, **Read from the pedal** and **Write to pedal**. The rest of what the configurator does with files and with the pedal is in the menu bar, **File** and **Pedal**. Under the header the tabs are in three groups, as in [the browser](14-in-the-browser.md#the-page): **Edit**, what the switches do (Buttons, Banks, Bank Enter, Bank Switch, Combos, Setlist and Expression); **Settings**, how the pedal behaves (Global, SysEx, MIDI Map and Presets); and **Play**, the pedal on the screen (Virtual Pedal and Monitor), which turns the window into a dark stage to be read from a stand. Each group comes back on the tab last open in it. This chapter takes the tabs in the order a configuration is usually built. Each tab starts with a one line summary; the **?** next to it opens the details.
 
-## Sidebar
+The window is light, or dark when the computer is set to dark, in IBM Plex Sans, the fonts coming with the tools.
 
-Two groups, FILE and PEDAL, with the name of the open file at the bottom.
+## The header and the menu bar
 
-**FILE**
+The shortcuts are given as on macOS; on Windows and Linux Ctrl takes the place of Cmd.
 
-- **Load CSV…** opens a configuration file. `python/demo-all-features.csv` is loaded at start, so every feature is there to look at straight away.
-- **Save CSV** writes the current settings to the open file, and **Save As…** to a new one, which stays the open file from then on.
-- The demo, the sample and the [templates](11-devices.md) come with the tools and are never overwritten: opened, they are a starting point, and the first **Save CSV** asks where to keep your copy.
-- Loading another file or closing the configurator with changes not saved asks first.
-- **Your Rig…** makes a configuration for the devices on your board, up to four, each on its MIDI channel, from their templates, then lists what to set on each device; see [Your rig](11-devices.md#your-rig-several-devices-at-once).
-- **Cheat Sheet…** opens the configuration in the browser as a page to print, for the floor, the band or the tech: one block per bank in use with its eight switches laid out as on the pedal, their labels and what each press sends in words, with a known device's own names (`HX Stomp: Snapshot 1`); then the setlist in its order with each song's tempo, the expression pedals, the bank switches and the combinations. The browser's **Print** makes paper or a PDF of it. It shows the settings as they are now, saved or not, and a configuration with a mistake makes none. See [Cheat_Sheet](13-command-line-tools.md#cheat_sheet-a-page-to-print).
+**File**
 
-**PEDAL**
+- **Open a CSV File…** (Cmd+O) opens a configuration file. `python/demo-all-features.csv` is loaded at start, so every feature is there to look at straight away.
+- **Start from Your Rig…** makes a configuration for the devices on your board, up to four, each on its MIDI channel, from their templates, then lists what to set on each device; see [Your rig](11-devices.md#your-rig-several-devices-at-once).
+- **Save** (Cmd+S) writes the current settings to the open file, and **Save As…** (Cmd+Shift+S) to a new one, which stays the open file from then on.
+- The demo, the sample and the [templates](11-devices.md) come with the tools and are never overwritten: opened, they are a starting point, and the first **Save** asks where to keep your copy.
+- Opening another file or closing the configurator with changes not saved asks first.
+- **Print a Cheat Sheet…** (Cmd+P) opens the configuration in the browser as a page to print, for the floor, the band or the tech: one block per bank in use with its eight switches laid out as on the pedal, their labels and what each press sends in words, with a known device's own names (`HX Stomp: Snapshot 1`); then the setlist in its order with each song's tempo, the expression pedals, the bank switches and the combinations. The browser's **Print** makes paper or a PDF of it. It shows the settings as they are now, saved or not, and a configuration with a mistake makes none. See [Cheat_Sheet](13-command-line-tools.md#cheat_sheet-a-page-to-print).
 
-- **Slot** chooses which of the four [configuration slots](04-banks.md#four-configurations) the two buttons below it use. `Active` means the one the pedal is running. Flashing one slot never touches the others.
-- **Read from Device** pulls that configuration from the connected pedal into a CSV you choose, and loads it.
-- **Flash to Device**, the one red button, saves the CSV, sends it to the pedal and restarts the pedal. First it reads the slot, about 7 seconds, and lists what writing will change in it, one line each, the first 20 and how many more, as [Diff_Config](13-command-line-tools.md#diff_config-what-changes) does; or says the slot is empty, already holds exactly this, or could not be read. Nothing is saved or written until you say yes. With the demo or a template open it flashes the settings as they are without saving them anywhere. Flashing the slot the pedal is running pauses it: it lets go of anything it holds, shows **RECEIVING CONFIGURATION**, and sends nothing until the restart at the end. If the upload stops halfway, the pedal restarts by itself 10 seconds later; flash the slot again then (firmware 0.79 or later).
+**Pedal**, and the header
+
+- **Slot**, in the header, chooses which of the four [configuration slots](04-banks.md#four-configurations) reading and writing use. `Active` means the one the pedal is running. Writing one slot never touches the others.
+- **Read from the pedal** (Cmd+R) pulls that configuration from the connected pedal into a CSV you choose, and loads it.
+- **Write to pedal** (Cmd+Shift+W, Ctrl+W on Windows and Linux), the one filled button, saves the CSV, sends it to the pedal and restarts the pedal. First it reads the slot, about 7 seconds, and lists what writing will change in it, one line each, the first 20 and how many more, as [Diff_Config](13-command-line-tools.md#diff_config-what-changes) does; or says the slot is empty, already holds exactly this, or could not be read. Nothing is saved or written until you say yes. With the demo or a template open it writes the settings as they are without saving them anywhere. Writing the slot the pedal is running pauses it: it lets go of anything it holds, shows **RECEIVING CONFIGURATION**, and sends nothing until the restart at the end. If the upload stops halfway, the pedal restarts by itself 10 seconds later; write the slot again then (firmware 0.79 or later).
 - **Back Up All Slots…** reads every slot that holds a configuration into a new dated folder, one CSV per slot.
-- **Restore Backup…** writes such a folder back, each file to its own slot, after showing which slots it will replace. See [Backups](13-command-line-tools.md#backups).
+- **Restore a Backup…** writes such a folder back, each file to its own slot, after showing which slots it will replace. See [Backups](13-command-line-tools.md#backups).
 - **Update Firmware…** flashes a `.dfu` file, with nothing held on firmware 0.58 or later. See [Getting started](02-getting-started.md#updating-the-firmware-later).
 - **Banner Text…** reads the [banner's own text](09-the-display.md#the-banners-own-text) from the pedal, and stores, clears or keeps it.
 
@@ -39,12 +41,12 @@ Two groups, FILE and PEDAL, with the name of the open file at the bottom.
 
 Where each button's commands are set. See [Buttons](05-buttons.md) and [Commands](06-commands.md).
 
-1. Pick a bank, then a button from the eight laid out as on the pedal: 1 to 4 on top, A to D below. The one being edited is highlighted.
-2. At the top, set its **display label**, the label **when on** (see [A label for when it is on](05-buttons.md#a-label-for-when-it-is-on)), **LED light mode** and **exclusive group**, and tick **Momentary when held**, **Flash at the tempo**, **Global**, **Reset on bank change**, **Press at once** or **Reload when lit**.
-3. Below are ten command slots, A to J. Choose a slot's command type and only the fields that type uses appear.
-4. **Short press / Long press / Double press** switches the slots between the button's three command lists.
+1. Pick a bank, then a button from the eight laid out as on the pedal: 1 to 4 on top, A to D below. Each shows its label, its first command and a bar in the colour of what that command sends: Control Change, Program Change, Note, SysEx, Bank or something else, as the key under them says. The one being edited is outlined.
+2. Under the button's name, **Short press / Long press / Double press** switches between its three command lists, and a sentence says what the list on show does, said again as you change it: "Pressed, it sends 127 on CC 6 (channel 1), then 0 on the next press. Lighting it switches off the others of group 1." It names a device's control, a preset or a bank where it knows them, and says when an off goes out: on the next press, on release, or after a hold.
+3. Set its **display label**, the label **when on** (see [A label for when it is on](05-buttons.md#a-label-for-when-it-is-on)), **LED light mode** and **exclusive group**, and tick **Momentary when held**, **Flash at the tempo**, **Global**, **Reset on bank change**, **Press at once** or **Reload when lit**.
+4. Below are ten command slots, A to J, each letter in the colour of what its command sends. Choose a slot's command type and only the fields that type uses appear.
 
-Edits are kept in memory automatically when you switch button, bank or tab, and before saving or flashing, so the **Apply Changes to Memory** button below the slots is optional.
+Edits are kept in memory automatically when you switch button, bank or tab, and before saving or writing, so the **Apply Changes to Memory** button below the slots is optional.
 
 **Copy bank** and **Paste bank** duplicate a whole bank onto another: labels, LED modes, groups, the short, long and double press commands with the long press labels, the commands sent on entering the bank, and its expression pedal settings. The target becomes identical to the source, so anything it had that the source does not is removed. Its name is kept, since a copy is usually the start of a variant. Pasting asks for confirmation first.
 

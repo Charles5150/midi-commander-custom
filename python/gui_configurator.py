@@ -2717,52 +2717,39 @@ class MidiCommanderGUI(ctk.CTk):
             self.reload_when_lit = Check(flags_frame, text="Reload when lit",
                                          checked=is_yes(current.get("Reload_When_Lit")))
             self.reload_when_lit.pack(side="left", padx=(12, 0))
+            # One line for the options above, their details behind its ?: five
+            # lines of their own pushed the command slots out of sight
             Help(
                 self.cmd_editor,
-                "Exclusive group: switching this button on switches off the others of its group "
-                "in this bank.",
-                "They are pressed for you, so they send their off commands and their LEDs go out, "
-                "like the radio buttons of an amp's channels. Pressing the lit one switches it off "
-                "as usual, or, with Reload when lit, sends its commands again and stays on: the "
-                "preset comes back as stored. Only buttons with a toggle command take part.",
-                wraplength=720,
-            ).pack(anchor="w", padx=10, pady=(0, 4))
-            Help(
-                self.cmd_editor,
-                "Momentary when held: a tap latches the button, holding it past Long_Press_ms "
-                "makes it momentary.",
-                "Held, it goes back to where it was when you let go: on only while held, or off "
-                "only while held if it was on. For toggle buttons without a long press list "
-                "(which would take the hold) and without Cycle commands. "
-                "Send Off only after a hold applies independently to non-toggle CCs in the "
-                "short list. A tap sends On once. Holding for Long_Press_ms adds Off on release.",
-                wraplength=720,
-            ).pack(anchor="w", padx=10, pady=(0, 4))
-            Help(
-                self.cmd_editor,
-                "Flash at the tempo: this button's LED blinks on every beat, as a Tap button's does.",
-                "The beat is the host's clock while it is followed, the pedal's clock while it "
-                "runs, and otherwise the tempo running freely from the last tap. The flash sits "
-                "on top of the LED, which goes on showing whatever it shows.",
-                wraplength=720,
-            ).pack(anchor="w", padx=10, pady=(0, 4))
-            Help(
-                self.cmd_editor,
-                "Global: this button takes everything from the same button of the bank set aside "
-                "for them in Global settings.",
-                "Its three command lists, its label, its light and its on and off state come from "
-                "there, so the tuner or the tap is written once and is the same wherever you are. "
-                "Whatever is written on this button in this bank is left alone and unused; the "
-                "bank set aside is where it is edited.",
-                wraplength=720,
-            ).pack(anchor="w", padx=10, pady=(0, 4))
-            Help(
-                self.cmd_editor,
-                "Reset on bank change: this button goes back to off when you leave its bank.",
-                "Without it a button is still on when you come back, as you left it: mark the boost "
-                "and leave the noise gate unmarked, and only the boost starts off again. Its "
-                "long and double press toggles go back off too, and a cycle button starts again "
-                "from its first state. Nothing is sent: the bank you go to sets up your rig.",
+                "What the options above do: Exclusive group, Momentary when held, Flash at the "
+                "tempo, Global and Reset on bank change.",
+                "\n\n".join((
+                    "Exclusive group: switching this button on switches off the others of its group in "
+                    "this bank. They are pressed for you, so they send their off commands and their LEDs "
+                    "go out, like the radio buttons of an amp's channels. Pressing the lit one switches "
+                    "it off as usual, or, with Reload when lit, sends its commands again and stays on: "
+                    "the preset comes back as stored. Only buttons with a toggle command take part.",
+                    "Momentary when held: a tap latches the button, holding it past Long_Press_ms makes "
+                    "it momentary. Held, it goes back to where it was when you let go: on only while "
+                    "held, or off only while held if it was on. For toggle buttons without a long press "
+                    "list (which would take the hold) and without Cycle commands. Send Off only after a "
+                    "hold applies independently to non-toggle CCs in the short list. A tap sends On once. "
+                    "Holding for Long_Press_ms adds Off on release.",
+                    "Flash at the tempo: this button's LED blinks on every beat, as a Tap button's does. "
+                    "The beat is the host's clock while it is followed, the pedal's clock while it runs, "
+                    "and otherwise the tempo running freely from the last tap. The flash sits on top of "
+                    "the LED, which goes on showing whatever it shows.",
+                    "Global: this button takes everything from the same button of the bank set aside for "
+                    "them in Global settings. Its three command lists, its label, its light and its on "
+                    "and off state come from there, so the tuner or the tap is written once and is the "
+                    "same wherever you are. Whatever is written on this button in this bank is left alone "
+                    "and unused; the bank set aside is where it is edited.",
+                    "Reset on bank change: this button goes back to off when you leave its bank. Without "
+                    "it a button is still on when you come back, as you left it: mark the boost and leave "
+                    "the noise gate unmarked, and only the boost starts off again. Its long and double "
+                    "press toggles go back off too, and a cycle button starts again from its first state. "
+                    "Nothing is sent: the bank you go to sets up your rig.",
+                )),
                 wraplength=720,
             ).pack(anchor="w", padx=10, pady=(0, 8))
 

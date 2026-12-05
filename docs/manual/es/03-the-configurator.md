@@ -10,30 +10,32 @@ El configurador, `python/gui_configurator.py`, es donde se monta una configuraci
 
 <img src="../../images/gui_workflow.png" width="500">
 
-A la izquierda está la barra lateral, con el archivo y la pedalera. A la derecha, las pestañas; este capítulo las recorre en el orden en que se suele montar una configuración, que no es exactamente el de la aplicación. Cada pestaña empieza con un resumen de una línea; la **?** de al lado abre los detalles.
+Arriba está la cabecera: el nombre del archivo abierto, **Unsaved changes** al lado mientras haya cambios sin guardar, y a la derecha el **Slot** de la pedalera, **Read from the pedal** y **Write to pedal**. Lo demás que hace el configurador con los archivos y con la pedalera está en la barra de menús, **File** y **Pedal**. Bajo la cabecera las pestañas van en tres grupos, como en [el navegador](14-in-the-browser.md#la-página): **Edit**, lo que hacen los pulsadores (Buttons, Banks, Bank Enter, Bank Switch, Combos, Setlist y Expression); **Settings**, cómo se comporta la pedalera (Global, SysEx, MIDI Map y Presets); y **Play**, la pedalera en pantalla (Virtual Pedal y Monitor), que convierte la ventana en un escenario oscuro para leerla desde un atril. Cada grupo vuelve a la última pestaña que tenía abierta. Este capítulo recorre las pestañas en el orden en que se suele montar una configuración. Cada pestaña empieza con un resumen de una línea; la **?** de al lado abre los detalles.
+
+La ventana es clara, u oscura si el ordenador está en modo oscuro, con IBM Plex Sans, las fuentes que vienen con las herramientas.
 
 El programa está en inglés, así que aquí los nombres de botones, pestañas y campos van tal como los verás en pantalla.
 
-## Barra lateral
+## La cabecera y la barra de menús
 
-Dos grupos, FILE (archivo) y PEDAL (pedalera), con el nombre del archivo abierto abajo.
+Los atajos se dan como en macOS; en Windows y Linux Ctrl ocupa el lugar de Cmd.
 
-**FILE**
+**File** (archivo)
 
-- **Load CSV…** abre un archivo de configuración. Al arrancar se carga `python/demo-all-features.csv`, así que tienes todas las funciones a la vista desde el principio.
-- **Save CSV** guarda los ajustes actuales en el archivo abierto, y **Save As…** en uno nuevo, que desde entonces pasa a ser el archivo abierto.
-- La demo, el ejemplo y las [plantillas](11-devices.md) vienen con las herramientas y nunca se sobrescriben: al abrirlos son un punto de partida, y el primer **Save CSV** pregunta dónde guardar tu copia.
-- Cargar otro archivo o cerrar el configurador con cambios sin guardar pregunta antes.
-- **Your Rig…** hace una configuración para los aparatos de tu equipo, hasta cuatro, cada uno en su canal MIDI, a partir de sus plantillas, y luego dice qué poner en cada aparato; mira [Tu equipo](11-devices.md#tu-equipo-varios-aparatos-a-la-vez).
-- **Cheat Sheet…** abre la configuración en el navegador como una página para imprimir, para el suelo, la banda o el técnico: un bloque por cada banco en uso con sus ocho pulsadores colocados como en la pedalera, sus etiquetas y lo que envía cada pulsación en palabras, con los nombres propios de un equipo conocido (`HX Stomp: Snapshot 1`); después el setlist en su orden con el tempo de cada canción, los pedales de expresión, los pulsadores de banco y las combinaciones. El **Imprimir** del navegador la pasa a papel o a PDF. Enseña los ajustes tal como están, guardados o no, y una configuración con un error no da ninguna. Mira [Cheat_Sheet](13-command-line-tools.md#cheat_sheet-una-página-para-imprimir).
+- **Open a CSV File…** (Cmd+O) abre un archivo de configuración. Al arrancar se carga `python/demo-all-features.csv`, así que tienes todas las funciones a la vista desde el principio.
+- **Start from Your Rig…** hace una configuración para los aparatos de tu equipo, hasta cuatro, cada uno en su canal MIDI, a partir de sus plantillas, y luego dice qué poner en cada aparato; mira [Tu equipo](11-devices.md#tu-equipo-varios-aparatos-a-la-vez).
+- **Save** (Cmd+S) guarda los ajustes actuales en el archivo abierto, y **Save As…** (Cmd+Shift+S) en uno nuevo, que desde entonces pasa a ser el archivo abierto.
+- La demo, el ejemplo y las [plantillas](11-devices.md) vienen con las herramientas y nunca se sobrescriben: al abrirlos son un punto de partida, y el primer **Save** pregunta dónde guardar tu copia.
+- Abrir otro archivo o cerrar el configurador con cambios sin guardar pregunta antes.
+- **Print a Cheat Sheet…** (Cmd+P) abre la configuración en el navegador como una página para imprimir, para el suelo, la banda o el técnico: un bloque por cada banco en uso con sus ocho pulsadores colocados como en la pedalera, sus etiquetas y lo que envía cada pulsación en palabras, con los nombres propios de un equipo conocido (`HX Stomp: Snapshot 1`); después el setlist en su orden con el tempo de cada canción, los pedales de expresión, los pulsadores de banco y las combinaciones. El **Imprimir** del navegador la pasa a papel o a PDF. Enseña los ajustes tal como están, guardados o no, y una configuración con un error no da ninguna. Mira [Cheat_Sheet](13-command-line-tools.md#cheat_sheet-una-página-para-imprimir).
 
-**PEDAL**
+**Pedal** (pedalera), y la cabecera
 
-- **Slot** elige cuál de las cuatro [ranuras de configuración](04-banks.md#cuatro-configuraciones) usan los dos botones de debajo. `Active` es la que está usando la pedalera. Cargar una ranura nunca toca las demás.
-- **Read from Device** trae esa configuración de la pedalera conectada a un CSV que eliges, y lo carga.
-- **Flash to Device**, el único botón rojo, guarda el CSV, lo envía a la pedalera y la reinicia. Antes lee la ranura, unos 7 segundos, y lista lo que va a cambiar en ella al escribir, una línea por cambio, las 20 primeras y cuántas más, como hace [Diff_Config](13-command-line-tools.md#diff_config-qué-cambia); o dice que la ranura está vacía, que ya tiene exactamente esto o que no se pudo leer. No se guarda ni se escribe nada hasta que dices que sí. Con la demo o una plantilla abierta carga los ajustes tal como están sin guardarlos en ningún archivo. Cargar la ranura que la pedalera está usando la pone en pausa: suelta todo lo que tenga pulsado, muestra **RECEIVING CONFIGURATION** y no envía nada hasta el reinicio del final. Si la carga se corta a medias, la pedalera se reinicia sola 10 segundos después; vuelve entonces a cargar la ranura (firmware 0.79 o posterior).
+- **Slot**, en la cabecera, elige cuál de las cuatro [ranuras de configuración](04-banks.md#cuatro-configuraciones) usan la lectura y la escritura. `Active` es la que está usando la pedalera. Escribir una ranura nunca toca las demás.
+- **Read from the pedal** (Cmd+R) trae esa configuración de la pedalera conectada a un CSV que eliges, y lo carga.
+- **Write to pedal** (Cmd+Shift+W, Ctrl+W en Windows y Linux), el único botón relleno, guarda el CSV, lo envía a la pedalera y la reinicia. Antes lee la ranura, unos 7 segundos, y lista lo que va a cambiar en ella al escribir, una línea por cambio, las 20 primeras y cuántas más, como hace [Diff_Config](13-command-line-tools.md#diff_config-qué-cambia); o dice que la ranura está vacía, que ya tiene exactamente esto o que no se pudo leer. No se guarda ni se escribe nada hasta que dices que sí. Con la demo o una plantilla abierta escribe los ajustes tal como están sin guardarlos en ningún archivo. Escribir la ranura que la pedalera está usando la pone en pausa: suelta todo lo que tenga pulsado, muestra **RECEIVING CONFIGURATION** y no envía nada hasta el reinicio del final. Si la carga se corta a medias, la pedalera se reinicia sola 10 segundos después; vuelve entonces a escribir la ranura (firmware 0.79 o posterior).
 - **Back Up All Slots…** lee cada ranura que tenga una configuración a una carpeta nueva con fecha, un CSV por ranura.
-- **Restore Backup…** vuelve a escribir una carpeta así, cada archivo en su ranura, después de enseñarte qué ranuras va a sustituir. Mira [Copias de seguridad](13-command-line-tools.md#copias-de-seguridad).
+- **Restore a Backup…** vuelve a escribir una carpeta así, cada archivo en su ranura, después de enseñarte qué ranuras va a sustituir. Mira [Copias de seguridad](13-command-line-tools.md#copias-de-seguridad).
 - **Update Firmware…** flashea un archivo `.dfu`, sin mantener nada pisado con el firmware 0.58 o posterior. Mira [Primeros pasos](02-getting-started.md#actualizar-el-firmware-más-adelante).
 - **Banner Text…** lee de la pedalera el [texto propio del banner](09-the-display.md#el-texto-propio-del-banner), y lo guarda, lo borra o lo deja como está.
 
@@ -41,12 +43,12 @@ Dos grupos, FILE (archivo) y PEDAL (pedalera), con el nombre del archivo abierto
 
 Donde se ponen los comandos de cada botón. Mira [Botones](05-buttons.md) y [Comandos](06-commands.md).
 
-1. Elige un banco y luego un botón de los ocho, colocados como en la pedalera: del 1 al 4 arriba, de la A a la D abajo. El que estás editando sale resaltado.
-2. Arriba, pon su **display label** (etiqueta en pantalla), la de **when on** (encendido; mira [Una etiqueta para cuando está encendido](05-buttons.md#una-etiqueta-para-cuando-está-encendido)), **LED light mode** (modo del LED) y **exclusive group** (grupo exclusivo), y marca **Momentary when held**, **Flash at the tempo**, **Global**, **Reset on bank change**, **Press at once** o **Reload when lit** si hace falta.
-3. Debajo hay diez casillas de comando, de la A a la J. Elige el tipo de comando de una casilla y solo aparecen los campos que usa ese tipo.
-4. **Short press / Long press / Double press** cambia las casillas entre las tres listas de comandos del botón: corta, larga y doble.
+1. Elige un banco y luego un botón de los ocho, colocados como en la pedalera: del 1 al 4 arriba, de la A a la D abajo. Cada uno enseña su etiqueta, su primer comando y una barra del color de lo que envía ese comando: Control Change, Program Change, nota, SysEx, banco u otra cosa, como dice la leyenda de debajo. El que estás editando sale recuadrado.
+2. Bajo el nombre del botón, **Short press / Long press / Double press** cambia entre sus tres listas de comandos, corta, larga y doble, y una frase dice qué hace la lista que se ve, y vuelve a decirlo según la cambias: "Pressed, it sends 127 on CC 6 (channel 1), then 0 on the next press. Lighting it switches off the others of group 1." Nombra el control de un equipo, un preset o un banco cuando los conoce, y dice cuándo sale el apagado: en la pulsación siguiente, al soltar o tras mantener.
+3. Pon su **display label** (etiqueta en pantalla), la de **when on** (encendido; mira [Una etiqueta para cuando está encendido](05-buttons.md#una-etiqueta-para-cuando-está-encendido)), **LED light mode** (modo del LED) y **exclusive group** (grupo exclusivo), y marca **Momentary when held**, **Flash at the tempo**, **Global**, **Reset on bank change**, **Press at once** o **Reload when lit** si hace falta.
+4. Debajo hay diez casillas de comando, de la A a la J, cada letra del color de lo que envía su comando. Elige el tipo de comando de una casilla y solo aparecen los campos que usa ese tipo.
 
-Lo que editas se guarda en memoria solo al cambiar de botón, de banco o de pestaña, y antes de guardar o de cargar en la pedalera, así que el botón **Apply Changes to Memory** de debajo de las casillas es opcional.
+Lo que editas se guarda en memoria solo al cambiar de botón, de banco o de pestaña, y antes de guardar o de escribir en la pedalera, así que el botón **Apply Changes to Memory** de debajo de las casillas es opcional.
 
 **Copy bank** y **Paste bank** copian un banco entero sobre otro: etiquetas, modos de LED, grupos, los comandos de pulsación corta, larga y doble con las etiquetas de la pulsación larga, los comandos que se envían al entrar en el banco y sus ajustes de los pedales de expresión. El destino queda idéntico al origen, así que lo que tuviera y el origen no, desaparece. Su nombre se conserva, porque una copia suele ser el principio de una variante. Pegar pide confirmación antes.
 

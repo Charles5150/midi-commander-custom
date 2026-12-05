@@ -45,7 +45,7 @@ Algunos pedales envían casi todo su rango en la primera parte del recorrido: un
 
 1. Calibra primero, como arriba, y deja **Curve** en **Linear**.
 2. Con la vista en directo conectada, deja el pedal a un cuarto del recorrido y pulsa **Take** junto a **Middle points**. Luego a la mitad, y a tres cuartos, pulsando **Take** cada vez.
-3. Pulsa **Flash to Device**, que escribe la configuración y reinicia la pedalera. A un cuarto del recorrido envía ahora unos 32, a la mitad unos 64.
+3. Pulsa **Write to pedal**, que escribe la configuración y reinicia la pedalera. A un cuarto del recorrido envía ahora unos 32, a la mitad unos 64.
 
 Las tres lecturas aparecen en la casilla, como `2900 3670 3820`, y también se pueden escribir ahí; **Clear** las quita, y el pedal vuelve a ir en línea recta. Un cuarto **Take** empieza otra vez por el primero. Se guardan en el orden en que las lee el jack, así que un pedal que se lee desde la punta funciona igual. **Curve**, **Invert** y el rango de salida se siguen aplicando encima.
 

@@ -99,7 +99,7 @@ What you change is written to flash as soon as the cursor leaves the command, th
 
 - A write takes about a tenth of a second, during which the pedal is busy: change what you need between songs, not in the middle of one.
 - Afterwards the pedal reads the configuration again, so the new command is live at once.
-- Reading the configuration back with `Flash_to_CSV.py`, or **Read from Device** in the configurator, gives you a CSV with the change in it.
+- Reading the configuration back with `Flash_to_CSV.py`, or **Read from the pedal** in the configurator, gives you a CSV with the change in it.
 
 *Firmware 0.53 or later.*
 
