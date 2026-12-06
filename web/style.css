@@ -164,6 +164,9 @@ header.top {
 #config-state { color: var(--changed); font-size: 13px; white-space: nowrap; }
 #config-state::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor; margin-right: 6px; vertical-align: 1px; }
 #config-state:empty { display: none; }
+#pedal-state { padding: 0; border: 0; background: none; color: var(--accent); font-size: 13px; white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
+#pedal-state::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid currentColor; margin-right: 6px; vertical-align: 0; box-sizing: border-box; }
+#pedal-state:hover:not(:disabled) { text-decoration-color: currentColor; }
 .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .pill { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; background: var(--field); border: 1px solid var(--line); font-size: 13px; color: var(--muted); }
 .pill.sim { border-color: var(--sim); }

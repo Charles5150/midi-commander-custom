@@ -271,6 +271,51 @@ class GuiTest(unittest.TestCase):
         app.load_csv(CSVS[0])               # back as it was, for the other tests
         self.assertFalse(app.undo.can_undo)
 
+    def test_changes_not_on_the_pedal(self):
+        # #207: after a slot is read or written, the header counts what is not on it
+        from types import SimpleNamespace
+        from unittest import mock
+        import gui_configurator as g
+        app = self.app
+        app.load_csv(CSVS[0])
+        app._pedal_holds("2")               # as a read of slot 2 does
+        app.update()
+        self.assertEqual(app.lbl_pedal.winfo_manager(), "")
+        large = app.bank_widgets[0][0]
+        before = large.get()
+        large.delete(0, "end")
+        large.insert(0, "AWAY")
+        app._note_change()
+        app.update()
+        self.assertEqual(app.lbl_pedal.cget("text"), "1 change not on the pedal")
+        self.assertEqual(app.lbl_pedal.winfo_manager(), "pack")
+        with mock.patch.object(g.messagebox, "askyesno", return_value=False) as ask:
+            app.show_not_on_pedal()
+        self.assertIn("Slot 2 holds", ask.call_args.args[1])
+        self.assertIn(f"{before} -> AWAY", ask.call_args.args[1])
+        # Written: nothing left
+        app.slot_selector.set("2")
+        done = SimpleNamespace(returncode=0, stdout="Configuration slot 2 written\n", stderr="")
+        with mock.patch.object(app, "_run_tool", return_value=done), \
+                mock.patch.object(g.messagebox, "askyesno", return_value=True), \
+                mock.patch.object(g.messagebox, "showinfo"):
+            app.flash_device()
+        app.update()
+        self.assertEqual(app.not_on_pedal, [])
+        self.assertEqual(app.lbl_pedal.winfo_manager(), "")
+        # Part of it left out by older firmware: what the pedal holds is not known
+        large.delete(0, "end")
+        large.insert(0, "AGAIN")
+        warned = SimpleNamespace(returncode=0, stdout="WARNING: double press needs firmware 0.26 or later\n", stderr="")
+        with mock.patch.object(app, "_run_tool", return_value=warned), \
+                mock.patch.object(g.messagebox, "askyesno", return_value=True), \
+                mock.patch.object(g.messagebox, "showinfo"):
+            app.flash_device()
+        self.assertIsNone(app.on_pedal)
+        self.assertEqual(app.lbl_pedal.winfo_manager(), "")
+        app.slot_selector.set("Active")
+        app.load_csv(CSVS[0])               # back as it was, for the other tests
+
     def test_a_pedal_in_zones(self):
         app = self.app
         app.load_csv(CSVS[0])

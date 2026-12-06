@@ -29,7 +29,7 @@ It keeps time as the pedal does, a millisecond at a time, but the browser runs i
 
 ## The page
 
-At the top, the configuration's name, **Unsaved changes** beside it until it is saved or written, and on the right **Connect the pedal**, **Try without a pedal**, the **File** menu and, once a pedal is connected, **Write to pedal**. Under them the tabs, in four groups:
+At the top, the configuration's name, **Unsaved changes** beside it until it is saved or written, and once a slot has been read or written, **N changes not on the pedal** while what is on screen differs from what that slot holds: a click lists them, as **Write to pedal** would, and offers to write them. On the right are **Connect the pedal**, **Try without a pedal**, the **File** menu and, once a pedal is connected, **Write to pedal**. Under them the tabs, in four groups:
 
 - **Edit**, what the switches do: Banks, Bank switches, Expression, Combos and Setlist;
 - **Settings**, how the pedal behaves: Global, SysEx, MIDI map and Preset names;
@@ -49,7 +49,7 @@ The **File** menu opens one, under **Open** and **From the pedal**:
 
 With nothing open, the page offers the same four, each with a line on what it is for; none of them can be pressed while the pedal is being read or written.
 
-A change made while the pedal is being written stays marked **Unsaved changes**, since it is not on the pedal. Leaving the page with changes not saved, or while the pedal is being written or updated, asks first.
+A change made while the pedal is being written stays marked **Unsaved changes**, and is counted in **N changes not on the pedal**, since it is not on the pedal. Leaving the page with changes not saved, or while the pedal is being written or updated, asks first.
 
 ## Editing
 
@@ -146,7 +146,7 @@ On Windows the bootloader needs the WinUSB driver, as it does for `dfu-util`: in
 - **The configurator's Python could not load.** The page reads, checks and packs configurations with the tools' own Python, which the browser fetches from cdn.jsdelivr.net the first time. Offline, or with that site blocked by an extension or a company network, the start page says so in red, with **Reload the page**. Live pedal and Firmware work without it; opening, reading and writing a configuration do not, and a simulated pedal starts empty.
 - **A file that is not a configuration** is refused with what it lacks, and the configuration open stays open.
 - **The demo or a template does not download**, offline for example: the page says so, and the configuration open stays open.
-- **Part of a configuration left out.** Firmware before 0.90 takes no MIDI map and no long press labels, and before 0.26 no double press: **Write to pedal** writes the rest, says what it left out, and keeps the configuration marked **Unsaved changes**, since the pedal does not hold all of it.
+- **Part of a configuration left out.** Firmware before 0.90 takes no MIDI map and no long press labels, and before 0.26 no double press: **Write to pedal** writes the rest, says what it left out, and keeps the configuration marked **Unsaved changes**, since the pedal does not hold all of it; **N changes not on the pedal** says nothing until the slot is read again.
 - **A SysEx string the pedal would not send as written**, a byte that is not hexadecimal, one over `7F`, or more than 23 bytes, is named in the red line under the header, and the configuration can be neither saved nor written until it is fixed.
 - **The browser did not allow MIDI.** Chrome remembers a refusal. The page says how to allow it again: the icon left of the address bar, the site settings, **MIDI devices** (in Chrome "Control and reprogram your MIDI devices") to Allow, then reload.
 - **The pedal does not answer.** A Midi Commander found but silent most likely runs MeloAudio's own firmware: the page says so and opens the Firmware tab, where it is updated with the pedal put in update mode by hand.

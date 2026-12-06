@@ -37,6 +37,8 @@ const state = {
   dirty: false,
   clean: null,         // the configuration as last opened, saved or written, as undo keeps it
   edits: 0,            // counts the changes, so a write knows if more came while it ran
+  onPedal: null,       // a slot as last read or written (#207): {slot, simulated, held}
+  notOnPedal: null,    // what the configuration changes from it: lines, null when not known
   bank: 0,
   button: "1",
   press: "Short",
@@ -143,6 +145,18 @@ function named(ctl, name) {
   const el = ctl.matches("input, select") ? ctl : ctl.querySelector(":scope > input, :scope > select");
   if (el) el.setAttribute("aria-label", name);
   return ctl;
+}
+
+function infoDialog(title, body) {
+  return new Promise((resolve) => {
+    const dlg = h("dialog", { class: "dialog" },
+      h("h3", {}, title),
+      ...(Array.isArray(body) ? body : [body]).map((p) => (p.nodeType ? p : h("p", {}, p))),
+      h("div", { class: "dialog-buttons" }, h("button", { class: "primary", onclick: () => dlg.close() }, "Close")));
+    dlg.addEventListener("close", () => { dlg.remove(); resolve(); });
+    document.body.append(dlg);
+    dlg.showModal();
+  });
 }
 
 function confirmDialog(title, body, ok = "Continue") {
@@ -260,7 +274,61 @@ function changed() {
 function afterChange() {
   renderToolbar();
   clearTimeout(checkTimer);
-  checkTimer = setTimeout(() => { checkConfig(); buttonSays(); }, 350);
+  checkTimer = setTimeout(() => { recount(); buttonSays(); }, 350);
+}
+
+// What the pedal holds (#207): the slot last read or written, kept as it
+// packs, and the changes on screen since, as a write would list them
+function pedalHolds(slot, config = state.config) {
+  try {
+    state.onPedal = { slot, simulated: state.simulated, held: state.tools.onPedal(config) };
+  } catch (e) {
+    state.onPedal = null;
+  }
+  recount();
+}
+
+// Checks the configuration as well: both pack it, so it is packed once
+function recount() {
+  if (state.config && state.tools) {
+    let r;
+    try {
+      r = state.tools.changesSince(state.onPedal ? state.onPedal.held : "", state.config);
+    } catch (e) {
+      r = { problem: e.message, changes: null };
+    }
+    showProblem(r.problem);
+    if (r.changes) state.notOnPedal = r.changes;     // one that does not pack keeps the last count
+  }
+  if (!state.onPedal || !state.config) state.notOnPedal = null;
+  drawPedalState();
+}
+
+function drawPedalState() {
+  const btn = $("#pedal-state");
+  const held = state.onPedal && state.onPedal.simulated === state.simulated ? state.onPedal : null;
+  const lines = held && state.config ? state.notOnPedal : null;
+  btn.hidden = !lines || !lines.length;
+  if (btn.hidden) return;
+  const n = lines.length;
+  btn.textContent = `${n} change${n === 1 ? "" : "s"} not on the ${state.simulated ? "simulated pedal" : "pedal"}`;
+  btn.title = `Since slot ${held.slot + 1} was read or written. Click for the list`;
+}
+
+async function showNotOnPedal() {
+  const held = state.onPedal;
+  const lines = state.notOnPedal;
+  if (!held || !lines || !lines.length) return;
+  const n = lines.length;
+  const body = [
+    h("p", { class: "hint" }, `Slot ${held.slot + 1} holds the configuration as it was last read or written. Writing it again changes ${n === 1 ? "this" : `these ${n} things`}:`),
+    h("ul", { class: "changes" }, lines.map((l) => h("li", {}, l)))];
+  if (!state.pedal) {
+    body.push(h("p", { class: "hint" }, "Connect the pedal to write them."));
+    await infoDialog("Not on the pedal yet", body);
+    return;
+  }
+  if (await confirmDialog("Not on the pedal yet", body, "Write to pedal…")) writeToPedal(held.slot);
 }
 
 // What the button in the editor does, in one sentence, said again after a change
@@ -292,7 +360,10 @@ function buttonSays() {
 
 function checkConfig() {
   if (!state.config) return "";
-  const problem = state.tools.check(state.config);
+  return showProblem(state.tools.check(state.config));
+}
+
+function showProblem(problem) {
   const box = $("#problem");
   box.hidden = !problem;
   box.textContent = problem ? `Needs fixing before it can be saved or written: ${problem}` : "";
@@ -313,7 +384,7 @@ function setConfig(sections, fileName) {
   state.deviceChosen = {};
   if (state.tab === "welcome") state.tab = "banks";
   render();
-  checkConfig();
+  recount();
 }
 
 // Undo and redo (#210): the configuration goes back, and the editors show it
@@ -721,6 +792,7 @@ function drawToolbar() {
   const name = $("#config-name");
   name.textContent = state.config ? configName() : "No configuration open";
   $("#config-state").textContent = state.config && state.dirty ? "Unsaved changes" : "";
+  drawPedalState();
   $("#btn-save").disabled = !state.config || state.busy;
   $("#btn-print").disabled = !state.config || state.busy;
   $("#btn-share").disabled = !state.config || state.busy;
@@ -1935,6 +2007,7 @@ async function readFromPedal() {
     await pedal.useSlot(slot);
     const { data, image } = await pedal.readImage(state.version, state.tools.sizes, (d, t) => setBusy(`Reading slot ${slot + 1}`, d, t));
     setConfig(state.tools.imageToSections(data, image), "");
+    pedalHolds(slot);
     toast(`Read slot ${slot + 1}: ${configName()}`);
   } catch (e) {
     toast(`Reading failed: ${e.message}`, "error");
@@ -2022,6 +2095,7 @@ async function writeToPedal(preset) {
   const problem = checkConfig();
   if (problem) { toast("Fix the configuration first: " + problem, "error"); return; }
   const edits = state.edits;
+  const sent = snapshot();      // what goes to the pedal, should more change while it is written
   let packed;
   try { packed = state.tools.pack(state.config); } catch (e) { toast(e.message, "error"); return; }
   const pedal = state.pedal;
@@ -2084,6 +2158,8 @@ async function writeToPedal(preset) {
     setBusy("Restarting the pedal");
     state.dirty = state.edits !== edits || warning !== "";     // what changed during the write, or was left out, is not on the pedal
     if (!state.dirty) { noteChange(); state.clean = undo.current; }
+    if (warning) { state.onPedal = null; recount(); }      // part of it is not on the pedal: what is, is not known
+    else pedalHolds(slot, JSON.parse(sent));
     pedal.reset();
     if (notKept) warning = (warning ? warning + "; and " : "") + `what the slot held could not be kept (${notKept})`;
     toast(warning ? `Written to slot ${slot + 1}, but ${warning}` : `Written to slot ${slot + 1}; the pedal restarts`, warning ? "error" : undefined);
@@ -2645,6 +2721,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("#btn-demo").addEventListener("click", openDemo);
   $("#btn-template").addEventListener("click", openTemplate);
   $("#btn-read").addEventListener("click", readFromPedal);
+  $("#pedal-state").addEventListener("click", showNotOnPedal);
   $("#btn-print").addEventListener("click", cheatSheet);
   $("#btn-save").addEventListener("click", saveCsv);
   $("#btn-share").addEventListener("click", shareConfig);

@@ -29,7 +29,7 @@ Lleva el tiempo como la pedalera, milisegundo a milisegundo, pero la ejecuta el 
 
 ## La página
 
-Arriba, el nombre de la configuración, con **Unsaved changes** al lado hasta que se guarda o se escribe, y a la derecha **Connect the pedal**, **Try without a pedal**, el menú **File** y, con una pedalera conectada, **Write to pedal**. Debajo, las pestañas, en cuatro grupos:
+Arriba, el nombre de la configuración, con **Unsaved changes** al lado hasta que se guarda o se escribe, y, después de leer o escribir un slot, **N changes not on the pedal** mientras lo que hay en pantalla no sea lo que tiene ese slot: un clic los lista, como lo haría **Write to pedal**, y ofrece escribirlos. A la derecha están **Connect the pedal**, **Try without a pedal**, el menú **File** y, con una pedalera conectada, **Write to pedal**. Debajo, las pestañas, en cuatro grupos:
 
 - **Edit**, lo que hacen los pulsadores: Banks, Bank switches, Expression, Combos y Setlist;
 - **Settings**, cómo se comporta la pedalera: Global, SysEx, MIDI map y Preset names;
@@ -49,7 +49,7 @@ El menú **File** abre una, en **Open** y **From the pedal**:
 
 Sin nada abierto, la página ofrece los mismos cuatro, cada uno con una línea que dice para qué sirve; ninguno se puede pulsar mientras se lee o se escribe la pedalera.
 
-Un cambio hecho mientras se escribe en la pedalera sigue marcado como **Unsaved changes**, porque no está en ella. Salir de la página con cambios sin guardar, o mientras se escribe o se actualiza la pedalera, pregunta antes.
+Un cambio hecho mientras se escribe en la pedalera sigue marcado como **Unsaved changes**, y cuenta en **N changes not on the pedal**, porque no está en ella. Salir de la página con cambios sin guardar, o mientras se escribe o se actualiza la pedalera, pregunta antes.
 
 ## Editar
 
@@ -146,7 +146,7 @@ En Windows el bootloader necesita el controlador WinUSB, igual que para `dfu-uti
 - **No se pudo cargar el Python del configurador.** La página lee, comprueba y empaqueta las configuraciones con el mismo Python de las herramientas, que el navegador descarga de cdn.jsdelivr.net la primera vez. Sin conexión, o con ese sitio bloqueado por una extensión o una red de empresa, la página de inicio lo dice en rojo, con **Reload the page**. La pedalera en directo y el firmware funcionan sin él; abrir, leer y escribir una configuración no, y una pedalera simulada arranca vacía.
 - **Un archivo que no es una configuración** se rechaza diciendo lo que le falta, y la configuración abierta sigue abierta.
 - **La demo o una plantilla no se descarga**, sin conexión por ejemplo: la página lo dice, y la configuración abierta sigue abierta.
-- **Una parte de la configuración se queda fuera.** El firmware anterior a 0.90 no admite el mapa MIDI ni las etiquetas de pulsación larga, y el anterior a 0.26 no admite la doble pulsación: **Write to pedal** escribe el resto, dice qué ha dejado fuera y mantiene la configuración marcada como **Unsaved changes**, porque la pedalera no la tiene entera.
+- **Una parte de la configuración se queda fuera.** El firmware anterior a 0.90 no admite el mapa MIDI ni las etiquetas de pulsación larga, y el anterior a 0.26 no admite la doble pulsación: **Write to pedal** escribe el resto, dice qué ha dejado fuera y mantiene la configuración marcada como **Unsaved changes**, porque la pedalera no la tiene entera; **N changes not on the pedal** no dice nada hasta que se vuelve a leer el slot.
 - **Una cadena SysEx que la pedalera no enviaría tal cual**, con un byte que no es hexadecimal, uno mayor que `7F` o más de 23 bytes, se señala en la línea roja bajo la cabecera, y la configuración no se puede guardar ni escribir hasta corregirla.
 - **El navegador no permitió el MIDI.** Chrome recuerda la negativa. La página dice cómo volver a permitirlo: el icono a la izquierda de la barra de direcciones, la configuración del sitio, **Dispositivos MIDI** («Controlar y reprogramar tus dispositivos MIDI» en Chrome) en Permitir, y recargar.
 - **La pedalera no contesta.** Una Midi Commander que aparece pero no responde casi seguro lleva el firmware de MeloAudio: la página lo dice y abre la pestaña Firmware, donde se actualiza poniendo la pedalera en modo de actualización a mano.

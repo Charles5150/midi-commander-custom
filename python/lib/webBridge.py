@@ -186,6 +186,24 @@ def changes(data: bytes, image: bytes, text: str) -> str:
     return json.dumps(diff(image_sections(_bytes(data), _bytes(image)), config_sections(_from_json(text))))
 
 
+def on_pedal(text: str) -> str:
+    """Sections JSON as the pedal holds them once written, kept to compare
+    with later (#207); raises for one the pedal would not take."""
+    return json.dumps(config_sections(_from_json(text)))
+
+
+def changes_since(held: str, text: str) -> str:
+    """{"problem", "changes"}: what stops the sections JSON from packing, as
+    check says it, and what it changes from `held`, as on_pedal gave it: lines,
+    or null when it does not pack or nothing is held. Packed once for both."""
+    try:
+        config, image = pack(text)
+    except (ValueError, KeyError) as e:
+        return json.dumps({"problem": str(e) or type(e).__name__, "changes": None})
+    lines = diff(json.loads(held), image_sections(config, image)) if held else None
+    return json.dumps({"problem": "", "changes": lines})
+
+
 def save_song(text: str, bank: int) -> str:
     """{"name", "text"}: a bank of sections JSON as a song file (lib/songFile.py)."""
     sections = _from_json(text)

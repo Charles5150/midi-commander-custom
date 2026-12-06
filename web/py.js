@@ -99,6 +99,18 @@ export class Tools {
     return JSON.parse(this._call(this.bridge.changes, data, image, JSON.stringify(sections)));
   }
 
+  // The configuration as the pedal holds it once written, kept to compare with later
+  onPedal(sections) {
+    return this._call(this.bridge.on_pedal, JSON.stringify(sections));
+  }
+
+  // {problem, changes}: what stops the configuration from packing, as check says
+  // it, and what it changes from what onPedal gave ("": nothing held): lines,
+  // or null when it does not pack or nothing is held
+  changesSince(held, sections) {
+    return JSON.parse(this._call(this.bridge.changes_since, held, JSON.stringify(sections)));
+  }
+
   // The device dictionary (devices.json): [{name, maker, setup, commands: [{name, fields}]}]
   devices() {
     if (!this._devices) this._devices = JSON.parse(this.bridge.devices_json());

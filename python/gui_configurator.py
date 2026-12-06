@@ -34,6 +34,7 @@ from lib.cmdBinaryPacker import (  # noqa: E402
 )
 from lib.cheatSheet import cheat_sheet  # noqa: E402
 from lib.configCsv import read_config_csv, write_config_csv  # noqa: E402
+from lib.configDiff import config_sections, diff  # noqa: E402
 from lib.displayText import display_text  # noqa: E402
 from lib.flashLayout import GLOBAL_DEFAULTS, NUM_BANKS, BUTTON_IDS, PRESET_NAME_COUNT, PRESET_NAME_LEN  # noqa: E402
 from lib.configPacker import (  # noqa: E402
@@ -1478,6 +1479,9 @@ class MidiCommanderGUI(ctk.CTk):
         self.current_csv_path = None  # where Save writes; None asks
         self.loaded_name = None       # the file shown, a reference file included
         self.saved_text = None        # the configuration as last loaded or saved
+        self.on_pedal = None          # a slot as last read or written (#207): (slot, its sections packed)
+        self.not_on_pedal = None      # what the configuration changes from it: lines, None when not known
+        self._counted_text = None     # the configuration not_on_pedal was counted for
         self.undo = Undo()            # the configuration after each change, as _config_text gives it
         self.live = None            # MidiCommander while the live pedal view is on
         self.pedal_supported = False  # the connected firmware answers PRESS_BUTTON/GET_STATE
@@ -1517,9 +1521,14 @@ class MidiCommanderGUI(ctk.CTk):
         file_box = ctk.CTkFrame(head, fg_color="transparent")
         file_box.grid(row=0, column=1, sticky="w")
         self.lbl_file = ctk.CTkLabel(file_box, text="No configuration open", font=FONT_BODY, anchor="w")
-        self.lbl_file.pack(side="left")
-        self.lbl_state = ctk.CTkLabel(file_box, text="", font=FONT_SMALL, text_color=WARN, anchor="w")
-        self.lbl_state.pack(side="left", padx=(12, 0))
+        self.lbl_file.pack(anchor="w")
+        # Under the name, when there is something to say: unsaved, and not on the pedal
+        self.states_box = ctk.CTkFrame(file_box, fg_color="transparent", height=1)
+        self.lbl_state = ctk.CTkLabel(self.states_box, text="", font=FONT_SMALL, text_color=WARN, anchor="w",
+                                      height=18)
+        self.lbl_pedal = ctk.CTkLabel(self.states_box, text="", font=FONT_SMALL, text_color=ACCENT, anchor="w",
+                                      height=18, cursor="hand2")
+        self.lbl_pedal.bind("<Button-1>", lambda _e: self.show_not_on_pedal())
         pedal_box = ctk.CTkFrame(head, fg_color="transparent")
         pedal_box.grid(row=0, column=2, padx=(0, 20), sticky="e")
         # Configuration slot used by Read from the pedal and Write to pedal
@@ -2089,7 +2098,80 @@ class MidiCommanderGUI(ctk.CTk):
             self.undo.note(text)
         self.lbl_state.configure(
             text="Unsaved changes" if self.saved_text is not None and text != self.saved_text else "")
+        if text != self._counted_text:
+            self._recount(text)
+        self._show_states()
         self._show_undo()
+
+    # --- What the pedal holds (#207) ----------------------------------------------
+    @staticmethod
+    def _packed(text):
+        """The configuration in a CSV's text as the pedal holds it once written."""
+        fd, tmp = tempfile.mkstemp(suffix=".csv")
+        os.close(fd)
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write(text)
+            return config_sections(read_config_csv(tmp))
+        finally:
+            os.remove(tmp)
+
+    def _pedal_holds(self, slot, text=None):
+        """The slot was read or written with the configuration open, or `text`."""
+        text = self._config_text() if text is None else text
+        try:
+            self.on_pedal = (slot, self._packed(text))
+        except Exception:  # noqa: BLE001 - what the pedal holds is then not known
+            self.on_pedal = None
+        self._recount(self._config_text())
+
+    def _recount(self, text):
+        """The changes on screen since the slot was read or written, in the header."""
+        self._counted_text = text
+        if self.on_pedal is None or text is None:
+            self.not_on_pedal = None
+        else:
+            try:
+                self.not_on_pedal = diff(self.on_pedal[1], self._packed(text))
+            except Exception:  # noqa: BLE001 - one that does not pack keeps the last count
+                pass
+        n = len(self.not_on_pedal or [])
+        self.lbl_pedal.configure(text=f"{n} change{'' if n == 1 else 's'} not on the pedal" if n else "")
+        self._show_states()
+
+    def _show_states(self):
+        shown = [lbl for lbl in (self.lbl_state, self.lbl_pedal) if lbl.cget("text")]
+        if shown == getattr(self, "_states_shown", None):
+            return          # as it is: no repacking every second
+        self._states_shown = shown
+        for lbl in (self.lbl_state, self.lbl_pedal):
+            if lbl not in shown:
+                lbl.pack_forget()
+        for lbl in shown:
+            lbl.pack_forget()
+            lbl.pack(side="left", padx=(0, 14))
+        if shown:
+            self.states_box.pack(anchor="w")
+        else:
+            self.states_box.pack_forget()
+
+    def show_not_on_pedal(self):
+        if not self.on_pedal or not self.not_on_pedal:
+            return
+        slot, lines = self.on_pedal[0], self.not_on_pedal
+        where = "The active slot" if slot == "Active" else f"Slot {slot}"
+        shown = lines[:self.CHANGES_SHOWN]
+        if len(lines) > len(shown):
+            shown.append(f"… and {len(lines) - len(shown)} more")
+        n = len(lines)
+        if messagebox.askyesno(
+                "Not on the pedal yet",
+                f"{where} holds the configuration as it was last read or written. Writing it again "
+                f"changes {'this' if n == 1 else f'these {n} things'}:\n\n"
+                + "\n".join(f"• {c}" for c in shown) + "\n\nWrite to the pedal now?"):
+            if slot in SLOT_TARGETS:
+                self.slot_selector.set(slot)
+            self.flash_device()
 
     def _show_undo(self):
         if getattr(self, "edit_menu", None) is not None:
@@ -4668,6 +4750,7 @@ class MidiCommanderGUI(ctk.CTk):
             messagebox.showerror("Read Error", detail or f"Exit code {p.returncode}")
             return
         self.load_csv(save_path)
+        self._pedal_holds(self.slot_selector.get())
         messagebox.showinfo("Read Complete", p.stdout.strip().splitlines()[-1])
 
     def backup_slots(self):
@@ -4947,6 +5030,8 @@ class MidiCommanderGUI(ctk.CTk):
             return
 
         changes = self._changes_on_pedal(tmp)
+        with open(tmp, encoding="utf-8") as f:
+            sent = f.read()      # what goes to the pedal
         if self.current_csv_path:
             question = (f"Save the current settings to {os.path.basename(self.current_csv_path)} "
                         "and flash them?")
@@ -4980,6 +5065,11 @@ class MidiCommanderGUI(ctk.CTk):
                 os.remove(tmp)
 
         if p.returncode == 0:
+            if "WARNING: " in p.stdout:      # part of it is not on the pedal: what is, is not known
+                self.on_pedal = None
+                self._recount(self._config_text())
+            else:
+                self._pedal_holds(self.slot_selector.get(), sent)
             messagebox.showinfo(
                 "Flash Success", "Flash Complete!\nSettings have been written to the device."
             )

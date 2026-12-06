@@ -60,6 +60,27 @@ class BridgeTest(unittest.TestCase):
                 back = wb.image_to_sections(config, image)
                 self.assertEqual(wb.pack(back), (config, image))
 
+    def test_changes_since_the_pedal(self):
+        # #207: what the header counts as not on the pedal, from a slot read or written
+        text = wb.csv_to_sections(read(CSVS[0]))
+        held = wb.on_pedal(text)
+        since = lambda t: json.loads(wb.changes_since(held, t))["changes"]  # noqa: E731
+        self.assertEqual(since(text), [])
+        config, image = wb.pack(text)
+        self.assertEqual(since(wb.image_to_sections(config, image)), [], "a slot read back holds what was written")
+        sections = json.loads(text)
+        globals_ = sections["Global_Settings"]
+        row = next(r for r in globals_["rows"] if r[0] == "ConfigName")
+        row[1] = "OTHER"
+        lines = since(json.dumps(sections))
+        self.assertEqual(len(lines), 1)
+        self.assertIn("OTHER", lines[0])
+        btn = sections["Button_Settings"]
+        btn["rows"][0][btn["columns"].index("A_CommandType")] = "Nonsense"     # does not pack: not known
+        self.assertEqual(json.loads(wb.changes_since(held, json.dumps(sections))),
+                         {"problem": wb.check(json.dumps(sections)), "changes": None})
+        self.assertEqual(json.loads(wb.changes_since("", text)), {"problem": "", "changes": None}, "nothing held")
+
     def test_empty_cells_are_empty_text(self):
         sections = json.loads(wb.csv_to_sections(read(CSVS[0])))
         cells = [c for row in sections["Button_Settings"]["rows"] for c in row]
