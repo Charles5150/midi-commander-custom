@@ -41,7 +41,7 @@ Escribe lo que tiene la pedalera en un CSV que puedes abrir en el configurador, 
 .venv/bin/python python/Diff_Config.py old.csv new.csv
 ```
 
-Con un CSV, lee la ranura de la pedalera y dice qué cambiaría escribir ahí el CSV; con dos, qué cambia del primero al segundo. No escribe nada. Una línea por cambio, en palabras normales, y al final cuántos:
+Con un CSV, lee la ranura de la pedalera y dice qué cambiaría escribir ahí el CSV; con dos, qué cambia del primero al segundo. No escribe nada. Con `--keep CARPETA` además guarda la ranura tal como la leyó en esa carpeta, como un CSV con fecha, los cinco últimos de cada ranura, como hace el configurador antes de cada escritura para poder [deshacerla](03-the-configurator.md#la-cabecera-y-la-barra-de-menús). Una línea por cambio, en palabras normales, y al final cuántos:
 
 ```text
 Slot 1 holds "DEMO ALL". Writing my-config.csv to it changes:

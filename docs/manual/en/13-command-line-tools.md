@@ -41,7 +41,7 @@ It writes what the pedal holds into a CSV you can open in the configurator, incl
 .venv/bin/python python/Diff_Config.py old.csv new.csv
 ```
 
-Given one CSV, it reads the slot from the pedal and says what writing the CSV there would change; given two, what changes from the first to the second. Nothing is written. One line per change, in plain words, then how many:
+Given one CSV, it reads the slot from the pedal and says what writing the CSV there would change; given two, what changes from the first to the second. Nothing is written. With `--keep FOLDER` it also keeps the slot as read in that folder, as a dated CSV, the last five of each slot, as the configurator does before each write so it can be [undone](03-the-configurator.md#the-header-and-the-menu-bar). One line per change, in plain words, then how many:
 
 ```text
 Slot 1 holds "DEMO ALL". Writing my-config.csv to it changes:

@@ -260,6 +260,53 @@ class GuiTest(unittest.TestCase):
         self.assertIn("PowerOn_Settings", app._config_text())
         app.load_csv(CSVS[0])               # back as it was, for the other tests
 
+    def test_previous_versions_of_the_slots(self):
+        import shutil
+        import tempfile
+        from lib.configPacker import pack_config, pack_flash_image
+        from lib.configCsv import read_config_csv
+        from lib.slotHistory import keep
+        app = self.app
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder)
+        os.environ["MIDI_COMMANDER_HISTORY"] = folder
+        self.addCleanup(os.environ.pop, "MIDI_COMMANDER_HISTORY")
+        sections = read_config_csv(CSVS[0])
+        path = keep(2, pack_config(sections), pack_flash_image(sections))
+        self.assertEqual(os.path.dirname(path), folder)
+
+        # The write passes where to keep the slot
+        seen = []
+        app_run = app._run_tool
+        app._run_tool = lambda script, *a: seen.append(a) or __import__("subprocess").CompletedProcess([], 0, "x\n", "")
+        try:
+            app._changes_on_pedal("/tmp/a.csv")
+        finally:
+            app._run_tool = app_run
+        self.assertEqual(seen[0][1:3], ("--keep", folder))
+
+        flashed = []
+        app.flash_device = lambda: flashed.append(app.slot_selector.get())
+        self.addCleanup(lambda: (delattr(app, "flash_device"), app.slot_selector.set("Active")))
+        app.saved_text = app._config_text()
+        app.previous_versions()
+        app.update()
+        win = [w for w in app.winfo_children() if isinstance(w, __import__("customtkinter").CTkToplevel)][-1]
+        buttons = {b.cget("text"): b for b in self._all(win) if isinstance(b, __import__("customtkinter").CTkButton)}
+        self.assertIn("Write Back to Slot 3", buttons)
+        buttons["Write Back to Slot 3"].invoke()
+        app.update()
+        self.assertEqual(flashed, ["3"])
+        self.assertEqual(app.loaded_name, os.path.basename(path))
+        self.assertIsNone(app.current_csv_path)        # saving asks where: the kept file stays
+        app.load_csv(CSVS[0])
+
+    @classmethod
+    def _all(cls, widget):
+        for child in widget.winfo_children():
+            yield child
+            yield from cls._all(child)
+
     def test_a_song_saved_and_loaded(self):
         app = self.app
         app.load_csv(CSVS[0])

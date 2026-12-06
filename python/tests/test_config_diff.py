@@ -109,10 +109,10 @@ class ToolTest(unittest.TestCase):
         self.dir = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.dir)
 
-    def run_tool(self, *argv, slot=None):
-        args = types.SimpleNamespace(old=argv[0], new=argv[1] if len(argv) > 1 else None, slot=slot)
+    def run_tool(self, *argv, slot=None, keep=None):
+        args = types.SimpleNamespace(old=argv[0], new=argv[1] if len(argv) > 1 else None, slot=slot, keep=keep)
         out = io.StringIO()
-        with contextlib.redirect_stdout(out):
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
             code = Diff_Config.main(args)
         return code, out.getvalue().strip().splitlines()
 
@@ -141,8 +141,7 @@ class ToolTest(unittest.TestCase):
     def test_against_the_pedal(self):
         sections = demo()
         config, image = pack_config(sections), pack_flash_image(sections)
-        from lib.configDiff import image_sections
-        read = [(1, image_sections(config, image))]
+        read = [(1, (config, image))]
         original = Diff_Config._read_slot
         Diff_Config._read_slot = lambda slot: read[0]
         self.addCleanup(setattr, Diff_Config, "_read_slot", original)
@@ -156,6 +155,22 @@ class ToolTest(unittest.TestCase):
         read[0] = (2, None)
         code, lines = self.run_tool(DEMO)
         self.assertEqual((code, lines), (1, ["Slot 2 holds no configuration: writing puts all of it there."]))
+
+    def test_the_slot_is_kept_before_a_write(self):
+        sections = demo()
+        config, image = pack_config(sections), pack_flash_image(sections)
+        original = Diff_Config._read_slot
+        Diff_Config._read_slot = lambda slot: (3, (config, image))
+        self.addCleanup(setattr, Diff_Config, "_read_slot", original)
+        kept = os.path.join(self.dir, "kept")
+        path = self.copy("Skip_Same_PC,Y", "Skip_Same_PC,N")
+        code, lines = self.run_tool(path, keep=kept)
+        self.assertEqual(code, 1)
+        self.assertEqual(lines[1:], ["Global: Don't resend the same PC: on -> off", "1 change"])
+        from lib.slotHistory import versions
+        found = versions(kept)
+        self.assertEqual([(v["slot"], v["name"]) for v in found], [(2, "DEMO ALL")])
+        self.assertEqual(diff(config_sections(read_config_csv(found[0]["path"])), config_sections(demo())), [])
 
     def test_the_web_bridge_says_the_same(self):
         sections = demo()

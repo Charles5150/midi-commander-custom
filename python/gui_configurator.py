@@ -97,6 +97,7 @@ from lib import appFonts  # noqa: E402
 from lib import buttonWords as button_words  # noqa: E402
 from lib.firmwareUpdate import UpdateError, check_image  # noqa: E402
 from lib.slotIO import pack_sections  # noqa: E402
+from lib.slotHistory import KEEP, NAME as NAME_OF_KEPT, history_dir, versions  # noqa: E402
 import lib.channelPorts as channelPorts  # noqa: E402
 
 ctk.set_appearance_mode("System")
@@ -285,10 +286,11 @@ REFERENCE_CSVS = (DEFAULT_CSV, os.path.join(HERE, "MeloConfig_10_Cmds - RC-600.c
 
 
 def is_reference_csv(path):
-    """True for the demo, the sample and the templates that come with the tools."""
+    """True for the demo, the sample and the templates that come with the
+    tools, and for the previous versions of the slots kept before a write."""
     real = os.path.realpath(path)
     return (real in {os.path.realpath(p) for p in REFERENCE_CSVS}
-            or os.path.dirname(real) == os.path.realpath(TEMPLATES_DIR))
+            or os.path.dirname(real) in (os.path.realpath(TEMPLATES_DIR), os.path.realpath(history_dir())))
 
 # --- Value sets -------------------------------------------------------------
 # Shared with the web configurator: see lib/configSchema.py
@@ -2010,6 +2012,7 @@ class MidiCommanderGUI(ctk.CTk):
         pedal.add_separator()
         pedal.add_command(label="Back Up All Slots\u2026", command=self.backup_slots)
         pedal.add_command(label="Restore a Backup\u2026", command=self.restore_slots)
+        pedal.add_command(label="Previous Versions of the Slots\u2026", command=self.previous_versions)
         pedal.add_separator()
         pedal.add_command(label="Update Firmware\u2026", command=self.update_firmware)
         pedal.add_command(label="Banner Text\u2026", command=self.banner_text)
@@ -4324,7 +4327,8 @@ class MidiCommanderGUI(ctk.CTk):
         """What writing the CSV at ``path`` changes in the slot, read from the
         pedal: Diff_Config.py's lines, or why the pedal could not be read."""
         try:
-            p = self._run_tool("Diff_Config.py", path, *self._slot_args())
+            # The reading is kept, so the write can be undone (#214)
+            p = self._run_tool("Diff_Config.py", path, "--keep", history_dir(), *self._slot_args())
         except Exception as e:  # noqa: BLE001
             return f"Could not compare with the pedal: {e}"
         lines = p.stdout.strip().splitlines()
@@ -4420,6 +4424,63 @@ class MidiCommanderGUI(ctk.CTk):
             messagebox.showerror("Restore Error", detail[-1500:] or f"Exit code {p.returncode}")
             return
         messagebox.showinfo("Restore Complete", p.stdout.strip().splitlines()[-1])
+
+    def previous_versions(self):
+        """What the slots held before the last writes, as kept by each write:
+        open one, or write it back to its slot (#214)."""
+        found = versions()
+        win = ctk.CTkToplevel(self)
+        win.title("Previous Versions of the Slots")
+        win.transient(self)
+        ctk.CTkLabel(
+            win, font=FONT_SMALL, text_color=MUTED, justify="left", wraplength=520,
+            text=f"Before each write the configurator keeps what the slot held, the last {KEEP} "
+                 "of each slot. Write one back to undo a write, or open it to look first.",
+        ).pack(padx=16, pady=(14, 8), anchor="w")
+        rows = ctk.CTkScrollableFrame(win, width=520, height=min(320, 44 * max(1, len(found))),
+                                      fg_color=CARD_RAISED, corner_radius=10)
+        rows.pack(padx=16, pady=4, fill="both", expand=True)
+        rows.grid_columnconfigure(1, weight=1)
+        if not found:
+            ctk.CTkLabel(rows, text_color=MUTED, text="None yet: the first write to the pedal keeps one.").grid(
+                row=0, column=0, padx=10, pady=10, sticky="w")
+
+        def use(version, write):
+            if not self._may_discard("Previous Versions"):
+                return
+            win.destroy()
+            self.load_csv(version["path"])
+            if write:
+                self.slot_selector.set(CONFIG_SLOT_NAMES[version["slot"]])
+                self.flash_device()
+
+        for i, v in enumerate(found):
+            ctk.CTkLabel(rows, text=f"Slot {v['slot'] + 1}", font=FONT_HEADING).grid(
+                row=i, column=0, padx=(10, 8), pady=4, sticky="w")
+            ctk.CTkLabel(rows, text=f"{v['name'] or 'Unnamed'}   {v['when']:%d %b %Y, %H:%M}", anchor="w").grid(
+                row=i, column=1, pady=4, sticky="w")
+            ctk.CTkButton(rows, text="Open", width=70, fg_color=FIELD, hover_color=FIELD_HOVER,
+                          command=lambda v=v: use(v, False)).grid(row=i, column=2, padx=4, pady=4)
+            ctk.CTkButton(rows, text=f"Write Back to Slot {v['slot'] + 1}", width=150,
+                          command=lambda v=v: use(v, True)).grid(row=i, column=3, padx=(4, 10), pady=4)
+
+        buttons = ctk.CTkFrame(win, fg_color="transparent")
+        buttons.pack(padx=16, pady=(8, 14), fill="x")
+        ctk.CTkButton(buttons, text="Close", width=100, command=win.destroy).pack(side="right")
+
+        def show_folder():
+            folder = history_dir()
+            os.makedirs(folder, exist_ok=True)
+            if sys.platform == "darwin":
+                subprocess.Popen(["open", folder])
+            elif os.name == "nt":
+                os.startfile(folder)  # noqa: S606
+            else:
+                subprocess.Popen(["xdg-open", folder])
+
+        ctk.CTkButton(buttons, text="Show the Folder", width=130, fg_color=FIELD, hover_color=FIELD_HOVER,
+                      command=show_folder).pack(side="left")
+        win.grab_set()
 
     def update_firmware(self):
         path = filedialog.askopenfilename(
@@ -4540,6 +4601,9 @@ class MidiCommanderGUI(ctk.CTk):
         if self.current_csv_path:
             question = (f"Save the current settings to {os.path.basename(self.current_csv_path)} "
                         "and flash them?")
+        elif self.loaded_name and NAME_OF_KEPT.match(self.loaded_name):
+            question = ("Flash the current settings? They are not saved to a file: "
+                        f"{self.loaded_name} is a previous version of a slot and stays as it is.")
         else:
             question = ("Flash the current settings? They are not saved to a file: "
                         f"{self.loaded_name or 'this file'} comes with the tools and stays as it is.")

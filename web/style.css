@@ -474,6 +474,13 @@ dialog.dialog .community-devices { width: 100%; margin: 4px 0 8px; }
 .rig-head span:first-child { flex: 1 1 160px; }
 ul.changes { max-height: 40vh; overflow-y: auto; margin: 8px 0; padding-left: 20px; font-size: 13px; }
 ul.changes:empty { display: none; }
+dialog.previous-dialog { width: min(680px, 94vw); }
+ul.previous-list { list-style: none; margin: 8px 0; padding: 0; max-height: 50vh; overflow-y: auto; overflow-x: hidden; }
+li.previous { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+li.previous span { flex: 1; min-width: 0; }
+li.previous span small { display: block; color: var(--muted); }
+li.previous button { white-space: nowrap; }
+li.previous strong { min-width: 4em; }
 
 footer { color: var(--muted); font-size: 13px; padding: 0 24px 28px; }
 footer a { color: inherit; }

@@ -13,6 +13,7 @@ import sys
 from lib.configCsv import read_config_csv
 from lib.configDiff import config_sections, diff, image_sections
 from lib.midiDevice import CONFIG_SLOTS, DeviceNotFound, DeviceTimeout, MidiCommander
+from lib.slotHistory import keep
 from lib.slotIO import SlotError, read_image, select_slot
 
 
@@ -21,7 +22,8 @@ def _config(path):
 
 
 def _read_slot(slot):
-    """(slot number shown, sections or None when the slot is empty)."""
+    """(slot number shown, (data, image) as read_image gives them, or None
+    when the slot is empty)."""
     # Left open: closing the input now and then hangs in CoreMIDI, so the
     # process ends with os._exit and the system closes the ports
     dev = MidiCommander().__enter__()
@@ -29,8 +31,7 @@ def _read_slot(slot):
     target, _, valid = select_slot(dev, None if slot is None else slot - 1)
     if target not in valid:
         return target + 1, None
-    data, image = read_image(dev, version)
-    return target + 1, image_sections(data, image)
+    return target + 1, read_image(dev, version)
 
 
 def report(lines, empty_text):
@@ -51,16 +52,25 @@ def main(args: argparse.Namespace) -> int:
         return report(diff(old, new), "Nothing changes: both give the pedal the same configuration.")
 
     try:
-        slot, old = _read_slot(args.slot)
+        slot, read = _read_slot(args.slot)
     except DeviceNotFound as e:
         print(f"No matching MIDI device found: {e}")
         return 3
     except (DeviceTimeout, SlotError) as e:
         print(f"Could not read the pedal: {e}")
         return 3
-    if old is None:
+    if read is None:
         print(f"Slot {slot} holds no configuration: writing puts all of it there.")
         return 1
+    if getattr(args, "keep", None):
+        # On stderr: stdout is the changes, which the configurator shows
+        try:
+            kept = keep(slot - 1, *read, folder=args.keep)
+            print(f"Kept slot {slot} as {kept}" if kept else
+                  f"Slot {slot} is already kept as it is", file=sys.stderr)
+        except OSError as e:
+            print(f"Could not keep slot {slot}: {e}", file=sys.stderr)
+    old = image_sections(*read)
     name = next((r["Value"] for r in old["Global_Settings"] if r["Label"] == "ConfigName"), "")
     lines = diff(old, new)
     if not lines:
@@ -82,6 +92,12 @@ if __name__ == "__main__":
         type=int,
         choices=range(1, CONFIG_SLOTS + 1),
         help="With one CSV: the slot to compare with, 1-4. Defaults to the one the pedal is running.",
+    )
+    p.add_argument(
+        "--keep",
+        metavar="FOLDER",
+        help="With one CSV: keep the slot as the pedal holds it in FOLDER first, "
+        "as a dated CSV, so the write can be undone. A few are kept per slot.",
     )
     code = main(p.parse_args())
     sys.stdout.flush()

@@ -8,6 +8,9 @@ import { FULL, settingsOf, toMidi, checkSweep, calibrate, checkValues, median, t
 import { loadImage, flash, Dfu, DFU_FILTER, UpdateError } from "./dfu.js";
 import { Simulator } from "./sim.js";
 import { shareLink, linkedCsv } from "./share.js";
+import { History, IndexedStore, KEEP, fileName } from "./history.js";
+
+const history = new History(new IndexedStore());
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -652,6 +655,7 @@ function drawToolbar() {
   $("#btn-write").hidden = !state.pedal;     // nothing to write to: Connect the pedal is the action then
   $("#btn-read").disabled = !state.pedal || state.busy || !state.tools;
   $("#btn-backup").disabled = !state.pedal || state.busy || !state.tools;
+  $("#btn-previous").disabled = state.busy || !state.tools;
   $("#btn-open").disabled = !state.tools || state.busy;
   $("#btn-demo").disabled = !state.tools || state.busy;
   $("#btn-template").disabled = !state.tools || state.busy;
@@ -1790,7 +1794,51 @@ async function backupSlots() {
   }
 }
 
-async function writeToPedal() {
+// What a slot held, kept before it is written over (#214). Says why, if it
+// could not be kept; nothing stops the write for that
+async function keepSlot(slot, data, image) {
+  try {
+    const sections = state.tools.imageToSections(data, image);
+    const name = (sections.Global_Settings.rows.find((r) => r[0] === "ConfigName") || [, ""])[1].trim();
+    await history.keep(slot, name, state.tools.sectionsToCsv(sections));
+    return "";
+  } catch (e) {
+    console.warn("Could not keep the slot", e);
+    return e.message || String(e);
+  }
+}
+
+async function previousVersions() {
+  if (state.busy || !state.tools) return;
+  let found;
+  try { found = await history.versions(); } catch (e) { toast(`The previous versions could not be read: ${e.message}`, "error"); return; }
+  const dlg = h("dialog", { class: "dialog previous-dialog" });
+  const close = () => dlg.close();
+  const use = async (v, write) => {
+    close();
+    if (!(await confirmDiscard())) return;
+    try {
+      setConfig(state.tools.csvToSections(new TextEncoder().encode(v.csv)), fileName(v));
+    } catch (e) { toast(`That version could not be opened: ${e.message}`, "error"); return; }
+    if (write) await writeToPedal(v.slot);
+  };
+  const rows = found.map((v) => h("li", { class: "previous" },
+    h("strong", {}, `Slot ${v.slot + 1}`),
+    h("span", {}, v.name || "Unnamed", h("small", {}, new Date(v.when).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }))),
+    h("button", { onclick: () => use(v, false) }, "Open"),
+    h("button", { onclick: () => download(fileName(v), "\ufeff" + v.csv) }, "Download"),
+    h("button", { class: "primary", disabled: !state.pedal, title: state.pedal ? "" : "Connect the pedal first", onclick: () => use(v, true) }, `Write back to slot ${v.slot + 1}`)));
+  dlg.append(
+    h("h3", {}, "Previous versions of the slots"),
+    h("p", { class: "hint" }, `Before each write the configurator keeps what the slot held, the last ${KEEP} of each slot, in this browser. Write one back to undo a write, or open it to look first.`),
+    rows.length ? h("ul", { class: "previous-list" }, rows) : h("p", {}, "None yet: the first write to the pedal keeps one."),
+    h("div", { class: "dialog-buttons" }, h("button", { onclick: close }, "Close")));
+  dlg.addEventListener("close", () => dlg.remove());
+  document.body.append(dlg);
+  dlg.showModal();
+}
+
+async function writeToPedal(preset) {
   const problem = checkConfig();
   if (problem) { toast("Fix the configuration first: " + problem, "error"); return; }
   const edits = state.edits;
@@ -1798,12 +1846,14 @@ async function writeToPedal() {
   try { packed = state.tools.pack(state.config); } catch (e) { toast(e.message, "error"); return; }
   const pedal = state.pedal;
   const pick = slotChooser("Write to", true);
+  if (Number.isInteger(preset)) pick.sel.value = preset;
   const note = h("p", { class: "hint" }, "");
   const changes = h("ul", { class: "changes" });
   // One look at a time, and over before the write: each selects a slot. A
   // look is the whole slot read and compared, so a newer one stops it
   let looking = Promise.resolve();
   let lookId = 0;
+  let seen = null;      // the last slot read whole, kept before it is written over
   const look = async (id) => {
     const s = Number(pick.sel.value);
     changes.replaceChildren();
@@ -1816,6 +1866,7 @@ async function writeToPedal() {
       reading(0, 1);
       await pedal.useSlot(s);
       const { data, image } = await pedal.readImage(state.version, state.tools.sizes, reading);
+      seen = { slot: s, data, image };
       const lines = state.tools.changes(data, image, state.config);
       const name = String.fromCharCode(...data.slice(16, 32).map((b) => (b >= 32 && b < 127 ? b : 32))).trim();
       note.textContent = lines.length ? `It holds “${name}”. Writing changes ${lines.length === 1 ? "this" : `these ${lines.length} things`}:` : `It holds “${name}”, already exactly this configuration.`;
@@ -1836,6 +1887,16 @@ async function writeToPedal() {
   try {
     setBusy(`Writing slot ${slot + 1}`);
     await looking;
+    let notKept = "";
+    if (!state.slots || state.slots.valid.includes(slot)) {
+      if (!seen || seen.slot !== slot) {
+        const reading = (d, t) => setBusy(`Reading slot ${slot + 1} to keep it`, d, t);
+        await pedal.useSlot(slot);
+        seen = { slot, ...(await pedal.readImage(state.version, state.tools.sizes, reading)) };
+      }
+      notKept = await keepSlot(slot, seen.data, seen.image);
+      setBusy(`Writing slot ${slot + 1}`);
+    }
     await pedal.useSlot(slot);
     let warning = "";
     const log = (m) => { console.log(m); if (m === "Erasing the slot") erased = true; if (m.startsWith("WARNING: ")) warning = m.slice(9); };
@@ -1843,6 +1904,7 @@ async function writeToPedal() {
     setBusy("Restarting the pedal");
     state.dirty = state.edits !== edits || warning !== "";     // what changed during the write, or was left out, is not on the pedal
     pedal.reset();
+    if (notKept) warning = (warning ? warning + "; and " : "") + `what the slot held could not be kept (${notKept})`;
     toast(warning ? `Written to slot ${slot + 1}, but ${warning}` : `Written to slot ${slot + 1}; the pedal restarts`, warning ? "error" : undefined);
   } catch (e) {
     toast(erased ? `Writing failed: ${e.message}. The slot is incomplete: write it again.` : `Writing failed: ${e.message}. Nothing was changed.`, "error");
@@ -2349,6 +2411,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("#btn-share").addEventListener("click", shareConfig);
   $("#btn-write").addEventListener("click", writeToPedal);
   $("#btn-backup").addEventListener("click", backupSlots);
+  $("#btn-previous").addEventListener("click", previousVersions);
   // The File menu opens under its button, and closes once an item is chosen
   const menu = $("#file-menu"), menuButton = $("#btn-menu");
   menu.addEventListener("toggle", (e) => {
