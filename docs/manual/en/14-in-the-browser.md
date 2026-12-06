@@ -76,6 +76,10 @@ Every change is checked as it is made. When the configuration could not be packe
 
 The whole page works from the keyboard and with a screen reader: every field has a name, the tab, bank, button and press being edited are marked as the current one, and after a click or a change the focus stays where it was. Messages are read out as they appear.
 
+## Undo and redo
+
+**Undo** and **Redo**, under **Edit** in the **File** menu, take back the last change and put it back, with Cmd+Z and Cmd+Shift+Z (Ctrl+Z and Ctrl+Y on Windows and Linux): a field, a command, a combo or a setlist entry added or removed, a loaded song. A field being typed in counts as soon as you press them. What one action changes is one step, and the bank and button on show stay where they were. It goes back up to 100 changes; opening another configuration starts again, and saving does not, so undoing past a save brings **Unsaved changes** back.
+
 ## Saving and writing
 
 The **File** menu keeps a configuration, under **Keep**, and backs the pedal up; **Write to pedal** is beside it.

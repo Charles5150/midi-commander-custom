@@ -98,6 +98,7 @@ from lib import buttonWords as button_words  # noqa: E402
 from lib.firmwareUpdate import UpdateError, check_image  # noqa: E402
 from lib.slotIO import pack_sections  # noqa: E402
 from lib.slotHistory import KEEP, NAME as NAME_OF_KEPT, history_dir, versions  # noqa: E402
+from lib.undoHistory import Undo  # noqa: E402
 import lib.channelPorts as channelPorts  # noqa: E402
 
 ctk.set_appearance_mode("System")
@@ -1455,6 +1456,7 @@ class MidiCommanderGUI(ctk.CTk):
         self.current_csv_path = None  # where Save writes; None asks
         self.loaded_name = None       # the file shown, a reference file included
         self.saved_text = None        # the configuration as last loaded or saved
+        self.undo = Undo()            # the configuration after each change, as _config_text gives it
         self.live = None            # MidiCommander while the live pedal view is on
         self.pedal_supported = False  # the connected firmware answers PRESS_BUTTON/GET_STATE
         self.pedal_tick = 0
@@ -1655,6 +1657,8 @@ class MidiCommanderGUI(ctk.CTk):
         self.loaded_name = os.path.basename(path)
         self._show_file()
         self.saved_text = self._config_text()
+        self.undo.reset(self.saved_text)
+        self._show_undo()
 
     def _load(self, data):
         self.editing_row = None
@@ -2005,6 +2009,11 @@ class MidiCommanderGUI(ctk.CTk):
         file.add_separator()
         file.add_command(label="Print a Cheat Sheet\u2026", accelerator=f"{key}+P", command=self.cheat_sheet)
         bar.add_cascade(label="File", menu=file)
+        edit = tk.Menu(bar, tearoff=0)
+        edit.add_command(label="Undo", accelerator=f"{key}+Z", command=self.undo_change, state="disabled")
+        edit.add_command(label="Redo", accelerator=f"{key}+Shift+Z", command=self.redo_change, state="disabled")
+        bar.add_cascade(label="Edit", menu=edit)
+        self.edit_menu = edit
         pedal = tk.Menu(bar, tearoff=0)
         pedal.add_command(label="Read from the Pedal", accelerator=f"{key}+R", command=self.read_device)
         pedal.add_command(label="Write to Pedal", accelerator=f"{key}+W" if sys.platform != "darwin" else f"{key}+Shift+W",
@@ -2022,17 +2031,78 @@ class MidiCommanderGUI(ctk.CTk):
         for keys, command in ((f"<{mod}-o>", self.load_csv), (f"<{mod}-s>", self.save_csv),
                               (f"<{mod}-S>", self.save_csv_as), (f"<{mod}-p>", self.cheat_sheet),
                               (f"<{mod}-r>", self.read_device),
-                              (f"<{mod}-W>" if sys.platform == "darwin" else f"<{mod}-w>", self.flash_device)):
+                              (f"<{mod}-W>" if sys.platform == "darwin" else f"<{mod}-w>", self.flash_device),
+                              (f"<{mod}-z>", self.undo_change), (f"<{mod}-Z>", self.redo_change),
+                              *(() if sys.platform == "darwin" else ((f"<{mod}-y>", self.redo_change),))):
             self.bind_all(keys, lambda _e, c=command: (c(), "break")[1])
 
     def _watch_unsaved(self):
-        """Unsaved changes in the header, looked at every second or so."""
+        """Unsaved changes in the header, looked at every second or so; each
+        change seen is a step to undo."""
         try:
             if self.winfo_exists():
-                self.lbl_state.configure(text="Unsaved changes" if self._unsaved() else "")
+                self._note_change()
                 self.after(1200, self._watch_unsaved)
         except tk.TclError:
             pass
+
+    def _note_change(self):
+        text = self._config_text()
+        if text is not None and self.undo.current is not None:
+            self.undo.note(text)
+        self.lbl_state.configure(
+            text="Unsaved changes" if self.saved_text is not None and text != self.saved_text else "")
+        self._show_undo()
+
+    def _show_undo(self):
+        if getattr(self, "edit_menu", None) is not None:
+            self.edit_menu.entryconfigure("Undo", state="normal" if self.undo.can_undo else "disabled")
+            self.edit_menu.entryconfigure("Redo", state="normal" if self.undo.can_redo else "disabled")
+
+    # --- Undo and redo (#210) ----------------------------------------------------
+    def undo_change(self):
+        self._undo_redo(back=True)
+
+    def redo_change(self):
+        self._undo_redo(back=False)
+
+    def _undo_redo(self, back):
+        """The configuration as it was before the last change, or after the
+        one undone, with the same bank, button and page on show."""
+        if self.df_global is None or self.undo.current is None:
+            return
+        self._note_change()     # what was typed a moment ago counts first
+        text = self.undo.undo() if back else self.undo.redo()
+        if text is None:
+            self.bell()
+            return
+        self._restore_text(text)
+        self._note_change()
+
+    def _restore_text(self, text):
+        bank = self.bank_selector.get()
+        button = self.editing_button[1] if self.editing_button is not None else None
+        page = self.tabview.get()
+        fd, tmp = tempfile.mkstemp(suffix=".csv")
+        os.close(fd)
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write(text)
+            self._load(read_config_csv(tmp))
+        finally:
+            os.remove(tmp)
+        self.bank_selector.set(bank)
+        self.on_bank_change(bank)
+        if button is not None:
+            rows = self.df_buttons[(self.df_buttons["Bank_Number"].map(clean) == clean(bank))
+                                   & (self.df_buttons["Button_Identifier"].map(clean).str.upper() == button)]
+            if len(rows):
+                self.load_button_commands(rows.index[0], button)
+        self.tabview.set(page)
+        # As loaded, written the way it is saved: the step it is, not a new one
+        now = self._config_text()
+        if now is not None:
+            self.undo.current = now
 
     def _show_file(self):
         if hasattr(self, "lbl_file"):
@@ -2479,6 +2549,8 @@ class MidiCommanderGUI(ctk.CTk):
         self._show_file()
         # A template as it comes is saved; a rig made of it is new
         self.saved_text = self._config_text() if one else ""
+        self.undo.reset(self._config_text())
+        self._show_undo()
         if show:
             messagebox.showinfo("Your Rig", "Set up on the devices:\n"
                                 + "".join(f"\n\u2022 {n[0].upper()}{n[1:]}." for n in notes))

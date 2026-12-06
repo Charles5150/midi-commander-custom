@@ -181,6 +181,7 @@ header.top {
 .menu-group > span { color: var(--muted); font-size: 12px; padding: 4px 10px 2px; }
 .menu button { border: 0; background: none; text-align: left; border-radius: 5px; padding: 7px 10px; min-height: 0; }
 .menu button:hover:not(:disabled), .menu button:focus-visible { background: var(--accent-soft); outline: none; }
+.menu button kbd { float: right; margin-left: 24px; font: inherit; color: var(--muted); }
 
 #busy {
   display: flex;

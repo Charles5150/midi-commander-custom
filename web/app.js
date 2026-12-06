@@ -9,6 +9,7 @@ import { loadImage, flash, Dfu, DFU_FILTER, UpdateError } from "./dfu.js";
 import { Simulator } from "./sim.js";
 import { shareLink, linkedCsv } from "./share.js";
 import { History, IndexedStore, KEEP, fileName } from "./history.js";
+import { Undo } from "./undo.js";
 
 const history = new History(new IndexedStore());
 
@@ -34,6 +35,7 @@ const state = {
   config: null,        // sections: {name: {columns, rows}}
   fileName: "",
   dirty: false,
+  clean: null,         // the configuration as last opened, saved or written, as undo keeps it
   edits: 0,            // counts the changes, so a write knows if more came while it ran
   bank: 0,
   button: "1",
@@ -215,9 +217,26 @@ function configName() {
 }
 
 let checkTimer = null;
+const undo = new Undo();
+const snapshot = () => JSON.stringify(state.config);
+
+// What one action changes is one step: the steps of an action are noted
+// together once it is done
+let noting = null;
+function noteChange() {
+  clearTimeout(noting);
+  noting = null;
+  if (state.config) undo.note(snapshot());
+}
+
 function changed() {
+  if (!noting) noting = setTimeout(() => { noteChange(); renderToolbar(); });
   state.dirty = true;
   state.edits++;
+  afterChange();
+}
+
+function afterChange() {
   renderToolbar();
   clearTimeout(checkTimer);
   checkTimer = setTimeout(() => { checkConfig(); buttonSays(); }, 350);
@@ -260,6 +279,10 @@ function checkConfig() {
 function setConfig(sections, fileName) {
   state.config = sections;
   state.fileName = fileName;
+  clearTimeout(noting);
+  noting = null;
+  undo.reset(snapshot());
+  state.clean = undo.current;
   state.dirty = false;
   state.bank = 0;
   state.button = "1";
@@ -268,6 +291,22 @@ function setConfig(sections, fileName) {
   if (state.tab === "welcome") state.tab = "banks";
   render();
   checkConfig();
+}
+
+// Undo and redo (#210): the configuration goes back, and the editors show it
+// where they were
+function undoRedo(back) {
+  if (!state.config || state.busy) return;
+  const active = document.activeElement;
+  if (active && active.matches("input, select, textarea")) active.blur();     // a field being typed in counts first
+  noteChange();
+  const snap = back ? undo.undo() : undo.redo();
+  if (snap === null) return;
+  state.config = JSON.parse(snap);
+  state.dirty = snap !== state.clean;
+  state.edits++;
+  render();
+  afterChange();
 }
 
 async function confirmDiscard() {
@@ -659,6 +698,8 @@ function drawToolbar() {
   $("#btn-open").disabled = !state.tools || state.busy;
   $("#btn-demo").disabled = !state.tools || state.busy;
   $("#btn-template").disabled = !state.tools || state.busy;
+  $("#btn-undo").disabled = !state.config || state.busy || !undo.canUndo;
+  $("#btn-redo").disabled = !state.config || state.busy || !undo.canRedo;
   // The start page's own buttons, as the toolbar's
   const start = { "start-read": $("#btn-read").disabled, "start-open": $("#btn-open").disabled, "start-demo": $("#btn-demo").disabled, "start-template": $("#btn-template").disabled };
   for (const [id, off] of Object.entries(start)) { const b = document.getElementById(id); if (b) b.disabled = off; }
@@ -1497,6 +1538,7 @@ async function openTemplate() {
     const rig = state.tools.buildRig(parts);
     setConfig(rig.sections, "");
     state.dirty = parts.length > 1 || parts[0].channel !== "1";
+    if (state.dirty) state.clean = null;
     renderToolbar();
     await confirmDialog(parts.length > 1 ? "Your rig" : `The ${titles[parts[0].template]} template`, [
       h("p", {}, "Set up on the devices:"),
@@ -1513,6 +1555,8 @@ function saveCsv() {
   download(name, "﻿" + state.tools.sectionsToCsv(state.config));
   state.fileName = name;
   state.dirty = false;
+  noteChange();
+  state.clean = undo.current;
   renderToolbar();
 }
 
@@ -1903,6 +1947,7 @@ async function writeToPedal(preset) {
     await pedal.writeImage(state.version, packed.config, packed.image, log, (d, t) => setBusy(`Writing slot ${slot + 1}`, d, t), state.tools.sizes.ext2Offset);
     setBusy("Restarting the pedal");
     state.dirty = state.edits !== edits || warning !== "";     // what changed during the write, or was left out, is not on the pedal
+    if (!state.dirty) { noteChange(); state.clean = undo.current; }
     pedal.reset();
     if (notKept) warning = (warning ? warning + "; and " : "") + `what the slot held could not be kept (${notKept})`;
     toast(warning ? `Written to slot ${slot + 1}, but ${warning}` : `Written to slot ${slot + 1}; the pedal restarts`, warning ? "error" : undefined);
@@ -2412,6 +2457,19 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("#btn-write").addEventListener("click", writeToPedal);
   $("#btn-backup").addEventListener("click", backupSlots);
   $("#btn-previous").addEventListener("click", previousVersions);
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  $("#btn-undo kbd").textContent = mac ? "⌘Z" : "Ctrl+Z";
+  $("#btn-redo kbd").textContent = mac ? "⇧⌘Z" : "Ctrl+Y";
+  $("#btn-undo").addEventListener("click", () => undoRedo(true));
+  $("#btn-redo").addEventListener("click", () => undoRedo(false));
+  // Cmd/Ctrl+Z undoes, with Shift (or Ctrl+Y) it redoes
+  document.addEventListener("keydown", (e) => {
+    if (!(e.metaKey || e.ctrlKey) || e.altKey || document.querySelector("dialog[open]")) return;
+    const k = e.key.toLowerCase();
+    if (k !== "z" && !(k === "y" && e.ctrlKey && !e.metaKey)) return;
+    e.preventDefault();
+    undoRedo(k === "z" && !e.shiftKey);
+  });
   // The File menu opens under its button, and closes once an item is chosen
   const menu = $("#file-menu"), menuButton = $("#btn-menu");
   menu.addEventListener("toggle", (e) => {

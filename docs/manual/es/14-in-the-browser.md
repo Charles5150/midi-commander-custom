@@ -76,6 +76,10 @@ Cada cambio se comprueba al hacerlo. Si la configuración no se puede empaquetar
 
 Toda la página funciona con el teclado y con un lector de pantalla: cada campo tiene nombre, la pestaña, el banco, el botón y la pulsación que se editan van marcados como los actuales, y tras un clic o un cambio el foco se queda donde estaba. Los mensajes se leen en voz alta al aparecer.
 
+## Deshacer y rehacer
+
+**Undo** y **Redo**, en **Edit** dentro del menú **File**, deshacen el último cambio y lo rehacen, con Cmd+Z y Cmd+Shift+Z (Ctrl+Z y Ctrl+Y en Windows y Linux): un campo, un comando, un combo o una entrada del setlist añadidos o quitados, una canción cargada. Un campo que se está escribiendo cuenta en cuanto los pulsas. Lo que cambia una sola acción es un solo paso, y el banco y el botón que se ven se quedan donde estaban. Deshace hasta 100 cambios; abrir otra configuración empieza de nuevo, y guardar no, así que deshacer más allá de un guardado vuelve a mostrar **Unsaved changes**.
+
 ## Guardar y escribir
 
 El menú **File** guarda una configuración, en **Keep**, y hace copia de la pedalera; **Write to pedal** está a su lado.

@@ -62,7 +62,7 @@ class GuiTest(unittest.TestCase):
         self.assertEqual(app.tabview.get(), "Monitor")
         menus = [app.menubar.entrycget(i, "label") for i in range(app.menubar.index("end") + 1)
                  if app.menubar.type(i) == "cascade"]
-        self.assertEqual(menus, ["File", "Pedal"])
+        self.assertEqual(menus, ["File", "Edit", "Pedal"])
         # The Play tabs are a dark stage, and leaving them brings the desk back
         self.assertTrue(app.stage_on)
         app._show_section("Settings")
@@ -202,6 +202,36 @@ class GuiTest(unittest.TestCase):
         with open(page, encoding="utf-8") as f:
             self.assertIn("HX Stomp: Snapshot 1", f.read())
         os.remove(page)
+
+    def test_undo_and_redo(self):
+        app = self.app
+        app.load_csv(CSVS[0])
+        app.update()
+        self.assertFalse(app.undo.can_undo)
+        app.bank_selector.set("2")
+        app.on_bank_change("2")
+        row = app.df_buttons.index[(app.df_buttons["Bank_Number"].map(str).str.strip() == "2")
+                                   & (app.df_buttons["Button_Identifier"].map(str).str.strip() == "B")][0]
+        app.load_button_commands(row, "B")
+        large = app.bank_widgets[0][0]
+        before = large.get()
+        large.delete(0, "end")
+        large.insert(0, "UNDO")
+        app._note_change()                  # as the watch every second does
+        self.assertTrue(app.undo.can_undo)
+        self.assertEqual(app.lbl_state.cget("text"), "Unsaved changes")
+        app.undo_change()
+        self.assertEqual(app.bank_widgets[0][0].get(), before)
+        self.assertEqual(app.lbl_state.cget("text"), "")
+        self.assertEqual(app.bank_selector.get(), "2")          # where it was
+        self.assertEqual(app.editing_button[1], "B")
+        self.assertEqual(app.edit_menu.entrycget("Redo", "state"), "normal")
+        app.redo_change()
+        self.assertEqual(app.bank_widgets[0][0].get(), "UNDO")
+        app._note_change()
+        self.assertFalse(app.undo.can_redo)     # the redone step is no new change
+        app.load_csv(CSVS[0])               # back as it was, for the other tests
+        self.assertFalse(app.undo.can_undo)
 
     def test_a_pedal_in_zones(self):
         app = self.app

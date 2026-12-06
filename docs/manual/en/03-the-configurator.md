@@ -10,7 +10,7 @@ The configurator, `python/gui_configurator.py`, is where a configuration is buil
 
 <img src="../../images/gui_workflow.png" width="500">
 
-At the top is the header: the name of the open file, **Unsaved changes** beside it while there are, and on the right the pedal's **Slot**, **Read from the pedal** and **Write to pedal**. The rest of what the configurator does with files and with the pedal is in the menu bar, **File** and **Pedal**. Under the header the tabs are in three groups, as in [the browser](14-in-the-browser.md#the-page): **Edit**, what the switches do (Buttons, Banks, Bank Enter, Bank Switch, Combos, Setlist and Expression); **Settings**, how the pedal behaves (Global, SysEx, MIDI Map and Presets); and **Play**, the pedal on the screen (Virtual Pedal and Monitor), which turns the window into a dark stage to be read from a stand. Each group comes back on the tab last open in it. This chapter takes the tabs in the order a configuration is usually built. Each tab starts with a one line summary; the **?** next to it opens the details.
+At the top is the header: the name of the open file, **Unsaved changes** beside it while there are, and on the right the pedal's **Slot**, **Read from the pedal** and **Write to pedal**. The rest of what the configurator does with files and with the pedal is in the menu bar, **File**, **Edit** and **Pedal**. Under the header the tabs are in three groups, as in [the browser](14-in-the-browser.md#the-page): **Edit**, what the switches do (Buttons, Banks, Bank Enter, Bank Switch, Combos, Setlist and Expression); **Settings**, how the pedal behaves (Global, SysEx, MIDI Map and Presets); and **Play**, the pedal on the screen (Virtual Pedal and Monitor), which turns the window into a dark stage to be read from a stand. Each group comes back on the tab last open in it. This chapter takes the tabs in the order a configuration is usually built. Each tab starts with a one line summary; the **?** next to it opens the details.
 
 The window is light, or dark when the computer is set to dark, in IBM Plex Sans, the fonts coming with the tools.
 
@@ -26,6 +26,10 @@ The shortcuts are given as on macOS; on Windows and Linux Ctrl takes the place o
 - The demo, the sample and the [templates](11-devices.md) come with the tools and are never overwritten: opened, they are a starting point, and the first **Save** asks where to keep your copy.
 - Opening another file or closing the configurator with changes not saved asks first.
 - **Print a Cheat Sheet…** (Cmd+P) opens the configuration in the browser as a page to print, for the floor, the band or the tech: one block per bank in use with its eight switches laid out as on the pedal, their labels and what each press sends in words, with a known device's own names (`HX Stomp: Snapshot 1`); then the setlist in its order with each song's tempo, the expression pedals, the bank switches and the combinations. The browser's **Print** makes paper or a PDF of it. It shows the settings as they are now, saved or not, and a configuration with a mistake makes none. See [Cheat_Sheet](13-command-line-tools.md#cheat_sheet-a-page-to-print).
+
+**Edit**
+
+- **Undo** (Cmd+Z) takes back the last change, and **Redo** (Cmd+Shift+Z; Ctrl+Z and Ctrl+Y on Windows and Linux) puts it back: a field, a command, a pasted or moved bank, a loaded song. The configurator looks for changes every second or so, so what is typed in that time is one step. The bank, the button and the tab on show stay where they were. It goes back up to 100 changes; opening another file starts again, and saving does not, so undoing past a save brings **Unsaved changes** back.
 
 **Pedal**, and the header
 
