@@ -49,6 +49,8 @@ GENERATORS = {
     "make_sonicake_template": os.path.join("templates", "Sonicake_Pocket_Master.csv"),
     "make_jam_momentary_template": os.path.join("templates", "Jam_Momentary.csv"),
     "make_mackie_control_template": os.path.join("templates", "Mackie_Control.csv"),
+    "make_page_turner_template": os.path.join("templates", "Page_Turner.csv"),
+    "make_zoom_template": os.path.join("templates", "Zoom.csv"),
 }
 
 

@@ -2711,3 +2711,24 @@ test("the Mackie Control template: a button pressed and let go as on the surface
   usb();
   assert.deepEqual(press(0), [["USB 90 54 7f", "USB 90 5b 7f"], ["USB 80 54 00", "USB 80 5b 00"]]);
 });
+
+test("the page turner and Zoom templates: keys tapped once with the foot left down, Space held for push-to-talk", async () => {
+  const keys = (mods, key) => `keys 01 ${hex([mods, 0, key, 0, 0, 0, 0, 0])}`;
+  const up = keys(0, 0);
+  const hold = (sim, seen, id) => { sim.footswitch(id, true); sim.run(500); const down = seen.splice(0); sim.footswitch(id, false); sim.run(300); return [down, seen.splice(0)]; };
+
+  const page = simWithDemo(await flashWith(packDemo("d = read_config_csv('templates/Page_Turner.csv')")));
+  let seen = watch(page);
+  assert.deepEqual(hold(page, seen, 1), [[keys(0, 0x4f), up], []], "PG+: Right, let go after 50 ms though the foot stays down");
+  assert.deepEqual(hold(page, seen, 0), [[keys(0, 0x50), up], []], "PG-: Left");
+  assert.deepEqual(hold(page, seen, 3), [[keys(0, 0x3b), up], []], "SNG+: F2, for the app to learn");
+
+  const zoom = simWithDemo(await flashWith(packDemo("d = read_config_csv('templates/Zoom.csv')")));
+  seen = watch(zoom);
+  assert.deepEqual(hold(zoom, seen, 0), [[keys(0x0a, 0x04), up], []], "MUTE on macOS: Cmd+Shift+A");
+  assert.deepEqual(hold(zoom, seen, 2), [[keys(0x04, 0x1c), up], []], "HAND: Option+Y");
+  assert.deepEqual(hold(zoom, seen, 4), [[keys(0, 0x2c)], [up]], "TALK: Space held as long as the foot");
+  tap(zoom, 9);
+  seen.splice(0);
+  assert.deepEqual(hold(zoom, seen, 0), [[keys(0x04, 0x04), up], []], "MUTE on Windows: Alt+A");
+});

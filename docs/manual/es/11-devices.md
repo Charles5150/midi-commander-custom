@@ -6,7 +6,7 @@ La pedalera habla con un ordenador por USB y con el resto de tu equipo por su to
 
 ![Por dónde entra y sale el MIDI](../images/midi-routes-es.svg)
 
-Hay configuraciones listas en `python/templates/` que ponen los controles principales de un equipo bajo tus pies sin tener que configurar nada, o casi nada, en el equipo: el [Fractal FM3](#plantilla-para-fractal-audio-fm3), las Line 6 [HX Stomp](#plantilla-para-line-6-hx-stomp), [Helix](#plantilla-para-line-6-helix), [Helix Stadium](#plantilla-para-line-6-helix-stadium) y [POD Go](#plantilla-para-line-6-pod-go), los Neural DSP [Quad Cortex](#plantilla-para-neural-dsp-quad-cortex) y [Nano Cortex](#plantilla-para-neural-dsp-nano-cortex), el [Eventide H90](#plantilla-para-eventide-h90), los Strymon [TimeLine](#timeline), [BigSky](#bigsky), [Volante](#volante) e [Iridium](#iridium), los Meris [Enzo X, LVX y MercuryX](#plantillas-para-meris), el [Hotone Ampero II](#plantilla-para-hotone-ampero-ii), las IK Multimedia [TONEX Pedal y TONEX Board](#plantillas-para-ik-multimedia-tonex), la [Valeton GP-200](#plantilla-para-valeton-gp-200), la [Sonicake Pocket Master y Smart Box](#plantilla-para-sonicake-pocket-master-y-smart-box), la [Boss RC-600](#plantilla-para-boss-rc-600) y el [Kemper Player](#plantilla-para-kemper-profiler-player), y en el ordenador [MainStage](#apple-mainstage), [Gig Performer](#gig-performer), [Cantabile](#cantabile), [Ableton Live](#ableton-live) y cualquier DAW que acepte un [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig); y, para ningún aparato en concreto, [diez pulsadores momentáneos](#diez-pulsadores-momentáneos). Para usar una, ábrela con **Open a CSV File…** en el configurador y pulsa **Write to pedal**, o desde un terminal:
+Hay configuraciones listas en `python/templates/` que ponen los controles principales de un equipo bajo tus pies sin tener que configurar nada, o casi nada, en el equipo: el [Fractal FM3](#plantilla-para-fractal-audio-fm3), las Line 6 [HX Stomp](#plantilla-para-line-6-hx-stomp), [Helix](#plantilla-para-line-6-helix), [Helix Stadium](#plantilla-para-line-6-helix-stadium) y [POD Go](#plantilla-para-line-6-pod-go), los Neural DSP [Quad Cortex](#plantilla-para-neural-dsp-quad-cortex) y [Nano Cortex](#plantilla-para-neural-dsp-nano-cortex), el [Eventide H90](#plantilla-para-eventide-h90), los Strymon [TimeLine](#timeline), [BigSky](#bigsky), [Volante](#volante) e [Iridium](#iridium), los Meris [Enzo X, LVX y MercuryX](#plantillas-para-meris), el [Hotone Ampero II](#plantilla-para-hotone-ampero-ii), las IK Multimedia [TONEX Pedal y TONEX Board](#plantillas-para-ik-multimedia-tonex), la [Valeton GP-200](#plantilla-para-valeton-gp-200), la [Sonicake Pocket Master y Smart Box](#plantilla-para-sonicake-pocket-master-y-smart-box), la [Boss RC-600](#plantilla-para-boss-rc-600) y el [Kemper Player](#plantilla-para-kemper-profiler-player), y en el ordenador [MainStage](#apple-mainstage), [Gig Performer](#gig-performer), [Cantabile](#cantabile), [Ableton Live](#ableton-live) y cualquier DAW que acepte un [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig); un [pasapáginas](#pasar-página-forscore-onsong-mobilesheets) para forScore, OnSong y MobileSheets y [Zoom](#zoom) para videollamadas, como teclado USB; y, para ningún aparato en concreto, [diez pulsadores momentáneos](#diez-pulsadores-momentáneos). Para usar una, ábrela con **Open a CSV File…** en el configurador y pulsa **Write to pedal**, o desde un terminal:
 
 ```bash
 .venv/bin/python python/CSV_to_Flash.py python/templates/FM3.csv
@@ -576,6 +576,37 @@ Los botones de marcadores pulsan dos botones del Mackie a la vez, como en la sup
 </details>
 
 Probada en la pedalera y en la simulada: las notas de cada pisada y de cada suelta, las dos de los botones de marcadores a la vez, y los LED encendidos y apagados por notas enviadas desde el ordenador como las envía una DAW. Todavía no probada con una DAW de verdad. La hace `python/make_mackie_control_template.py`.
+
+## Pasar página y videollamadas
+
+Dos plantillas que no necesitan MIDI: la pedalera teclea como lo haría un teclado USB, así que funcionan con un iPad, un Mac o un ordenador con Windows y con cualquier app que acepte un teclado. Las teclas van a la app que está delante. Cada tecla es un toque de 50 ms (`Duration` 5), así que un pie apoyado en un pulsador pasa una página, no una tras otra; solo el pulsar para hablar de Zoom se mantiene mientras el pie lo pisa. Las dos son configuraciones completas, que quedan fuera de [Tu equipo](#tu-equipo-varios-aparatos-a-la-vez).
+
+### Pasar página: forScore, OnSong, MobileSheets
+
+**`python/templates/Page_Turner.csv`** pasa las páginas de una partitura o de una hoja de acordes con los pies.
+
+| Bancos | Botones |
+|---|---|
+| 0, `PAGE` | 1 y 2 la página anterior y la siguiente (← →), 3 y 4 la canción anterior y la siguiente del repertorio (F1, F2), A y B arriba y abajo (↑ ↓), C empezar / parar el autoscroll (F3), D el metrónomo (F4) |
+
+Las flechas pasan página en forScore sin configurar nada: [por defecto](https://forscore.co/?p=1641) pasa páginas con las flechas, Espacio, Return y Re Pág / Av Pág. F1–F4 no escriben nada ni hacen nada hasta que una app sabe para qué son, así que asígnalas una vez:
+
+- **forScore**: Tools > Settings > **Page Turners & Shortcuts**, elige la acción y pisa el pulsador.
+- **MobileSheets**: Settings > Touch & Pedal Settings > **Pedal Actions**: toca **Keys**, pisa el pulsador y elige la acción, como Go to Next Song o Start or Stop automatic scrolling. Haz lo mismo con las flechas si todavía no pasan página.
+- **OnSong**: sus ajustes de pedal dan una acción a cada tecla; las flechas recorren la canción y el repertorio.
+
+### Zoom
+
+**`python/templates/Zoom.csv`** pone una videollamada bajo los pies, con los [atajos del propio Zoom](https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0067050). macOS y Windows usan atajos distintos, así que hay un banco para cada uno: elige el tuyo con Bank Up y Bank Down.
+
+| Bancos | Botones |
+|---|---|
+| 0, `ZOOM` macOS | 1 silenciar / activar el micro (Cmd+Shift+A), 2 encender / apagar el vídeo (Cmd+Shift+V), 3 levantar / bajar la mano (Option+Y), 4 compartir pantalla (Cmd+Shift+S), A pulsar para hablar (Espacio, mantenido), B el chat (Cmd+Shift+H), C y D bajar y subir el volumen del ordenador |
+| 1, `ZOOM` Windows | 1 silenciar / activar el micro (Alt+A), 2 el vídeo (Alt+V), 3 la mano (Alt+Y), 4 compartir pantalla (Alt+S), A pulsar para hablar (Espacio, mantenido), B el chat (Alt+H), C y D el volumen |
+
+Zoom responde a estos atajos mientras la ventana de la reunión está delante. Para que funcionen desde cualquier app, marca **Enable Global Shortcut** junto a cada uno en Settings > Keyboard Shortcuts de Zoom. Pulsar para hablar te activa el micro mientras mantienes A, con Zoom silenciado; Zoom lo da para macOS y, con su ajuste activado, para la app web. En Windows, compartir pantalla con Alt+S necesita que la barra de la reunión tenga el foco, como avisa Zoom.
+
+Probadas en la pedalera simulada: cada tecla con sus modificadores, un toque soltado a los 50 ms con el pie todavía pisando, y Espacio mantenido hasta que se levanta el pie. Todavía no probadas con las apps. Las hacen `python/make_page_turner_template.py` y `python/make_zoom_template.py`.
 
 ## Kemper en las dos direcciones
 

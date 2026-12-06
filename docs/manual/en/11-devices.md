@@ -6,7 +6,7 @@ The pedal talks to a computer over USB and to the rest of your gear through its 
 
 ![Where MIDI goes in and out](../images/midi-routes-en.svg)
 
-Ready-made configurations under `python/templates/` put a device's main controls under your feet with nothing, or next to nothing, to set up on the device: the [Fractal FM3](#fractal-audio-fm3-template), the Line 6 [HX Stomp](#line-6-hx-stomp-template), [Helix](#line-6-helix-template), [Helix Stadium](#line-6-helix-stadium-template) and [POD Go](#line-6-pod-go-template), the Neural DSP [Quad Cortex](#neural-dsp-quad-cortex-template) and [Nano Cortex](#neural-dsp-nano-cortex-template), the [Eventide H90](#eventide-h90-template), the Strymon [TimeLine](#timeline), [BigSky](#bigsky), [Volante](#volante) and [Iridium](#iridium), the Meris [Enzo X, LVX and MercuryX](#meris-templates), the [Hotone Ampero II](#hotone-ampero-ii-template), the IK Multimedia [TONEX Pedal and TONEX Board](#ik-multimedia-tonex-templates), the [Valeton GP-200](#valeton-gp-200-template), the [Sonicake Pocket Master and Smart Box](#sonicake-pocket-master-and-smart-box-template), the [Boss RC-600](#boss-rc-600-template) and the [Kemper Player](#kemper-profiler-player-template), and on the computer [MainStage](#apple-mainstage), [Gig Performer](#gig-performer), [Cantabile](#cantabile), [Ableton Live](#ableton-live) and any DAW that takes a [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig); and, for no device in particular, [ten momentary switches](#ten-momentary-switches). To use one, open it with **Open a CSV File…** in the configurator and press **Write to pedal**, or from a terminal:
+Ready-made configurations under `python/templates/` put a device's main controls under your feet with nothing, or next to nothing, to set up on the device: the [Fractal FM3](#fractal-audio-fm3-template), the Line 6 [HX Stomp](#line-6-hx-stomp-template), [Helix](#line-6-helix-template), [Helix Stadium](#line-6-helix-stadium-template) and [POD Go](#line-6-pod-go-template), the Neural DSP [Quad Cortex](#neural-dsp-quad-cortex-template) and [Nano Cortex](#neural-dsp-nano-cortex-template), the [Eventide H90](#eventide-h90-template), the Strymon [TimeLine](#timeline), [BigSky](#bigsky), [Volante](#volante) and [Iridium](#iridium), the Meris [Enzo X, LVX and MercuryX](#meris-templates), the [Hotone Ampero II](#hotone-ampero-ii-template), the IK Multimedia [TONEX Pedal and TONEX Board](#ik-multimedia-tonex-templates), the [Valeton GP-200](#valeton-gp-200-template), the [Sonicake Pocket Master and Smart Box](#sonicake-pocket-master-and-smart-box-template), the [Boss RC-600](#boss-rc-600-template) and the [Kemper Player](#kemper-profiler-player-template), and on the computer [MainStage](#apple-mainstage), [Gig Performer](#gig-performer), [Cantabile](#cantabile), [Ableton Live](#ableton-live) and any DAW that takes a [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig); a [page turner](#page-turner-forscore-onsong-mobilesheets) for forScore, OnSong and MobileSheets and [Zoom](#zoom) for video calls, as a USB keyboard; and, for no device in particular, [ten momentary switches](#ten-momentary-switches). To use one, open it with **Open a CSV File…** in the configurator and press **Write to pedal**, or from a terminal:
 
 ```bash
 .venv/bin/python python/CSV_to_Flash.py python/templates/FM3.csv
@@ -576,6 +576,37 @@ The marker buttons press two Mackie buttons at once, as on the surface: Marker h
 </details>
 
 Tried on the pedal and the simulated pedal: the notes of each press and release, the two of the marker buttons together, and the LEDs lit and darkened by notes sent from the computer as a DAW sends them. Not yet tried with a DAW itself. Made by `python/make_mackie_control_template.py`.
+
+## Turning pages and video calls
+
+Two templates that need no MIDI at all: the pedal types keys as a USB keyboard would, so they work with an iPad, a Mac or a Windows computer and any app that takes a keyboard. The keys go to the app in front. Each key is a 50 ms tap (`Duration` 5), so a foot resting on a switch turns one page, not a run of them; only Zoom's push-to-talk is held for as long as the foot is. Both are whole configurations, kept out of [Your rig](#your-rig-several-devices-at-once).
+
+### Page turner: forScore, OnSong, MobileSheets
+
+**`python/templates/Page_Turner.csv`** turns the pages of a score or a chord chart with the feet.
+
+| Banks | Buttons |
+|---|---|
+| 0, `PAGE` | 1 and 2 the page before and after (← →), 3 and 4 the song before and after in the set list (F1, F2), A and B up and down (↑ ↓), C start / stop autoscroll (F3), D the metronome (F4) |
+
+The arrows turn the page in forScore with nothing to set up: [by default](https://forscore.co/?p=1641) it turns pages on the arrow keys, Space, Return and Page Up / Page Down. F1–F4 type nothing and do nothing until an app is told what they are for, so assign them once:
+
+- **forScore**: Tools > Settings > **Page Turners & Shortcuts**, pick the action and press the switch.
+- **MobileSheets**: Settings > Touch & Pedal Settings > **Pedal Actions**: tap **Keys**, press the switch, then pick the action, such as Go to Next Song or Start or Stop automatic scrolling. Do the same for the arrows if they do not turn the page yet.
+- **OnSong**: its pedal settings give each key an action; the arrows navigate the song and the set.
+
+### Zoom
+
+**`python/templates/Zoom.csv`** puts a video call under the feet, with [Zoom's own shortcuts](https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0067050). macOS and Windows use different ones, so there is a bank for each: pick yours with Bank Up and Bank Down.
+
+| Banks | Buttons |
+|---|---|
+| 0, `ZOOM` macOS | 1 mute / unmute (Cmd+Shift+A), 2 start / stop the video (Cmd+Shift+V), 3 raise / lower the hand (Option+Y), 4 share the screen (Cmd+Shift+S), A push-to-talk (Space, held), B the chat (Cmd+Shift+H), C and D the computer's volume down and up |
+| 1, `ZOOM` Windows | 1 mute / unmute (Alt+A), 2 the video (Alt+V), 3 the hand (Alt+Y), 4 share the screen (Alt+S), A push-to-talk (Space, held), B the chat (Alt+H), C and D the volume |
+
+Zoom answers these while its meeting window is in front. To have them work from any app, tick **Enable Global Shortcut** next to each one in Zoom's Settings > Keyboard Shortcuts. Push-to-talk unmutes you while A is held, with Zoom muted; Zoom lists it for macOS and, with its setting on, the web app. On Windows, sharing the screen with Alt+S needs the meeting's toolbar to have the focus, as Zoom notes.
+
+Tried on the simulated pedal: each key and its modifiers, a tap let go after 50 ms with the foot still down, and Space held until the foot rises. Not yet tried with the apps themselves. Made by `python/make_page_turner_template.py` and `python/make_zoom_template.py`.
 
 ## Two way with a Kemper
 

@@ -38,8 +38,9 @@ HOSTS = {"Ableton_Live": "Ableton Live", "Cantabile": "Cantabile", "Gig_Performe
 
 
 # Templates that are a whole configuration for no device, not one to put in a rig;
-# a Mackie Control's notes only mean anything on channel 1
-STANDALONE = {"Jam_Momentary", "Mackie_Control"}
+# a Mackie Control's notes only mean anything on channel 1, the page turner and
+# Zoom send keys, not MIDI
+STANDALONE = {"Jam_Momentary", "Mackie_Control", "Page_Turner", "Zoom"}
 
 
 def templates(folder=TEMPLATES_DIR) -> list:
