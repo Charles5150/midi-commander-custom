@@ -77,6 +77,11 @@ def shot_bank_switch(app):
 
 def shot_virtual_pedal(app):
     app.tabview.set("Virtual Pedal")
+    # Tall enough for the whole pedal, which scrolls in the usual window,
+    # and scrolled down so all of it is in view
+    app.geometry("1400x900+0+0")
+    pump(app, 0.5)
+    app.pedal_canvas.master._parent_canvas.yview_moveto(1)
     app._live_toggle()
     pump(app, 2)
     x, y = app.pedal_canvas.winfo_rootx(), app.pedal_canvas.winfo_rooty()
@@ -87,6 +92,7 @@ def shot_virtual_pedal(app):
                     str(IMAGES / "gui_virtual_pedal.png")], check=True)
     print("gui_virtual_pedal.png")
     app._live_disconnect()
+    app.geometry(SIZE)
 
 
 def shot_monitor(app):
