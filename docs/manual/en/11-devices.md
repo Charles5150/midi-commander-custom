@@ -6,7 +6,7 @@ The pedal talks to a computer over USB and to the rest of your gear through its 
 
 ![Where MIDI goes in and out](../images/midi-routes-en.svg)
 
-Ready-made configurations under `python/templates/` put a device's main controls under your feet with nothing, or next to nothing, to set up on the device: the [Fractal FM3](#fractal-audio-fm3-template), the Line 6 [HX Stomp](#line-6-hx-stomp-template), [Helix](#line-6-helix-template), [Helix Stadium](#line-6-helix-stadium-template) and [POD Go](#line-6-pod-go-template), the Neural DSP [Quad Cortex](#neural-dsp-quad-cortex-template) and [Nano Cortex](#neural-dsp-nano-cortex-template), the [Eventide H90](#eventide-h90-template), the Strymon [TimeLine](#timeline), [BigSky](#bigsky), [Volante](#volante) and [Iridium](#iridium), the Meris [Enzo X, LVX and MercuryX](#meris-templates), the [Hotone Ampero II](#hotone-ampero-ii-template), the IK Multimedia [TONEX Pedal and TONEX Board](#ik-multimedia-tonex-templates), the [Valeton GP-200](#valeton-gp-200-template), the [Sonicake Pocket Master and Smart Box](#sonicake-pocket-master-and-smart-box-template), the [Boss RC-600](#boss-rc-600-template) and the [Kemper Player](#kemper-profiler-player-template), and on the computer [MainStage](#apple-mainstage), [Gig Performer](#gig-performer), [Cantabile](#cantabile) and [Ableton Live](#ableton-live); and, for no device in particular, [ten momentary switches](#ten-momentary-switches). To use one, open it with **Open a CSV File…** in the configurator and press **Write to pedal**, or from a terminal:
+Ready-made configurations under `python/templates/` put a device's main controls under your feet with nothing, or next to nothing, to set up on the device: the [Fractal FM3](#fractal-audio-fm3-template), the Line 6 [HX Stomp](#line-6-hx-stomp-template), [Helix](#line-6-helix-template), [Helix Stadium](#line-6-helix-stadium-template) and [POD Go](#line-6-pod-go-template), the Neural DSP [Quad Cortex](#neural-dsp-quad-cortex-template) and [Nano Cortex](#neural-dsp-nano-cortex-template), the [Eventide H90](#eventide-h90-template), the Strymon [TimeLine](#timeline), [BigSky](#bigsky), [Volante](#volante) and [Iridium](#iridium), the Meris [Enzo X, LVX and MercuryX](#meris-templates), the [Hotone Ampero II](#hotone-ampero-ii-template), the IK Multimedia [TONEX Pedal and TONEX Board](#ik-multimedia-tonex-templates), the [Valeton GP-200](#valeton-gp-200-template), the [Sonicake Pocket Master and Smart Box](#sonicake-pocket-master-and-smart-box-template), the [Boss RC-600](#boss-rc-600-template) and the [Kemper Player](#kemper-profiler-player-template), and on the computer [MainStage](#apple-mainstage), [Gig Performer](#gig-performer), [Cantabile](#cantabile), [Ableton Live](#ableton-live) and any DAW that takes a [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig); and, for no device in particular, [ten momentary switches](#ten-momentary-switches). To use one, open it with **Open a CSV File…** in the configurator and press **Write to pedal**, or from a terminal:
 
 ```bash
 .venv/bin/python python/CSV_to_Flash.py python/templates/FM3.csv
@@ -493,7 +493,7 @@ Contributed by Johnny Marnell.
 
 ## Templates for programs on the computer
 
-Four templates for the programs that play live from a computer, with the pedal on its USB. They lean on what works without learning anything: a Program Change where the program answers one, and its own keyboard shortcuts, which the pedal types as a USB keyboard would. The shortcuts go to the window in front, so keep the program there on stage. What a program has no shortcut for goes out as a CC, to learn once; the expression pedals send CC 11 and CC 1, expression and the modulation wheel, which most instruments answer as they are.
+Four templates for the programs that play live from a computer, with the pedal on its USB, and a fifth, [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig), for the transport of nearly any DAW. They lean on what works without learning anything: a Program Change where the program answers one, and its own keyboard shortcuts, which the pedal types as a USB keyboard would. The shortcuts go to the window in front, so keep the program there on stage. What a program has no shortcut for goes out as a CC, to learn once; the expression pedals send CC 11 and CC 1, expression and the modulation wheel, which most instruments answer as they are.
 
 In the tables, Ctrl, Shift and Cmd are the keys the pedal holds with the key; the Key command's modifiers are listed in [Keyboard keys](06-commands.md#keyboard-keys).
 
@@ -547,6 +547,35 @@ Cantabile answers Program Changes through a binding: add one in the background r
 | 1, `FX` | FX1–FX8, CC 21–28, 127 on and 0 off |
 
 Map the CCs once in MIDI Map mode, **Cmd+M** (Ctrl+M on Windows): click the Tap button and press D, click a parameter and press an FX button, then leave the mode. The pedal's MIDI input needs **Remote** on in Settings > Link, Tempo & MIDI.
+
+### Mackie Control: Logic Pro, REAPER, Cubase, Studio One, Bitwig
+
+**`python/templates/Mackie_Control.csv`** makes the pedal the transport of a Mackie Control, the control surface that Logic Pro, REAPER, Cubase, Studio One, Bitwig Studio and most other DAWs know out of the box. Nothing to learn: each button sends the Mackie Control's own note on channel 1, 127 on the press and let go on the release, as its buttons do, and the DAW lights the pedal's LEDs by sending the same notes back.
+
+| Banks | Buttons |
+|---|---|
+| 0, `MCU` | 1 rewind, 2 fast forward, 3 stop, 4 play, A record, B cycle, C the click, D undo |
+| 1, `MRKR` | 1 and 2 the previous and next marker, 3 a new marker, 4 save, A autopunch (Drop), B Replace, C and D the track above and below (cursor up and down) |
+
+Play, record, cycle, the click, autopunch and Replace light while they are on in the DAW, however they were switched; the other buttons light while pressed. A setlist keeps the two banks on Bank Up and Bank Down. The pedals send CC 11 and CC 1, which a Mackie Control does not use.
+
+**In the DAW**, add a Mackie Control and give it the pedal as its MIDI input and output:
+
+- **Logic Pro**: Logic Pro > Control Surfaces > Setup, then New > Install, **Mackie Designs Mackie Control**, Add, and pick the pedal for its Output Port and Input Port. Logic finds a real one by asking it, which the pedal does not answer, so add it by hand.
+- **REAPER**: Settings > Control/OSC/web > Add, **Mackie Control Universal**, the pedal for MIDI input and output.
+- **Cubase**: Studio > Studio Setup, + > **Mackie Control**, the pedal for MIDI input and output.
+- **Studio One**: Settings > External Devices > Add, **Mackie > Control**, the pedal for Receive From and Send To.
+- **Bitwig Studio**: Settings > Controllers > Add Controller, **Mackie > Mackie Control**, the pedal for its ports.
+
+The marker buttons press two Mackie buttons at once, as on the surface: Marker held with Rewind or Fast Forward goes to the previous or next marker, and Marker with Nudge makes one, as Logic Pro gives them; other DAWs may do something else with the pair. The track above and below are the cursor keys, which select the track in Logic's main window.
+
+<details><summary>Under the hood</summary>
+
+`LED_Feedback` only follows toggle commands, and a Mackie Control button has to be momentary. So a button whose light the DAW reports holds three commands: the momentary `Note`, which goes out; an `If` testing value 1 below 0, which never holds; and behind it the same note as a toggle, held back by the `If` and so never sent, which the LED follows. The configurators say it in the button's sentence: "Its light follows note A#6 (channel 1) from the computer." The release goes out as a Note Off, which MIDI reads as the Note On at velocity 0 a Mackie Control sends. The notes are the Mackie Control's MIDI map, measured on the surface and [published by its owner](https://www.rncbc.org/drupal/files/Mackie%20Control%20MIDI%20Map.pdf); what they do in Logic is Apple's [Control Surfaces Support Guide](https://support.apple.com/guide/logicpro-css/ctls7222788e/mac). The template sets the global channel to 1, as every command goes out on the global channel when one is set. It is a whole configuration, kept out of [Your rig](#your-rig-several-devices-at-once), whose devices change channel.
+
+</details>
+
+Tried on the pedal and the simulated pedal: the notes of each press and release, the two of the marker buttons together, and the LEDs lit and darkened by notes sent from the computer as a DAW sends them. Not yet tried with a DAW itself. Made by `python/make_mackie_control_template.py`.
 
 ## Two way with a Kemper
 

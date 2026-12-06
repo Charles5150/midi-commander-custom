@@ -49,6 +49,12 @@ class _Words:
             return self.global_channel
         return cmd.get("Channel_(PC/CC/Note/PB)", "").strip() or "1"
 
+    def followed(self, cmd: dict) -> str:
+        """The note or CC a toggle command's LED follows, as said in words."""
+        number = cmd.get("Number_(PC/CC/Note)", "").strip()
+        what = f"note {_note(number)}" if cmd.get("CommandType", "").strip() == "Note" else f"CC {number}"
+        return f"{what} (channel {self.channel(cmd)})"
+
     def bank(self, number: str) -> str:
         name, info = (list(self.banks.get(str(number).strip(), ("", ""))) + ["", ""])[:2]
         return f"bank {number}" + (f", {name}" if name else "") + (f" ({info})" if info else "")
@@ -205,9 +211,18 @@ class _Words:
         off_after_hold = short and _yes(row.get("Off_After_Hold"))
         listens = [c for c in cmds if c["CommandType"].strip() == "Listen"]
         parts, states, swing = [], [], None
+        held_back, follows = False, None
         for cmd in cmds:
             kind = cmd["CommandType"].strip()
+            if held_back:           # behind an If that never holds: never sent
+                held_back = False
+                if kind in ("Note", "CC") and _yes(cmd.get("Toggle_(CC/PB/Note)")):
+                    follows = follows or self.followed(cmd)
+                continue
             if kind == "Listen":
+                continue
+            if kind == "If" and _never(cmd):
+                held_back = True
                 continue
             if kind == "Cycle":       # a new state: the next press runs what follows
                 states.append(parts)
@@ -235,6 +250,8 @@ class _Words:
         if listens:
             c = listens[0]
             extras.append(f"Its light follows CC {c.get('Number_(PC/CC/Note)', '').strip()} from the device.")
+        elif follows and short:
+            extras.append(f"Its light follows {follows} from the computer.")
         if short:
             group = str(row.get("Group", "") or "").strip()
             if group not in ("", "None", "0"):
@@ -242,6 +259,14 @@ class _Words:
             if _yes(row.get("Momentary_Hold")):
                 extras.append("Held, it stays on only while held.")
         return " ".join([out] + extras).strip()
+
+
+def _never(cmd: dict) -> bool:
+    """An If whose test cannot hold, a value below 0: what it guards is never
+    sent, and only stands there for the LED to follow (the Mackie Control
+    template)."""
+    return (cmd.get("KeyMode_(Key)", "").strip() == "Value <"
+            and cmd.get("OnValue_(CC/PB)", "").strip() in ("0", ""))
 
 
 def _join(clauses: list) -> str:

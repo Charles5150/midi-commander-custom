@@ -72,6 +72,19 @@ class TestWords(unittest.TestCase):
                          "and round again. Its light follows CC 23 from the device. Lighting it switches off "
                          "the others of group 1. Held, it stays on only while held.")
 
+    def test_a_toggle_held_back_for_good_only_lights_it(self):
+        """The Mackie Control template: an If that never holds keeps a toggle
+        note from going out, there for the LED to follow."""
+        note = {"CommandType": "Note", "Number_(PC/CC/Note)": "94", "Velocity_(Note)": "127",
+                "Channel_(PC/CC/Note/PB)": "1"}
+        never = {"CommandType": "If", "KeyMode_(Key)": "Value <", "Number_(PC/CC/Note)": "1", "OnValue_(CC/PB)": "0"}
+        self.assertEqual(describe(row(note, never, {**note, "Toggle_(CC/PB/Note)": "Y"})),
+                         "Pressed, it plays note A#6 (channel 1) while held. "
+                         "Its light follows note A#6 (channel 1) from the computer.")
+        # An If that can hold says nothing more, as before
+        maybe = {**never, "OnValue_(CC/PB)": "3"}
+        self.assertNotIn("light", describe(row(note, maybe, {**note, "Toggle_(CC/PB/Note)": "Y"})))
+
     def test_every_button_of_the_demo_reads(self):
         """No command of the demo falls through to a bare type name."""
         sections = read_config_csv(DEMO)

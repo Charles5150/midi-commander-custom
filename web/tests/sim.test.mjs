@@ -2681,3 +2681,33 @@ test("Media clicks the mouse: a press clicks, Toggle holds the button for a drag
   tap(sim, 0);
   assert.deepEqual(seen, ["keys 02 cd 00", "keys 02 00 00"], "the media keys as before");
 });
+
+test("the Mackie Control template: a button pressed and let go as on the surface, its LED following the DAW", async () => {
+  const sim = simWithDemo(await flashWith(packDemo("d = read_config_csv('templates/Mackie_Control.csv')")));
+  const seen = watch(sim);
+  const usb = () => seen.splice(0).filter((m) => m.startsWith("USB"));
+  const lit = (id) => { let l = 0; for (let i = 0; i < 20; i++) { sim.run(25); l = Math.max(l, sim.leds()[id]); } return l; };
+  const press = (id) => { sim.footswitch(id, true); sim.run(100); const down = usb(); sim.footswitch(id, false); sim.run(600); return [down, usb()]; };
+
+  // PLAY: note 94 on the press, let go on the release, and the toggle behind the If never sent
+  assert.deepEqual(press(3), [["USB 90 5e 7f"], ["USB 80 5e 00"]]);
+  sim.usbIn([0x90, 94, 127]);
+  assert.equal(lit(3), 16, "lit as the DAW plays");
+  sim.usbIn([0x90, 94, 0]);
+  assert.equal(lit(3), 0, "dark when it stops");
+  assert.deepEqual(press(3), [["USB 90 5e 7f"], ["USB 80 5e 00"]], "the same every press");
+  sim.usbIn([0x90, 94, 0]);
+  assert.equal(lit(3), 0);
+  // STOP is momentary alone: lit while held only
+  sim.footswitch(2, true); sim.run(100);
+  assert.deepEqual(usb(), ["USB 90 5d 7f"]);
+  assert.equal(sim.leds()[2], 16);
+  sim.footswitch(2, false);
+  assert.equal(lit(2), 0);
+  assert.deepEqual(usb(), ["USB 80 5d 00"]);
+
+  // Bank 1: Marker held while Rewind goes, both let go together
+  tap(sim, 9);
+  usb();
+  assert.deepEqual(press(0), [["USB 90 54 7f", "USB 90 5b 7f"], ["USB 80 54 00", "USB 80 5b 00"]]);
+});

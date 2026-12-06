@@ -6,7 +6,7 @@ La pedalera habla con un ordenador por USB y con el resto de tu equipo por su to
 
 ![Por dónde entra y sale el MIDI](../images/midi-routes-es.svg)
 
-Hay configuraciones listas en `python/templates/` que ponen los controles principales de un equipo bajo tus pies sin tener que configurar nada, o casi nada, en el equipo: el [Fractal FM3](#plantilla-para-fractal-audio-fm3), las Line 6 [HX Stomp](#plantilla-para-line-6-hx-stomp), [Helix](#plantilla-para-line-6-helix), [Helix Stadium](#plantilla-para-line-6-helix-stadium) y [POD Go](#plantilla-para-line-6-pod-go), los Neural DSP [Quad Cortex](#plantilla-para-neural-dsp-quad-cortex) y [Nano Cortex](#plantilla-para-neural-dsp-nano-cortex), el [Eventide H90](#plantilla-para-eventide-h90), los Strymon [TimeLine](#timeline), [BigSky](#bigsky), [Volante](#volante) e [Iridium](#iridium), los Meris [Enzo X, LVX y MercuryX](#plantillas-para-meris), el [Hotone Ampero II](#plantilla-para-hotone-ampero-ii), las IK Multimedia [TONEX Pedal y TONEX Board](#plantillas-para-ik-multimedia-tonex), la [Valeton GP-200](#plantilla-para-valeton-gp-200), la [Sonicake Pocket Master y Smart Box](#plantilla-para-sonicake-pocket-master-y-smart-box), la [Boss RC-600](#plantilla-para-boss-rc-600) y el [Kemper Player](#plantilla-para-kemper-profiler-player), y en el ordenador [MainStage](#apple-mainstage), [Gig Performer](#gig-performer), [Cantabile](#cantabile) y [Ableton Live](#ableton-live); y, para ningún aparato en concreto, [diez pulsadores momentáneos](#diez-pulsadores-momentáneos). Para usar una, ábrela con **Open a CSV File…** en el configurador y pulsa **Write to pedal**, o desde un terminal:
+Hay configuraciones listas en `python/templates/` que ponen los controles principales de un equipo bajo tus pies sin tener que configurar nada, o casi nada, en el equipo: el [Fractal FM3](#plantilla-para-fractal-audio-fm3), las Line 6 [HX Stomp](#plantilla-para-line-6-hx-stomp), [Helix](#plantilla-para-line-6-helix), [Helix Stadium](#plantilla-para-line-6-helix-stadium) y [POD Go](#plantilla-para-line-6-pod-go), los Neural DSP [Quad Cortex](#plantilla-para-neural-dsp-quad-cortex) y [Nano Cortex](#plantilla-para-neural-dsp-nano-cortex), el [Eventide H90](#plantilla-para-eventide-h90), los Strymon [TimeLine](#timeline), [BigSky](#bigsky), [Volante](#volante) e [Iridium](#iridium), los Meris [Enzo X, LVX y MercuryX](#plantillas-para-meris), el [Hotone Ampero II](#plantilla-para-hotone-ampero-ii), las IK Multimedia [TONEX Pedal y TONEX Board](#plantillas-para-ik-multimedia-tonex), la [Valeton GP-200](#plantilla-para-valeton-gp-200), la [Sonicake Pocket Master y Smart Box](#plantilla-para-sonicake-pocket-master-y-smart-box), la [Boss RC-600](#plantilla-para-boss-rc-600) y el [Kemper Player](#plantilla-para-kemper-profiler-player), y en el ordenador [MainStage](#apple-mainstage), [Gig Performer](#gig-performer), [Cantabile](#cantabile), [Ableton Live](#ableton-live) y cualquier DAW que acepte un [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig); y, para ningún aparato en concreto, [diez pulsadores momentáneos](#diez-pulsadores-momentáneos). Para usar una, ábrela con **Open a CSV File…** en el configurador y pulsa **Write to pedal**, o desde un terminal:
 
 ```bash
 .venv/bin/python python/CSV_to_Flash.py python/templates/FM3.csv
@@ -493,7 +493,7 @@ Aportada por Johnny Marnell.
 
 ## Plantillas para programas del ordenador
 
-Cuatro plantillas para los programas que tocan en directo desde un ordenador, con la pedalera en su USB. Se apoyan en lo que funciona sin aprender nada: un Program Change donde el programa responde a uno, y sus propios atajos de teclado, que la pedalera teclea como lo haría un teclado USB. Los atajos van a la ventana que está delante, así que en el escenario deja el programa ahí. Lo que un programa no tiene como atajo sale como un CC, para aprenderlo una vez; los pedales de expresión envían los CC 11 y 1, expresión y rueda de modulación, a los que la mayoría de instrumentos responden tal cual.
+Cuatro plantillas para los programas que tocan en directo desde un ordenador, con la pedalera en su USB, y una quinta, [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig), para el transporte de casi cualquier DAW. Se apoyan en lo que funciona sin aprender nada: un Program Change donde el programa responde a uno, y sus propios atajos de teclado, que la pedalera teclea como lo haría un teclado USB. Los atajos van a la ventana que está delante, así que en el escenario deja el programa ahí. Lo que un programa no tiene como atajo sale como un CC, para aprenderlo una vez; los pedales de expresión envían los CC 11 y 1, expresión y rueda de modulación, a los que la mayoría de instrumentos responden tal cual.
 
 En las tablas, Ctrl, Shift y Cmd son las teclas que la pedalera mantiene con la tecla; los modificadores del comando Key están en [Teclas del teclado](06-commands.md#teclas-del-teclado).
 
@@ -547,6 +547,35 @@ Cantabile responde a los Program Change mediante un binding: añade uno en el ba
 | 1, `FX` | FX1–FX8, CC 21–28, 127 activo y 0 apagado |
 
 Asigna los CC una vez en el modo MIDI Map, **Cmd+M** (Ctrl+M en Windows): haz clic en el botón Tap y pisa D, haz clic en un parámetro y pisa un botón FX, y sal del modo. La entrada MIDI de la pedalera necesita **Remote** activado en Settings > Link, Tempo & MIDI.
+
+### Mackie Control: Logic Pro, REAPER, Cubase, Studio One, Bitwig
+
+**`python/templates/Mackie_Control.csv`** convierte la pedalera en el transporte de un Mackie Control, la superficie de control que Logic Pro, REAPER, Cubase, Studio One, Bitwig Studio y casi todas las demás DAW conocen de fábrica. No hay nada que aprender: cada botón envía la nota del propio Mackie Control en el canal 1, 127 al pisar y soltada al levantar el pie, como hacen sus botones, y la DAW enciende los LED de la pedalera devolviéndole esas mismas notas.
+
+| Bancos | Botones |
+|---|---|
+| 0, `MCU` | 1 rebobinar, 2 avanzar, 3 parar, 4 reproducir, A grabar, B ciclo, C el clic, D deshacer |
+| 1, `MRKR` | 1 y 2 el marcador anterior y el siguiente, 3 un marcador nuevo, 4 guardar, A pinchado automático (Drop), B Replace, C y D la pista de arriba y la de abajo (cursor arriba y abajo) |
+
+Reproducir, grabar, ciclo, el clic, el pinchado automático y Replace se encienden mientras están activos en la DAW, se activen desde donde se activen; los demás botones se encienden mientras los pisas. Un setlist mantiene los dos bancos en Bank Up y Bank Down. Los pedales envían los CC 11 y 1, que un Mackie Control no usa.
+
+**En la DAW**, añade un Mackie Control y dale la pedalera como entrada y salida MIDI:
+
+- **Logic Pro**: Logic Pro > Control Surfaces > Setup, luego New > Install, **Mackie Designs Mackie Control**, Add, y elige la pedalera en Output Port e Input Port. Logic encuentra uno de verdad preguntándole, y la pedalera no contesta, así que añádelo a mano.
+- **REAPER**: Settings > Control/OSC/web > Add, **Mackie Control Universal**, la pedalera como entrada y salida MIDI.
+- **Cubase**: Studio > Studio Setup, + > **Mackie Control**, la pedalera como entrada y salida MIDI.
+- **Studio One**: Settings > External Devices > Add, **Mackie > Control**, la pedalera en Receive From y Send To.
+- **Bitwig Studio**: Settings > Controllers > Add Controller, **Mackie > Mackie Control**, la pedalera en sus puertos.
+
+Los botones de marcadores pulsan dos botones del Mackie a la vez, como en la superficie: Marker mantenido con Rewind o Fast Forward va al marcador anterior o al siguiente, y Marker con Nudge crea uno, tal como los da Logic Pro; otras DAW pueden hacer otra cosa con la pareja. La pista de arriba y la de abajo son las teclas de cursor, que seleccionan la pista en la ventana principal de Logic.
+
+<details><summary>Por dentro</summary>
+
+`LED_Feedback` solo sigue comandos toggle, y un botón de Mackie Control tiene que ser momentáneo. Así que un botón cuya luz da la DAW lleva tres comandos: la `Note` momentánea, que es la que sale; un `If` que pregunta si el valor 1 está por debajo de 0, que nunca se cumple; y detrás la misma nota como toggle, retenida por el `If` y por tanto nunca enviada, que es la que sigue el LED. Los configuradores lo dicen en la frase del botón: "Its light follows note A#6 (channel 1) from the computer." Al soltar sale un Note Off, que en MIDI equivale al Note On con velocidad 0 que envía un Mackie Control. Las notas son el mapa MIDI del Mackie Control, medido en la superficie y [publicado por su dueño](https://www.rncbc.org/drupal/files/Mackie%20Control%20MIDI%20Map.pdf); lo que hacen en Logic es la [Control Surfaces Support Guide](https://support.apple.com/guide/logicpro-css/ctls7222788e/mac) de Apple. La plantilla pone el canal global en 1, porque cuando hay uno todos los comandos salen por él. Es una configuración completa, que queda fuera de [Tu equipo](#tu-equipo-varios-aparatos-a-la-vez), donde los aparatos cambian de canal.
+
+</details>
+
+Probada en la pedalera y en la simulada: las notas de cada pisada y de cada suelta, las dos de los botones de marcadores a la vez, y los LED encendidos y apagados por notas enviadas desde el ordenador como las envía una DAW. Todavía no probada con una DAW de verdad. La hace `python/make_mackie_control_template.py`.
 
 ## Kemper en las dos direcciones
 
