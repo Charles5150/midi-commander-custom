@@ -6,7 +6,7 @@ Cada botón tiene tres listas de comandos (pulsación corta, larga y doble), una
 
 ![Cuándo salen las listas de pulsación corta, larga, doble y de combinación](../images/press-types-es.svg)
 
-En el configurador todo esto está en la pestaña **Buttons**: eliges un banco y luego uno de los ocho botones, colocados como en la pedalera. Arriba del editor están su **display label** (etiqueta), su **LED light mode** (modo del LED) y su **exclusive group** (grupo exclusivo), y las casillas **Momentary when held**, **Flash at the tempo**, **Global**, **Reset on bank change**, **Press at once** y **Reload when lit**. Debajo, las diez casillas de comandos, y **Short press / Long press / Double press** para cambiar entre las tres listas.
+En el configurador todo esto está en la pestaña **Buttons**: eliges un banco y luego uno de los ocho botones, colocados como en la pedalera. El editor se lee de arriba abajo en tres partes: **When pressed** (al pisar), la lista de pulsación corta, o con **Twice** la de pulsación doble; **When held** (al mantener), la de pulsación larga; y **Light and label** (luz y etiqueta), las etiquetas, el LED, el grupo y las opciones que cambian cómo se ve el botón. Cada lista tiene diez casillas de comando y, encima, una frase que dice qué hace.
 
 ## Pulsación corta, larga y doble
 
@@ -125,7 +125,7 @@ La casilla invertida de un toggle dice que está encendido, no lo que eso signif
 
 Con tres listas en un botón, lo que hace al mantenerlo es lo primero que se olvida en directo. Dale a cada pulsación larga su propia etiqueta, de hasta 4 caracteres, y a un botón un comando `Bank` con **Action** `Reveal`: mientras mantienes ese botón, cada botón muestra la etiqueta de su pulsación larga en lugar de la suya, un guion si no tiene, y al soltarlo el banco queda como antes. Mientras tanto los demás botones siguen funcionando.
 
-En el configurador la etiqueta está en la pestaña **Long press** de cada botón; en el configurador web los botones de la pedalera muestran esas etiquetas mientras esa pestaña está abierta. En el CSV es la columna `Long_Label` de `LongPress_Settings`. `Reveal` encaja bien en la pulsación larga de un botón, que deja libre su pulsación corta, como en el banco 5 del demo (MEDI), donde mantener MUTE enseña qué hacen los demás al mantenerlos: el transporte MMC y los comandos de canción.
+En los configuradores la etiqueta es **While held**, en **Light and label** del editor de cada botón. En el CSV es la columna `Long_Label` de `LongPress_Settings`. `Reveal` encaja bien en la pulsación larga de un botón, que deja libre su pulsación corta, como en el banco 5 del demo (MEDI), donde mantener MUTE enseña qué hacen los demás al mantenerlos: el transporte MMC y los comandos de canción.
 
 *Firmware 0.91 o posterior. Las etiquetas van en la segunda área de extensión, junto al [mapa MIDI](11-devices.md#traducir-lo-que-llega); los firmwares anteriores no las tocan.*
 

@@ -6,7 +6,7 @@ Every button has three command lists, a short, a long and a double press, a labe
 
 ![When the short, long, double press and combination lists go out](../images/press-types-en.svg)
 
-In the configurator all of this is the **Buttons** tab: pick a bank, then a button from the eight laid out as on the pedal. At the top of the editor are its **display label**, **LED light mode** and **exclusive group**, and the **Momentary when held**, **Flash at the tempo**, **Global**, **Reset on bank change**, **Press at once** and **Reload when lit** boxes; below them, ten command slots, and **Short press / Long press / Double press** to switch between the three lists.
+In the configurator all of this is the **Buttons** tab: pick a bank, then a button from the eight laid out as on the pedal. The editor reads top to bottom in three parts: **When pressed**, the short press list, or with **Twice** the double press one; **When held**, the long press list; and **Light and label**, the labels, the LED, the group and the options that change how the button shows. Each list has ten command slots and a sentence over it that says what it does.
 
 ## Short, long and double press
 
@@ -125,7 +125,7 @@ A toggle's inverted cell says it is on, not what that means. Give the button a s
 
 With three lists on a button, what the hold does is the easiest thing to forget on stage. Give each long press a label of its own, up to 4 characters, and a button with a `Bank` command whose **Action** is `Reveal`: while that button is held, every button shows the label of its long press in place of its own, a dash if it has none, and let go, the bank looks as before. The other buttons keep working meanwhile.
 
-In the configurator the label is on the **Long press** tab of each button; in the web configurator the pedal's buttons show those labels while that tab is open. In the CSV it is the `Long_Label` column of `LongPress_Settings`. The `Reveal` command fits well in a button's long press, leaving its short press free, as in the demo's bank 5 (MEDI), where holding MUTE shows what the others do when held: the MMC transport and the song commands.
+In the configurators the label is **While held**, under **Light and label** in each button's editor. In the CSV it is the `Long_Label` column of `LongPress_Settings`. The `Reveal` command fits well in a button's long press, leaving its short press free, as in the demo's bank 5 (MEDI), where holding MUTE shows what the others do when held: the MMC transport and the song commands.
 
 *Firmware 0.91 or later. The labels live in the second extension area, beside the [MIDI map](11-devices.md#translating-what-comes-in); older firmware leaves them alone.*
 

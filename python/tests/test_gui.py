@@ -89,6 +89,44 @@ class GuiTest(unittest.TestCase):
         self.assertIn("while held, and 0 on release", app.says_label.cget("text"))
         self.assertEqual(g.kind_of("PC"), "pc")
 
+    def test_the_editor_in_three_parts(self):
+        # When pressed, When held, Light and label, one under the other (#208):
+        # both lists on show, each with its sentence
+        app = self.app
+        app.load_csv(CSVS[0])
+        app.tabview.set("Buttons")
+        app.bank_selector.set("1")
+        app.on_bank_change("1")
+        app.button_widgets["B"].invoke()
+        app.update()
+        self.assertEqual(len(app.slot_editors), 10)
+        self.assertEqual(len(app.held_editors), 10)
+        self.assertTrue(app.says_label.cget("text").startswith("Pressed"))
+        self.assertTrue(app.held_says_label.cget("text").startswith("Held"))
+        # A list when held left empty adds no row; one with a command does
+        rows = len(app.df_long)
+        had = app._press_row_found("df_long", app.editing_row) is not None
+        if not had:
+            app.apply_button_changes(silent=True)
+            self.assertEqual(len(app.df_long), rows, "looking at a button adds nothing")
+        app.held_editors[0].type_menu.set("CC")
+        app.held_editors[0]._rebuild("CC")
+        app._say_button()
+        self.assertIn("Held, it sends", app.held_says_label.cget("text"))
+        app.apply_button_changes(silent=True)
+        row = app._press_row_found("df_long", app.editing_row)
+        self.assertIsNotNone(row)
+        self.assertEqual(app.df_long.at[row, "A_CommandType"], "CC")
+        # Twice swaps the pressed list for the double press one, the held list stays
+        app._set_press_mode("Double press")
+        app.update()
+        self.assertEqual(app.mode_switch.get(), "Twice")
+        self.assertIsNone(app.instant_press)
+        self.assertTrue(app.says_label.cget("text").startswith("Pressed twice"))
+        self.assertEqual(app.held_editors[0].type_menu.get(), "CC")
+        app._set_press_mode("Short press")
+        app.update()
+
     def test_a_small_screen_reaches_everything(self):
         # 1366x768 less the taskbar (#206): the last thing in these tabs can be scrolled to
         app = self.app

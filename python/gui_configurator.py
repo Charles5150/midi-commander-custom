@@ -1496,6 +1496,8 @@ class MidiCommanderGUI(ctk.CTk):
         self.global_widgets = {}  # df index -> widget with .value()
         self.bank_widgets = {}  # df index -> (large, small)
         self.slot_editors = []
+        self.held_editors = []
+        self.long_label_entry = None
         self.editing_row = None
         self.light_mode = None
         self.label_entry = None
@@ -1899,16 +1901,17 @@ class MidiCommanderGUI(ctk.CTk):
             self._on_bank_switch_change(BANK_SWITCH_CHOICES[0])
 
     # --- What the button does, in a sentence ------------------------------------
-    def _editor_row(self) -> dict:
-        """The row on show as the editor holds it, not yet applied: its cells as strings."""
-        if self.press_mode == "Long press":
-            df, idx = self.df_long, self._long_row_index(self.editing_row)
-        elif self.press_mode == "Double press":
-            df, idx = self.df_double, self._double_row_index(self.editing_row)
+    def _editor_row(self, press="Short") -> dict:
+        """A list of the editor as it holds it, not yet applied: the row's cells
+        as strings. `press` "Short" or "Double" is the pressed list on show,
+        "Long" the held one."""
+        attr = {"Long": "df_long", "Double": "df_double"}.get(press)
+        if attr:
+            df, idx = getattr(self, attr), self._press_row_found(attr, self.editing_row)
         else:
             df, idx = self.df_buttons, self.editing_row
         row = {col: clean(v) for col, v in df.loc[idx].items()} if idx is not None else {}
-        for editor in self.slot_editors:
+        for editor in (self.held_editors if press == "Long" else self.slot_editors):
             for field, val in editor.values().items():
                 row[f"{editor.slot}_{field}"] = clean(val)
         for col, widget in (("Group", self.group), ("Momentary_Hold", self.momentary_hold),
@@ -1918,24 +1921,26 @@ class MidiCommanderGUI(ctk.CTk):
         return row
 
     def _say_button(self):
-        """Says what the list on show does; looks again while the editor is open."""
+        """Says what each list on show does; looks again while the editor is open."""
         label = getattr(self, "says_label", None)
         try:
             if label is None or not label.winfo_exists():
                 return
         except tk.TclError:
             return
-        press = {"Long press": "Long", "Double press": "Double"}.get(self.press_mode, "Short")
-        try:
-            text = button_words.describe(self._editor_row(), press, *self._says_context)
-        except Exception:  # noqa: BLE001 - a half-typed command says nothing yet
-            text = ""
+        pressed = "Double" if self.press_mode == "Double press" else "Short"
         empty = {"Short": "Pressed, it does nothing yet.",
-                 "Long": "Held, it does nothing yet: a long press list is optional.",
-                 "Double": "Pressed twice, it does nothing yet: a double press list is optional."}[press]
-        if label.cget("text") != (text or empty):
-            label.configure(text=text or empty, text_color=TEXT if text else MUTED)
-            self._says_box.configure(fg_color=ACCENT_SOFT if text else "transparent")
+                 "Long": "Held, it does nothing yet: a list when held is optional.",
+                 "Double": "Pressed twice, it does nothing yet: a list for two presses is optional."}
+        for press, label, box in ((pressed, self.says_label, self._says_box),
+                                  ("Long", self.held_says_label, self._held_says_box)):
+            try:
+                text = button_words.describe(self._editor_row(press), press, *self._says_context)
+            except Exception:  # noqa: BLE001 - a half-typed command says nothing yet
+                text = ""
+            if label.cget("text") != (text or empty[press]):
+                label.configure(text=text or empty[press], text_color=TEXT if text else MUTED)
+                box.configure(fg_color=ACCENT_SOFT if text else "transparent")
         self.after(700, self._say_button)
 
     def _words_devices(self) -> dict:
@@ -2745,6 +2750,7 @@ class MidiCommanderGUI(ctk.CTk):
         self.editing_row = None
         self.editing_button = None
         self.slot_editors = []
+        self.held_editors = []
         for w in self.cmd_editor.winfo_children():
             w.destroy()
         ctk.CTkLabel(self.cmd_editor, text="Select a button to edit", font=FONT_HEADING, text_color=MUTED).pack(pady=10)
@@ -2896,7 +2902,8 @@ class MidiCommanderGUI(ctk.CTk):
         """Index in df_double of the button at df_buttons row_index (created if missing)."""
         return self._press_row_index("df_double", row_index)
 
-    def _press_row_index(self, attr, row_index):
+    def _press_row_found(self, attr, row_index):
+        """Index in df_long or df_double of the button at df_buttons row_index, or None."""
         frame = getattr(self, attr)
         short = self.df_buttons.loc[row_index]
         bank, btn = clean(short["Bank_Number"]), clean(short["Button_Identifier"]).upper()
@@ -2904,8 +2911,15 @@ class MidiCommanderGUI(ctk.CTk):
             (frame["Bank_Number"].map(clean) == bank)
             & (frame["Button_Identifier"].map(clean).str.upper() == btn)
         ]
-        if len(match):
-            return match.index[0]
+        return match.index[0] if len(match) else None
+
+    def _press_row_index(self, attr, row_index):
+        found = self._press_row_found(attr, row_index)
+        if found is not None:
+            return found
+        frame = getattr(self, attr)
+        short = self.df_buttons.loc[row_index]
+        bank, btn = clean(short["Bank_Number"]), clean(short["Button_Identifier"]).upper()
         new_row = {c: float("nan") for c in frame.columns}
         new_row["Bank_Number"], new_row["Button_Identifier"] = bank, btn
         frame = pd.concat([frame, pd.DataFrame([new_row])], ignore_index=True)
@@ -2917,6 +2931,7 @@ class MidiCommanderGUI(ctk.CTk):
             return
         self.apply_button_changes(silent=True)
         self.slot_editors = []  # already applied; don't apply them again under the new mode
+        self.held_editors = []
         self.press_mode = mode
         self.load_button_commands(*self.editing_button)
 
@@ -2947,148 +2962,156 @@ class MidiCommanderGUI(ctk.CTk):
         self.reset_on_bank = None
         self.instant_press = None
         self.reload_when_lit = None
-        long_mode = self.press_mode == "Long press"
-        double_mode = self.press_mode == "Double press"
+        self.held_editors = []
+        self.long_label_entry = None
+        twice = self.press_mode == "Double press"
+        current = self.df_buttons.loc[row_index]
+        long_idx = self._press_row_found("df_long", row_index)
+        held = self.df_long.loc[long_idx] if long_idx is not None else {}
+        double_idx = self._press_row_found("df_double", row_index) if twice else None
+        pressed = (self.df_double.loc[double_idx] if double_idx is not None else {}) if twice else current
 
-        shown = clean(self.df_buttons.loc[row_index].get("Label"))
+        def check(parent, col, text, pad=12):
+            box = Check(parent, text=text, checked=is_yes(current.get(col)))
+            box.pack(side="left", padx=(pad, 0))
+            return box
+
+        def says_box():
+            """What a list does, in a sentence, said again as it changes."""
+            box = ctk.CTkFrame(self.cmd_editor, fg_color=ACCENT_SOFT, corner_radius=6)
+            box.pack(anchor="w", fill="x", padx=10, pady=(0, 8))
+            ctk.CTkFrame(box, width=3, height=10, corner_radius=0, fg_color=ACCENT).pack(side="left", fill="y")
+            label = ctk.CTkLabel(box, text="", font=FONT_BODY, justify="left", anchor="w", wraplength=860)
+            label.pack(side="left", padx=12, pady=8, fill="x")
+            return box, label
+
+        def part(title):
+            """One of the editor's three parts (#208), read top to bottom."""
+            ctk.CTkFrame(self.cmd_editor, height=1, fg_color=CARD_EDGE).pack(fill="x", padx=10, pady=(10, 8))
+            ctk.CTkLabel(self.cmd_editor, text=title, font=BOLD).pack(anchor="w", padx=10, pady=(0, 6))
+
+        shown = clean(current.get("Label"))
         heading = ctk.CTkFrame(self.cmd_editor, fg_color="transparent")
         heading.pack(anchor="w", padx=10, pady=(6, 4))
         self._editor_heading = heading
         ctk.CTkLabel(heading, text=f"Bank {self.bank_selector.get()}, button {btn_id}", font=FONT_HEADING).pack(side="left")
         if shown:
             ctk.CTkLabel(heading, text=shown, font=FONT_HEADING, text_color=MUTED).pack(side="left", padx=(10, 0))
-        # What the list on show does, in a sentence, said again as it changes
-        says = ctk.CTkFrame(self.cmd_editor, fg_color=ACCENT_SOFT, corner_radius=6)
-        says.pack(anchor="w", fill="x", padx=10, pady=(0, 10))
-        ctk.CTkFrame(says, width=3, height=10, corner_radius=0, fg_color=ACCENT).pack(side="left", fill="y")
-        self.says_label = ctk.CTkLabel(says, text="", font=FONT_BODY, justify="left", anchor="w", wraplength=860)
-        self.says_label.pack(side="left", padx=12, pady=8, fill="x")
-        self._says_box = says
+        self.button_global = check(heading, "Global", "Global", pad=20)
+
+        # When pressed: once, or twice within Double_Press_ms
+        part("When pressed")
+        mode_frame = ctk.CTkFrame(self.cmd_editor, fg_color="transparent")
+        mode_frame.pack(anchor="w", padx=10, pady=(0, 8))
+        self.mode_switch = ctk.CTkSegmentedButton(
+            mode_frame, values=["Once", "Twice"],
+            command=lambda v: self._set_press_mode("Double press" if v == "Twice" else "Short press"),
+        )
+        self.mode_switch.set("Twice" if twice else "Once")
+        self.mode_switch.pack(side="left")
+        if not twice:
+            self.instant_press = check(mode_frame, "Instant_Press", "Press at once", pad=16)
+        ctk.CTkLabel(
+            mode_frame,
+            text=("sent in order A to J on two presses within Double_Press_ms; a single press then waits that long"
+                  if twice else "sent in order A to J when the button is pressed"),
+            text_color=MUTED,
+        ).pack(side="left", padx=12)
+        self._says_box, self.says_label = says_box()
+        table = ctk.CTkFrame(self.cmd_editor)
+        table.pack(fill="x", padx=10, pady=(0, 5))
+        for slot in SLOTS:
+            initial = {f: pressed.get(f"{slot}_{f}") for f in CMD_FIELDS}
+            self.slot_editors.append(SlotEditor(table, slot, initial, COMMAND_TYPES if twice else SHORT_COMMAND_TYPES))
+
+        # When held: past Long_Press_ms
+        part("When held")
+        self._held_says_box, self.held_says_label = says_box()
+        hold_frame = ctk.CTkFrame(self.cmd_editor, fg_color="transparent")
+        hold_frame.pack(anchor="w", padx=10, pady=(0, 8))
+        self.momentary_hold = check(hold_frame, "Momentary_Hold", "Momentary when held", pad=0)
+        self.off_after_hold = check(hold_frame, "Off_After_Hold", "Send Off only after a hold")
+        ctk.CTkLabel(hold_frame, text="the list below is sent in order A to J when held past Long_Press_ms",
+                     text_color=MUTED).pack(side="left", padx=12)
+        table = ctk.CTkFrame(self.cmd_editor)
+        table.pack(fill="x", padx=10, pady=(0, 5))
+        for slot in SLOTS:
+            initial = {f: held.get(f"{slot}_{f}") for f in CMD_FIELDS}
+            self.held_editors.append(SlotEditor(table, slot, initial, COMMAND_TYPES))
+
+        # Light and label: how the button shows on the pedal
+        part("Light and label")
+        light_frame = ctk.CTkFrame(self.cmd_editor, fg_color="transparent")
+        light_frame.pack(anchor="w", padx=10, pady=(0, 8))
+        ctk.CTkLabel(light_frame, text="Label:", font=BOLD).pack(side="left")
+        self.label_entry = TextEntry(light_frame, 4, current.get("Label"), width=70, display=True)
+        self.label_entry.pack(side="left", padx=(8, 20))
+        ctk.CTkLabel(light_frame, text="When on:", font=BOLD).pack(side="left")
+        self.on_label_entry = TextEntry(light_frame, 4, current.get("On_Label"), width=70, display=True)
+        self.on_label_entry.pack(side="left", padx=(8, 20))
+        ctk.CTkLabel(light_frame, text="While held:", font=BOLD).pack(side="left")
+        self.long_label_entry = TextEntry(light_frame, 4, held.get("Long_Label"), width=70, display=True)
+        self.long_label_entry.pack(side="left", padx=(8, 20))
+        light_frame = ctk.CTkFrame(self.cmd_editor, fg_color="transparent")
+        light_frame.pack(anchor="w", padx=10, pady=(0, 8))
+        ctk.CTkLabel(light_frame, text="LED light mode:", font=BOLD).pack(side="left")
+        self.light_mode = Option(light_frame, LED_MODES, current.get("Light_Mode"), width=110)
+        self.light_mode.pack(side="left", padx=8)
+        ctk.CTkLabel(light_frame, text="Exclusive group:", font=BOLD).pack(side="left", padx=(12, 0))
+        group = clean(current.get("Group"))
+        group = str(int(float(group))) if group not in ("", "0") else "None"
+        self.group = Option(light_frame, BUTTON_GROUPS, group, width=80)
+        self.group.pack(side="left", padx=8)
+        flags_frame = ctk.CTkFrame(self.cmd_editor, fg_color="transparent")
+        flags_frame.pack(anchor="w", padx=10, pady=(0, 8))
+        self.tempo_flash = check(flags_frame, "Tempo_Flash", "Flash at the tempo", pad=0)
+        self.reload_when_lit = check(flags_frame, "Reload_When_Lit", "Reload when lit")
+        self.reset_on_bank = check(flags_frame, "Reset_On_Bank", "Reset on bank change")
+        # The options' details behind one ?: a paragraph each would push the
+        # command slots out of sight
+        Help(
+            self.cmd_editor,
+            "What the options do: Global, Press at once, Momentary when held, While held, Exclusive "
+            "group, Flash at the tempo and Reset on bank change.",
+            "\n\n".join((
+                "Global: this button takes everything from the same button of the bank set aside for "
+                "them in Global settings. Its three command lists, its label, its light and its on "
+                "and off state come from there, so the tuner or the tap is written once and is the "
+                "same wherever you are. Whatever is written on this button in this bank is left alone "
+                "and unused; the bank set aside is where it is edited.",
+                "Press at once: the list goes out as the button goes down, without waiting to see "
+                "whether it is held or pressed twice; those lists still go out after it.",
+                "Momentary when held: a tap latches the button, holding it past Long_Press_ms makes "
+                "it momentary. Held, it goes back to where it was when you let go: on only while "
+                "held, or off only while held if it was on. For toggle buttons without a list when "
+                "held (which would take the hold) and without Cycle commands. Send Off only after a "
+                "hold applies independently to non-toggle CCs in the list when pressed. A tap sends On "
+                "once. Holding for Long_Press_ms adds Off on release.",
+                "While held: the label shown in place of the button's own while a Bank command set to "
+                "Reveal is held.",
+                "Exclusive group: switching this button on switches off the others of its group in "
+                "this bank. They are pressed for you, so they send their off commands and their LEDs "
+                "go out, like the radio buttons of an amp's channels. Pressing the lit one switches "
+                "it off as usual, or, with Reload when lit, sends its commands again and stays on: "
+                "the preset comes back as stored. Only buttons with a toggle command take part.",
+                "Flash at the tempo: this button's LED blinks on every beat, as a Tap button's does. "
+                "The beat is the host's clock while it is followed, the pedal's clock while it runs, "
+                "and otherwise the tempo running freely from the last tap. The flash sits on top of "
+                "the LED, which goes on showing whatever it shows.",
+                "Reset on bank change: this button goes back to off when you leave its bank. Without "
+                "it a button is still on when you come back, as you left it: mark the boost and leave "
+                "the noise gate unmarked, and only the boost starts off again. Its long and double "
+                "press toggles go back off too, and a cycle button starts again from its first state. "
+                "Nothing is sent: the bank you go to sets up your rig.",
+            )),
+            wraplength=720,
+        ).pack(anchor="w", padx=10, pady=(0, 8))
+
         self._says_context = (self._words_devices(), self._global_value("Global_Channel"),
                               self._preset_names(), self._bank_titles())
         self._say_button()
 
-        current = self.df_buttons.loc[row_index]
-
-        if not (long_mode or double_mode):
-            light_frame = ctk.CTkFrame(self.cmd_editor, fg_color="transparent")
-            light_frame.pack(anchor="w", padx=10, pady=(0, 8))
-            ctk.CTkLabel(light_frame, text="Display label:", font=BOLD).pack(side="left")
-            self.label_entry = TextEntry(light_frame, 4, current.get("Label"), width=70, display=True)
-            self.label_entry.pack(side="left", padx=(8, 20))
-            ctk.CTkLabel(light_frame, text="When on:", font=BOLD).pack(side="left")
-            self.on_label_entry = TextEntry(light_frame, 4, current.get("On_Label"), width=70, display=True)
-            self.on_label_entry.pack(side="left", padx=(8, 20))
-            ctk.CTkLabel(light_frame, text="LED light mode:", font=BOLD).pack(side="left")
-            self.light_mode = Option(light_frame, LED_MODES, current.get("Light_Mode"), width=110)
-            self.light_mode.pack(side="left", padx=8)
-            ctk.CTkLabel(light_frame, text="Exclusive group:", font=BOLD).pack(side="left", padx=(12, 0))
-            group = clean(current.get("Group"))
-            group = str(int(float(group))) if group not in ("", "0") else "None"
-            self.group = Option(light_frame, BUTTON_GROUPS, group, width=80)
-            self.group.pack(side="left", padx=8)
-            flags_frame = ctk.CTkFrame(self.cmd_editor, fg_color="transparent")
-            flags_frame.pack(anchor="w", padx=10, pady=(0, 8))
-            self.momentary_hold = Check(flags_frame, text="Momentary when held",
-                                        checked=is_yes(current.get("Momentary_Hold")))
-            self.momentary_hold.pack(side="left")
-            self.off_after_hold = Check(flags_frame, text="Send Off only after a hold",
-                                        checked=is_yes(current.get("Off_After_Hold")))
-            self.off_after_hold.pack(side="left", padx=(12, 0))
-            self.tempo_flash = Check(flags_frame, text="Flash at the tempo",
-                                     checked=is_yes(current.get("Tempo_Flash")))
-            self.tempo_flash.pack(side="left", padx=(12, 0))
-            flags_frame = ctk.CTkFrame(self.cmd_editor, fg_color="transparent")
-            flags_frame.pack(anchor="w", padx=10, pady=(0, 8))
-            self.button_global = Check(flags_frame, text="Global",
-                                       checked=is_yes(current.get("Global")))
-            self.button_global.pack(side="left")
-            self.reset_on_bank = Check(flags_frame, text="Reset on bank change",
-                                       checked=is_yes(current.get("Reset_On_Bank")))
-            self.reset_on_bank.pack(side="left", padx=(12, 0))
-            self.instant_press = Check(flags_frame, text="Press at once",
-                                       checked=is_yes(current.get("Instant_Press")))
-            self.instant_press.pack(side="left", padx=(12, 0))
-            self.reload_when_lit = Check(flags_frame, text="Reload when lit",
-                                         checked=is_yes(current.get("Reload_When_Lit")))
-            self.reload_when_lit.pack(side="left", padx=(12, 0))
-            # One line for the options above, their details behind its ?: five
-            # lines of their own pushed the command slots out of sight
-            Help(
-                self.cmd_editor,
-                "What the options above do: Exclusive group, Momentary when held, Flash at the "
-                "tempo, Global and Reset on bank change.",
-                "\n\n".join((
-                    "Exclusive group: switching this button on switches off the others of its group in "
-                    "this bank. They are pressed for you, so they send their off commands and their LEDs "
-                    "go out, like the radio buttons of an amp's channels. Pressing the lit one switches "
-                    "it off as usual, or, with Reload when lit, sends its commands again and stays on: "
-                    "the preset comes back as stored. Only buttons with a toggle command take part.",
-                    "Momentary when held: a tap latches the button, holding it past Long_Press_ms makes "
-                    "it momentary. Held, it goes back to where it was when you let go: on only while "
-                    "held, or off only while held if it was on. For toggle buttons without a long press "
-                    "list (which would take the hold) and without Cycle commands. Send Off only after a "
-                    "hold applies independently to non-toggle CCs in the short list. A tap sends On once. "
-                    "Holding for Long_Press_ms adds Off on release.",
-                    "Flash at the tempo: this button's LED blinks on every beat, as a Tap button's does. "
-                    "The beat is the host's clock while it is followed, the pedal's clock while it runs, "
-                    "and otherwise the tempo running freely from the last tap. The flash sits on top of "
-                    "the LED, which goes on showing whatever it shows.",
-                    "Global: this button takes everything from the same button of the bank set aside for "
-                    "them in Global settings. Its three command lists, its label, its light and its on "
-                    "and off state come from there, so the tuner or the tap is written once and is the "
-                    "same wherever you are. Whatever is written on this button in this bank is left alone "
-                    "and unused; the bank set aside is where it is edited.",
-                    "Reset on bank change: this button goes back to off when you leave its bank. Without "
-                    "it a button is still on when you come back, as you left it: mark the boost and leave "
-                    "the noise gate unmarked, and only the boost starts off again. Its long and double "
-                    "press toggles go back off too, and a cycle button starts again from its first state. "
-                    "Nothing is sent: the bank you go to sets up your rig.",
-                )),
-                wraplength=720,
-            ).pack(anchor="w", padx=10, pady=(0, 8))
-
-        # Which list is on show, just under the heading, above what it does
-        mode_frame = ctk.CTkFrame(self.cmd_editor, fg_color="transparent")
-        mode_frame.pack(anchor="w", padx=10, pady=(0, 8), after=self._editor_heading)
-        self.mode_switch = ctk.CTkSegmentedButton(
-            mode_frame, values=["Short press", "Long press", "Double press"], command=self._set_press_mode
-        )
-        self.mode_switch.set(self.press_mode)
-        self.mode_switch.pack(side="left")
-        ctk.CTkLabel(
-            mode_frame,
-            text=(
-                "commands sent in order A to J when the button is held past Long_Press_ms"
-                if long_mode
-                else "commands sent in order A to J on two presses within Double_Press_ms; "
-                "a single press then waits that long"
-                if double_mode
-                else "commands sent in order A to J when the button is pressed"
-            ),
-            text_color=MUTED,
-        ).pack(side="left", padx=10)
-
-        if long_mode:
-            current = self.df_long.loc[self._long_row_index(row_index)]
-            label_frame = ctk.CTkFrame(self.cmd_editor, fg_color="transparent")
-            label_frame.pack(anchor="w", padx=10, pady=(0, 8))
-            ctk.CTkLabel(label_frame, text="Long press label:", font=BOLD).pack(side="left")
-            self.label_entry = TextEntry(label_frame, 4, current.get("Long_Label"), width=70, display=True)
-            self.label_entry.pack(side="left", padx=(8, 12))
-            ctk.CTkLabel(label_frame, text="shown while a Bank Reveal button is held",
-                         text_color=MUTED).pack(side="left")
-        elif double_mode:
-            current = self.df_double.loc[self._double_row_index(row_index)]
-
-        table = ctk.CTkFrame(self.cmd_editor)
-        table.pack(fill="x", padx=10, pady=(0, 5))
-        for slot in SLOTS:
-            initial = {f: current.get(f"{slot}_{f}") for f in CMD_FIELDS}
-            types = COMMAND_TYPES if (long_mode or double_mode) else SHORT_COMMAND_TYPES
-            self.slot_editors.append(SlotEditor(table, slot, initial, types))
-
-        if not (long_mode or double_mode):
+        if not twice:
             Help(
                 self.cmd_editor,
                 "Cycle: one button, several states.",
@@ -3123,36 +3146,43 @@ class MidiCommanderGUI(ctk.CTk):
         """Copy the editor widgets back into df_buttons."""
         if self.editing_row is None or not self.slot_editors:
             return
-        if self.press_mode == "Long press":
-            df, idx = self.df_long, self._long_row_index(self.editing_row)
-        elif self.press_mode == "Double press":
-            df, idx = self.df_double, self._double_row_index(self.editing_row)
+        idx = self.editing_row
+
+        def write_list(attr, editors, extra=None):
+            """An optional list (#208): its row made only once it holds something."""
+            values = {f"{e.slot}_{field}": val for e in editors for field, val in e.values().items()}
+            values.update(extra or {})
+            row = self._press_row_found(attr, idx)
+            if row is None:
+                if not any(clean(v) for k, v in values.items() if k.endswith("CommandType") or k == "Long_Label"):
+                    return
+                row = self._press_row_index(attr, idx)
+            df = getattr(self, attr)
+            for col, val in values.items():
+                df.at[row, col] = val if val != "" else float("nan")
+
+        if self.press_mode == "Double press":
+            write_list("df_double", self.slot_editors)
         else:
-            df, idx = self.df_buttons, self.editing_row
-        for editor in self.slot_editors:
-            for field, val in editor.values().items():
-                df.at[idx, f"{editor.slot}_{field}"] = val if val != "" else float("nan")
+            for editor in self.slot_editors:
+                for field, val in editor.values().items():
+                    self.df_buttons.at[idx, f"{editor.slot}_{field}"] = val if val != "" else float("nan")
+        if self.held_editors:
+            label = self.long_label_entry.value().strip() if self.long_label_entry is not None else ""
+            write_list("df_long", self.held_editors, {"Long_Label": label})
         if self.light_mode is not None:
             self.df_buttons.at[idx, "Light_Mode"] = self.light_mode.value()
         if self.group is not None:
             g = self.group.value()
             self.df_buttons.at[idx, "Group"] = "" if g == "None" else g
-        if self.momentary_hold is not None:
-            self.df_buttons.at[idx, "Momentary_Hold"] = "Y" if self.momentary_hold.value() == "Y" else ""
-        if self.off_after_hold is not None:
-            self.df_buttons.at[idx, "Off_After_Hold"] = "Y" if self.off_after_hold.value() == "Y" else ""
-        if self.tempo_flash is not None:
-            self.df_buttons.at[idx, "Tempo_Flash"] = "Y" if self.tempo_flash.value() == "Y" else ""
-        if self.button_global is not None:
-            self.df_buttons.at[idx, "Global"] = "Y" if self.button_global.value() == "Y" else ""
-        if self.reset_on_bank is not None:
-            self.df_buttons.at[idx, "Reset_On_Bank"] = "Y" if self.reset_on_bank.value() == "Y" else ""
-        if self.instant_press is not None:
-            self.df_buttons.at[idx, "Instant_Press"] = "Y" if self.instant_press.value() == "Y" else ""
-        if self.reload_when_lit is not None:
-            self.df_buttons.at[idx, "Reload_When_Lit"] = "Y" if self.reload_when_lit.value() == "Y" else ""
+        for col, widget in (("Momentary_Hold", self.momentary_hold), ("Off_After_Hold", self.off_after_hold),
+                            ("Tempo_Flash", self.tempo_flash), ("Global", self.button_global),
+                            ("Reset_On_Bank", self.reset_on_bank), ("Instant_Press", self.instant_press),
+                            ("Reload_When_Lit", self.reload_when_lit)):
+            if widget is not None:
+                self.df_buttons.at[idx, col] = "Y" if widget.value() == "Y" else ""
         if self.label_entry is not None:
-            df.at[idx, "Long_Label" if df is self.df_long else "Label"] = self.label_entry.value().strip()
+            self.df_buttons.at[idx, "Label"] = self.label_entry.value().strip()
         if self.on_label_entry is not None:
             self.df_buttons.at[idx, "On_Label"] = self.on_label_entry.value().strip()
 

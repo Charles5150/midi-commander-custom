@@ -289,6 +289,7 @@ input[type="file"]::file-selector-button { font: inherit; background: var(--card
 .pedal-button .id { font-size: 12px; color: var(--muted); }
 .pedal-button .label { font-size: 19px; font-weight: 700; letter-spacing: .02em; line-height: 1.15; }
 .pedal-button .sum { font: 500 12px/1.3 var(--mono); color: var(--muted); }
+.pedal-button .more { font-size: 11.5px; color: var(--muted); }
 .pedal-button::after { content: ""; align-self: stretch; height: 4px; border-radius: 2px; background: var(--kind); margin-top: auto; }
 .pedal-button:hover:not(:disabled) { border-color: var(--line-strong); }
 .pedal-button.active { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
@@ -302,6 +303,15 @@ input[type="file"]::file-selector-button { font: inherit; background: var(--card
 .subtabs { display: inline-flex; gap: 0; margin-left: auto; border: 1px solid var(--line-strong); border-radius: 7px; padding: 2px; background: var(--field); }
 .subtabs button { border: 0; background: none; border-radius: 5px; min-height: 28px; padding: 4px 12px; color: var(--muted); }
 .subtabs button.active { background: var(--card); color: var(--text); font-weight: 500; box-shadow: 0 1px 2px rgba(15, 25, 35, .12); }
+/* The button editor's three parts (#208) */
+.editor .part { border-top: 1px solid var(--line); padding: 14px 0 6px; }
+.editor .part:first-of-type { border-top: none; padding-top: 0; }
+.editor .part > h4 { margin: 0 0 8px; font-size: 15px; }
+.editor .part-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; }
+.editor .part-row .subtabs { margin-left: 0; }
+.editor .part .says { margin: 4px 0 8px; }
+.editor .part .fields + .fields { margin-top: 4px; }
+.editor-head .check { margin: 0; }
 .bank-main > .subtabs, .card > .subtabs { margin-left: 0; margin-bottom: 12px; }
 
 .commands { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }

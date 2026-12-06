@@ -181,7 +181,8 @@ function cell(sec, row, name) {
 
 function setCell(sec, row, name, value) {
   const i = col(sec, name);
-  if (row[i] !== value) {
+  if ((row[i] ?? "") !== value) {
+    if (row.attach) row.attach();
     row[i] = value;
     changed();
   }
@@ -207,6 +208,23 @@ function rowOf(name, keys, make = true) {
     sec.rows.push(row);
   }
   return row ? { sec, row } : null;
+}
+
+// The row of an optional list, as rowOf, but put in the configuration only
+// once something is written in it: looking at a button adds nothing
+function rowLater(name, keys) {
+  const found = rowOf(name, keys, false);
+  if (found) return found;
+  const sec = section(name) || { columns: [...Object.keys(keys), ...commandColumns()], rows: [] };
+  const row = sec.columns.map(() => "");
+  Object.entries(keys).forEach(([k, v]) => { row[col(sec, k)] = String(v); });
+  row.attach = () => {
+    delete row.attach;
+    if (!state.config[name]) state.config[name] = sec;
+    while (row.length < sec.columns.length) row.push("");
+    sec.rows.push(row);
+  };
+  return { sec, row };
 }
 
 function globalValue(label) {
@@ -248,26 +266,28 @@ function afterChange() {
 // What the button in the editor does, in one sentence, said again after a change
 const PRESS_SECTIONS = { Short: "Button_Settings", Long: "LongPress_Settings", Double: "DoublePress_Settings" };
 function buttonSays() {
-  const p = $("#button-says");
-  if (!p || !state.tools || !state.config) return;
-  const r = rowOf(PRESS_SECTIONS[state.press], { Bank_Number: state.bank, Button_Identifier: state.button }, false);
-  let text = "";
-  if (r) {
-    const rows = (name) => (section(name) || { rows: [] });
-    const names = rows("Preset_Names"), banks = rows("Bank_Naming");
-    const context = {
-      devices: deviceMap(),
-      global_channel: globalValue("Global_Channel"),
-      presets: Object.fromEntries(names.rows.map((x) => [cell(names, x, "Program"), cell(names, x, "Name")])),
-      banks: Object.fromEntries(banks.rows.map((x) => [cell(banks, x, "Bank_Number"), [cell(banks, x, "Bank_Name_Large"), cell(banks, x, "Bank_Info_Small")]])),
-    };
-    try {
-      text = state.tools.buttonWords(Object.fromEntries(r.sec.columns.map((c, i) => [c, r.row[i] ?? ""])), state.press, context);
-    } catch (e) { /* a half-typed command says nothing yet */ }
-  }
-  const empty = { Short: "Pressed, it does nothing yet.", Long: "Held, it does nothing yet: a long press list is optional.", Double: "Pressed twice, it does nothing yet: a double press list is optional." };
-  p.textContent = text || empty[state.press];
-  p.classList.toggle("empty", !text);
+  if (!state.tools || !state.config) return;
+  const rows = (name) => (section(name) || { rows: [] });
+  const names = rows("Preset_Names"), banks = rows("Bank_Naming");
+  const context = {
+    devices: deviceMap(),
+    global_channel: globalValue("Global_Channel"),
+    presets: Object.fromEntries(names.rows.map((x) => [cell(names, x, "Program"), cell(names, x, "Name")])),
+    banks: Object.fromEntries(banks.rows.map((x) => [cell(banks, x, "Bank_Number"), [cell(banks, x, "Bank_Name_Large"), cell(banks, x, "Bank_Info_Small")]])),
+  };
+  const empty = { Short: "Pressed, it does nothing yet.", Long: "Held, it does nothing yet: a list when held is optional.", Double: "Pressed twice, it does nothing yet: a list for two presses is optional." };
+  document.querySelectorAll(".editor .says[data-press]").forEach((p) => {
+    const press = p.dataset.press;
+    const r = rowOf(PRESS_SECTIONS[press], { Bank_Number: state.bank, Button_Identifier: state.button }, false);
+    let text = "";
+    if (r) {
+      try {
+        text = state.tools.buttonWords(Object.fromEntries(r.sec.columns.map((c, i) => [c, r.row[i] ?? ""])), press, context);
+      } catch (e) { /* a half-typed command says nothing yet */ }
+    }
+    p.textContent = text || empty[press];
+    p.classList.toggle("empty", !text);
+  });
 }
 
 function checkConfig() {
@@ -416,14 +436,15 @@ function labelled(label, control, hint) {
 
 // --- Command lists -----------------------------------------------------------
 // The ten commands A-J of a row, each its type and the fields that type shows
-function commandList(sec, row, types) {
+function commandList(sec, row, types, three = true) {
   const { slots, cmdFields, commandSpecs, noCommand } = state.schema;
   const wrap = h("div", { class: "commands" });
   const draw = () => keepingFocus(() => {
     wrap.replaceChildren();
     let last = slots.length - 1;
     while (last > 0 && !cell(sec, row, `${slots[last]}_CommandType`)) last--;
-    const shownCount = Math.min(slots.length, Math.max(last + 2, 3));
+    const filled = last > 0 || cell(sec, row, `${slots[0]}_CommandType`);
+    const shownCount = Math.min(slots.length, Math.max(filled ? last + 2 : 1, three ? 3 : 1));
     slots.slice(0, shownCount).forEach((slot) => wrap.append(commandRow(sec, row, slot, types, draw)));
     if (shownCount < slots.length) wrap.append(h("div", { class: "hint" }, `${slots.length - shownCount} more below, as the ones above fill`));
   });
@@ -821,45 +842,56 @@ function renderBanks(main) {
   const btnSec = section("Button_Settings");
   const pedal = h("div", { class: "pedal-grid" }, buttonIds.map((id) => {
     const r = rowOf("Button_Settings", { Bank_Number: state.bank, Button_Identifier: id }, false);
-    // On the Long press tab the labels a Reveal button shows
-    const lr = state.press === "Long" ? rowOf("LongPress_Settings", { Bank_Number: state.bank, Button_Identifier: id }, false) : null;
-    const label = state.press === "Long" ? (lr ? cell(lr.sec, lr.row, "Long_Label") : "") : r ? cell(r.sec, r.row, "Label") : "";
-    const kind = kindOf(state.press === "Long" ? firstType(lr && lr.sec, lr && lr.row) : firstType(btnSec, r && r.row));
+    const has = (name) => { const x = rowOf(name, { Bank_Number: state.bank, Button_Identifier: id }, false); return Boolean(x && firstType(x.sec, x.row)); };
+    const more = [has("LongPress_Settings") ? "held" : "", has("DoublePress_Settings") ? "twice" : ""].filter(Boolean);
     return h("button", {
-      class: `pedal-button kind-${kind}${id === state.button ? " active" : ""}`,
+      class: `pedal-button kind-${kindOf(firstType(btnSec, r && r.row))}${id === state.button ? " active" : ""}`,
       "aria-current": id === state.button ? "true" : null,
       onclick: () => { state.button = id; render(); },
-    }, h("span", { class: "id" }, id), h("span", { class: "label" }, label || " "), h("span", { class: "sum" }, state.press === "Long" ? summary(lr && lr.sec, lr && lr.row) : summary(btnSec, r && r.row)));
+    }, h("span", { class: "id" }, id), h("span", { class: "label" }, (r && cell(r.sec, r.row, "Label")) || " "), h("span", { class: "sum" }, summary(btnSec, r && r.row)),
+      more.length ? h("span", { class: "more", title: "Also does something when " + more.map((m) => (m === "twice" ? "pressed twice" : m)).join(" and when ") }, "+ " + more.join(", ")) : null);
   }));
   const legend = h("div", { class: "kinds", "aria-label": "Colours of the messages" },
     [["cc", "Control Change"], ["pc", "Program Change"], ["note", "Note"], ["sysex", "SysEx"], ["bank", "Bank"], ["other", "Other"]].map(([k, name]) =>
       h("span", { class: `kind-${k}` }, name)));
 
-  const presses = [["Short", "Press", "Button_Settings", shortCommandTypes], ["Long", "Long press", "LongPress_Settings", commandTypes], ["Double", "Double press", "DoublePress_Settings", commandTypes]];
-  const pressTabs = h("div", { class: "subtabs" }, presses.map(([id, label]) => h("button", {
+  // The editor in three parts read top to bottom (#208): what a press does,
+  // once or twice; what a hold does; and how the button shows on the pedal
+  const fieldOf = Object.fromEntries(buttonFields.map((f) => [f.col, f]));
+  const own = rowOf("Button_Settings", { Bank_Number: state.bank, Button_Identifier: state.button });
+  const ownField = (name) => {
+    const f = fieldOf[name];
+    const ctl = fieldControl(f, () => cell(own.sec, own.row, f.col), (v) => { setCell(own.sec, own.row, f.col, v); if (f.col === "Label") { $(".pedal-button.active .label").textContent = v || " "; $(".editor-label").textContent = v; } });
+    return f.kind === "check" ? h("label", { class: "check" }, ctl, f.label) : labelled(f.label, ctl);
+  };
+  const says = (press) => h("p", { class: "says", "data-press": press, "aria-live": "polite" });
+  const part = (title, hint, ...body) => h("section", { class: "part" }, h("h4", {}, title), hint ? h("p", { class: "hint" }, hint) : null, ...body);
+
+  const twice = state.press === "Double";
+  const pressed = (twice ? rowLater : rowOf)(twice ? "DoublePress_Settings" : "Button_Settings", { Bank_Number: state.bank, Button_Identifier: state.button });
+  const onceTwice = h("div", { class: "subtabs", "aria-label": "Pressed once or twice" }, [["Short", "Once"], ["Double", "Twice"]].map(([id, label]) => h("button", {
     class: state.press === id ? "active" : "", "aria-pressed": state.press === id ? "true" : "false", onclick: () => { state.press = id; render(); },
   }, label)));
-  const [, , secName, types] = presses.find((p) => p[0] === state.press);
-  const r = rowOf(secName, { Bank_Number: state.bank, Button_Identifier: state.button });
-  const own0 = rowOf("Button_Settings", { Bank_Number: state.bank, Button_Identifier: state.button }, false);
-  const shownLabel = own0 ? cell(own0.sec, own0.row, "Label") : "";
+  const held = rowLater("LongPress_Settings", { Bank_Number: state.bank, Button_Identifier: state.button });
+  const longLabel = labelled("Label while held", fieldControl({ kind: "text", max: 4, display: true }, () => cell(held.sec, held.row, "Long_Label"),
+    (v) => setCell(held.sec, held.row, "Long_Label", v)));
+  longLabel.title = "Shown in place of the label while a Bank command set to Reveal is held";
+
   const editor = h("section", { class: "card editor" },
-    h("div", { class: "editor-head" }, h("h3", {}, `Button ${state.button}`, shownLabel ? h("span", { class: "editor-label" }, shownLabel) : null), pressTabs,
+    h("div", { class: "editor-head" }, h("h3", {}, `Button ${state.button}`, h("span", { class: "editor-label" }, cell(own.sec, own.row, "Label"))),
+      ownField("Global"),
       h("button", { class: "copy-to-banks", onclick: copyToBanks, title: "This button, all three presses, made the same in a range of banks" }, "Copy to banks…")),
-    h("p", { id: "button-says", class: "says", "aria-live": "polite" }));
-  if (state.press === "Short") {
-    const own = rowOf("Button_Settings", { Bank_Number: state.bank, Button_Identifier: state.button });
-    editor.append(h("div", { class: "fields" }, buttonFields.map((f) => {
-      const ctl = fieldControl(f, () => cell(own.sec, own.row, f.col), (v) => { setCell(own.sec, own.row, f.col, v); if (f.col === "Label") $(".pedal-button.active .label").textContent = v || " "; });
-      return f.kind === "check" ? h("label", { class: "check" }, ctl, f.label) : labelled(f.label, ctl);
-    })));
-  }
-  if (state.press === "Long") {
-    editor.append(h("div", { class: "fields" }, labelled("Label", fieldControl({ kind: "text", max: 4, display: true }, () => cell(r.sec, r.row, "Long_Label"),
-      (v) => { setCell(r.sec, r.row, "Long_Label", v); $(".pedal-button.active .label").textContent = v || " "; }))),
-      h("p", { class: "hint" }, "Shown in place of the button's own label while a Bank command set to Reveal is held."));
-  }
-  editor.append(commandList(r.sec, r.row, types));
+    part("When pressed", null,
+      h("div", { class: "part-row" }, onceTwice, twice ? null : ownField("Instant_Press")),
+      says(state.press),
+      commandList(pressed.sec, pressed.row, twice ? commandTypes : shortCommandTypes, !twice)),
+    part("When held", null,
+      says("Long"),
+      h("div", { class: "fields" }, ownField("Momentary_Hold"), ownField("Off_After_Hold")),
+      commandList(held.sec, held.row, commandTypes, false)),
+    part("Light and label", null,
+      h("div", { class: "fields" }, ownField("Label"), ownField("On_Label"), longLabel, ownField("Light_Mode"), ownField("Group")),
+      h("div", { class: "fields" }, ownField("Tempo_Flash"), ownField("Reload_When_Lit"), ownField("Reset_On_Bank"))));
 
   const enter = rowOf("BankEnter_Settings", { Bank_Number: state.bank });
   const enterCard = h("details", { class: "card" }, h("summary", {}, "On entering this bank"),
