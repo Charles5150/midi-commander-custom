@@ -51,6 +51,9 @@ jobs:
           cp python/demo-all-features.csv site/
           cp python/templates/*.csv python/templates/index.json site/templates/
 
+      - name: Stamp it with the commit, so a browser never mixes files of two builds
+        run: node web/stamp.mjs site "${GITHUB_SHA::12}"
+
       - name: The newest firmware, for the Update button
         env:
           GH_TOKEN: ${{ github.token }}

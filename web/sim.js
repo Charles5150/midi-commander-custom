@@ -4,6 +4,8 @@
 // everything else work on it unchanged. Its flash is kept in the browser, so
 // what is written to it is still there on the next visit.
 
+import { fresh } from "./build.js";
+
 export const SIM_PORT_NAME = "MIDI Commander (simulated)";
 const STORE_KEY = "mc-sim-flash";
 const TICK_MS = 10;
@@ -160,7 +162,7 @@ export class SimAccess extends EventTarget {
 export class Simulator {
   // The module, fetched once
   static async load(url = new URL("pedal-sim.wasm", import.meta.url)) {
-    const response = await fetch(url);
+    const response = await fetch(...fresh(url));
     if (!response.ok) throw new Error(`cannot load the simulator: ${response.status} ${response.statusText}`);
     return new Simulator(await WebAssembly.compile(await response.arrayBuffer()));
   }

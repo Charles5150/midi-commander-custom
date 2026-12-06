@@ -1,6 +1,8 @@
 // The configurator's Python (python/lib) running in the page with Pyodide, so
 // a configuration is checked and packed exactly as the command line tools do.
 
+import { fresh } from "./build.js";
+
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.7/full/";
 
 // Everything webBridge.py imports; tests/test_web_bridge.py keeps this complete
@@ -38,7 +40,7 @@ export class Tools {
     const base = await toolsBase();
     py.FS.mkdirTree("/tools/lib");
     await Promise.all(FILES.map(async (name) => {
-      const r = await fetch(new URL("lib/" + name, base));
+      const r = await fetch(...fresh(new URL("lib/" + name, base)));
       if (!r.ok) throw new Error(`cannot load ${name}`);
       py.FS.writeFile("/tools/lib/" + name, new Uint8Array(await r.arrayBuffer()));
     }));
@@ -175,7 +177,7 @@ export class Tools {
 
   // A file the tools come with: the demo, a template
   async fetchFile(path) {
-    const r = await fetch(new URL(path, this.base));
+    const r = await fetch(...fresh(new URL(path, this.base)));
     if (!r.ok) throw new Error(`cannot load ${path}`);
     return new Uint8Array(await r.arrayBuffer());
   }
