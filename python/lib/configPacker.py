@@ -16,6 +16,7 @@ from lib.flashLayout import (
     DOUBLE_PRESS_OFFSET, EXT2_OFFSET, EXT2_MARKER, EXT2_MAP_OFFSET, MIDI_MAP_COUNT, MIDI_MAP_STRIDE,
     EXT2_TAKEOVER_OFFSET, EXT2_EXP_DISPLAY_OFFSET, EXT2_ON_LABELS_OFFSET, EXP_POINTS, EXT2_EXP_POINTS_SIZE,
     EXT2_CLOCK_OFFSET, CLOCK_NO_USB, CLOCK_NO_DIN, CLOCK_BURST_MAX,
+    EXT2_POWER_ON_OFFSET, POWER_ON_RESEND, POWER_ON_DELAY_MAX_MS, EXT2_POWER_LIST_SIZE,
     EXT2_BANK_SWITCH_LABELS_SIZE, BANK_SWITCH_HOLD_BYTE, PRESET_NAME_LEN, PRESET_NAME_COUNT, SETLIST_COUNT, SETLIST_NAME_LEN,
 )
 
@@ -35,6 +36,8 @@ COMBO_COLUMNS = ["Switches", "Bank", "Run_Bank", "Run_Button", "Run_List"]
 MIDI_MAP_SECTION = "MidiMap_Settings"
 # Names of the programs 0-127, for $N in a label (firmware 1.20)
 PRESET_NAMES_SECTION = "Preset_Names"
+POWER_ON_SECTION = "PowerOn_Settings"
+POWER_ON_KEY = {"List": "Power_On"}
 PRESET_NAME_COLUMNS = ["Program", "Name"]
 # The bank switches with a label of their own (firmware 1.08)
 BANK_SWITCH_LABELED = ["Down", "Up"]
@@ -531,18 +534,21 @@ def pack_ext2(sections: dict):
              pack_preset_names(sections.get(PRESET_NAMES_SECTION)),
              pack_ext2_setlists(sections.get(SETLIST_SECTION)),
              pack_long_labels(sections.get("Button_Settings"), "On_Label"),
-             expression_points(sections.get(EXPRESSION_SECTION))]
+             expression_points(sections.get(EXPRESSION_SECTION)),
+             pack_power_on_list(sections.get(POWER_ON_SECTION))]
     takeover = expression_takeover(sections.get(EXPRESSION_SECTION))
     shows = expression_display(sections.get(EXPRESSION_SECTION))
     with _at("Global_Settings"):
         clock = clock_settings(sections.get("Global_Settings"))
+        power = power_on_settings(sections.get("Global_Settings"))
     if (takeover == 0xFF and shows == 0xFF and clock.count(0xFF) == len(clock)
-            and all(p.count(0xFF) == len(p) for p in parts)):
+            and power.count(0xFF) == len(power) and all(p.count(0xFF) == len(p) for p in parts)):
         return None
     header = bytearray(EXT2_MARKER.ljust(EXT2_MAP_OFFSET, b"\xff"))
     header[EXT2_TAKEOVER_OFFSET] = takeover
     header[EXT2_EXP_DISPLAY_OFFSET] = shows
     header[EXT2_CLOCK_OFFSET:EXT2_CLOCK_OFFSET + len(clock)] = clock
+    header[EXT2_POWER_ON_OFFSET:EXT2_POWER_ON_OFFSET + len(power)] = power
     return bytes(header) + b"".join(parts)
 
 
@@ -565,10 +571,7 @@ def clock_settings(df) -> bytes:
     """Clock_Output, Clock_Burst and Clock_Off_Banks as bytes 6 to 11 of the
     second extension area (firmware 1.39); all 0xFF when they are the defaults,
     as erased flash is."""
-    values = {}
-    if df is not None:
-        for _, row in df.iterrows():
-            values[str(row.get("Label", "")).strip()] = _cell(row.get("Value"))
+    values = _global_values(df)
     out = bytearray(b"\xff" * 6)
     port = values.get("Clock_Output", "").upper() or "BOTH"
     if port not in ("BOTH", "USB", "DIN"):
@@ -588,6 +591,65 @@ def clock_settings(df) -> bytes:
         mask &= ~(1 << bank)
     out[2:6] = mask.to_bytes(4, "little")
     return bytes(out)
+
+
+def _global_values(df) -> dict:
+    values = {}
+    if df is not None:
+        for _, row in df.iterrows():
+            values[str(row.get("Label", "")).strip()] = _cell(row.get("Value"))
+    return values
+
+
+def power_on_settings(df) -> bytes:
+    """Power_On_Delay_ms and Power_On_Resend as bytes 12 and 13 of the second
+    extension area (firmware 1.47): the wait in tenths of a second, and what is
+    sent again; 0xFF for no wait and nothing, as erased flash is."""
+    values = _global_values(df)
+    delay = values.get("Power_On_Delay_ms", "") or "0"
+    try:
+        ms = int(float(delay))
+    except ValueError:
+        ms = -1
+    if not 0 <= ms <= POWER_ON_DELAY_MAX_MS:
+        raise ValueError(f"Power_On_Delay_ms must be 0-{POWER_ON_DELAY_MAX_MS}, not {delay!r}")
+    resend = values.get("Power_On_Resend", "") or "Off"
+    names = {name.upper(): name for name in POWER_ON_RESEND}
+    if resend.upper() not in names:
+        raise ValueError(f"Power_On_Resend must be {', '.join(POWER_ON_RESEND)}, not {resend!r}")
+    tenths = (ms + 50) // 100
+    return bytes([tenths if tenths else 0xFF, POWER_ON_RESEND[names[resend.upper()]]])
+
+
+def empty_power_on_settings():
+    """A PowerOn_Settings frame with its one list, empty."""
+    import pandas as pd
+
+    from lib.binaryUnpacker import CMD_FIELDS, SLOT_NAMES
+    row = dict(POWER_ON_KEY)
+    for slot in SLOT_NAMES:
+        for f in CMD_FIELDS:
+            row[f"{slot}_{f}"] = "N" if f.startswith("Toggle") else ""
+        row[f"{slot}_KeyMode_(Key)"] = ""
+    return pd.DataFrame([row])
+
+
+def pack_power_on_list(df) -> bytes:
+    """The power on list (firmware 1.47), the row of PowerOn_Settings whose List
+    is Power_On, padded to EXT2_POWER_LIST_SIZE; all 0xFF when it is empty."""
+    out = b""
+    if df is not None:
+        for n, (_, row) in enumerate(df.iterrows(), start=1):
+            name = _cell(row.get("List"))
+            if name.upper() != POWER_ON_KEY["List"].upper():
+                raise ValueError(f"{POWER_ON_SECTION} row {n}: List must be Power_On, not {name!r}")
+            if out:
+                raise ValueError(f"{POWER_ON_SECTION}: Power_On is there twice")
+            with _at(f"{POWER_ON_SECTION} Power_On"):
+                out = bytes(cbp.pack_row(row))
+    if not any(out):
+        return b"\xff" * EXT2_POWER_LIST_SIZE
+    return out.ljust(EXT2_POWER_LIST_SIZE, b"\xff")
 
 
 def empty_sysex_strings():

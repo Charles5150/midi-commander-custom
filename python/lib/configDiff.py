@@ -170,6 +170,10 @@ def diff(old: dict, new: dict) -> list:
         for change in _other_changes(a, b, {"Switch", "Press"}, {}) + _command_changes(a, b):
             lines.append(f"{where}: {change}")
 
+    for _, a, b in pairs("PowerOn_Settings", ["List"]):
+        for change in _command_changes(a, b):
+            lines.append(f"At power on: {change}")
+
     expression_labels = {f["col"]: f["label"] for f in EXPRESSION_FIELDS}
     for (pedal,), a, b in pairs("Expression_Settings", ["Pedal"]):
         for change in _other_changes(a, b, {"Pedal"}, expression_labels):

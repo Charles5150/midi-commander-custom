@@ -1123,3 +1123,75 @@ class MidiMapTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PowerOnTest(unittest.TestCase):
+    """The power on list, its wait and what is sent again (1.47)."""
+
+    def sections(self, delay=None, resend=None, commands=()):
+        sections = dict(read_config_csv(SAMPLE_CSV))
+        g = sections["Global_Settings"]
+        g = g[~g["Label"].isin(["Power_On_Delay_ms", "Power_On_Resend"])]
+        extra = [(label, value) for label, value in (("Power_On_Delay_ms", delay), ("Power_On_Resend", resend))
+                 if value is not None]
+        sections["Global_Settings"] = pd.concat([g, pd.DataFrame(extra, columns=["Label", "Value"])],
+                                                ignore_index=True)
+        df = packer.empty_power_on_settings()
+        for slot, fields in commands:
+            for field, value in fields.items():
+                df.loc[0, f"{slot}_{field}"] = value
+        sections[packer.POWER_ON_SECTION] = df
+        return sections
+
+    def header(self, image):
+        at = layout.EXT2_OFFSET + layout.EXT2_POWER_ON_OFFSET
+        return bytes(image[at:at + 2])
+
+    def back(self, image):
+        g = unpacker.unpack_global_settings(image).set_index("Label")["Value"]
+        return g["Power_On_Delay_ms"], g["Power_On_Resend"], unpacker.unpack_power_on_settings(image)
+
+    def test_nothing_set_needs_no_area(self):
+        image = packer.pack_flash_image(self.sections())
+        self.assertLessEqual(len(image), layout.EXT2_OFFSET)
+        delay, resend, df = self.back(image)
+        self.assertEqual((delay, resend), ("0", "Off"))
+        self.assertEqual(df.loc[0, "List"], "Power_On")
+        self.assertEqual(df.loc[0, "A_CommandType"], "")
+
+    def test_round_trip(self):
+        pc = {"CommandType": "PC", "Channel_(PC/CC/Note/PB)": "2", "Number_(PC/CC/Note)": "9"}
+        for delay, resend, byte in (("0", "Bank", b"\xff\x01"), ("1500", "Bank+Toggles", b"\x0f\x02"),
+                                    ("25000", "Off", b"\xfa\xff"), ("2549", "bank", b"\x19\x01")):
+            with self.subTest(delay=delay, resend=resend):
+                image = packer.pack_flash_image(self.sections(delay, resend, [("B", pc)]))
+                self.assertEqual(self.header(image), byte)
+                got_delay, got_resend, df = self.back(image)
+                self.assertEqual(got_delay, str(round(int(delay) / 100) * 100))
+                self.assertEqual(got_resend, {"bank": "Bank"}.get(resend, resend))
+                self.assertEqual(df.loc[0, "A_CommandType"], "")
+                self.assertEqual((df.loc[0, "B_CommandType"], df.loc[0, "B_Channel_(PC/CC/Note/PB)"],
+                                  df.loc[0, "B_Number_(PC/CC/Note)"]), ("PC", "2", "9"))
+                at = layout.EXT2_OFFSET + layout.EXT2_POWER_LIST_OFFSET
+                self.assertEqual(image[at + 40:at + 48], b"\xff" * 8, "padded to 48")
+
+    def test_bad_values(self):
+        for delay, resend in (("25100", None), ("-1", None), ("soon", None), (None, "Always")):
+            with self.subTest(delay=delay, resend=resend), self.assertRaises(ValueError):
+                packer.pack_flash_image(self.sections(delay, resend))
+        sections = self.sections()
+        sections[packer.POWER_ON_SECTION].loc[0, "List"] = "Wake"
+        with self.assertRaises(ValueError):
+            packer.pack_flash_image(sections)
+
+    def test_fits_the_area(self):
+        self.assertLessEqual(layout.EXT2_SIZE, layout.EXT2_PAGES * layout.FLASH_PAGE_SIZE)
+        self.assertEqual(layout.EXT2_POWER_LIST_OFFSET % 16, 0)
+
+    def test_firmware_agrees(self):
+        header = firmware_source("Inc", "flash_midi_settings.h")
+        self.assertIn(f"#define EXT2_POWER_ON_OFF		({layout.EXT2_POWER_ON_OFFSET})", header)
+        self.assertIn("#define EXT2_POWER_LIST_OFF		(EXT2_EXP_POINTS_OFF + EXT2_EXP_POINTS_SIZE)", header)
+        self.assertIn(f"#define EXT2_POWER_LIST_SIZE	({layout.EXT2_POWER_LIST_SIZE})", header)
+        self.assertIn(f"#define POWER_ON_RESEND_BANK	({layout.POWER_ON_RESEND['Bank']})", header)
+        self.assertIn(f"#define POWER_ON_RESEND_TOGGLES	({layout.POWER_ON_RESEND['Bank+Toggles']})", header)

@@ -248,6 +248,18 @@ class GuiTest(unittest.TestCase):
         self.assertEqual(rows[("Down", "Short")], "N")
         app.load_csv(CSVS[0])               # back as it was, for the other tests
 
+    def test_a_power_on_list(self):
+        app = self.app
+        app.load_csv(CSVS[0])
+        app.update()
+        self.assertEqual(len(app.power_on_editors), 10)
+        app.power_on_editors[0].type_menu.set("PC")
+        app.power_on_editors[0]._rebuild("PC")
+        app._collect()
+        self.assertEqual(app.df_power_on.loc[0, "A_CommandType"], "PC")
+        self.assertIn("PowerOn_Settings", app._config_text())
+        app.load_csv(CSVS[0])               # back as it was, for the other tests
+
     def test_a_song_saved_and_loaded(self):
         app = self.app
         app.load_csv(CSVS[0])

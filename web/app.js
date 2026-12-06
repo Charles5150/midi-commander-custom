@@ -842,7 +842,16 @@ function renderGlobal(main) {
       const row = present.has(label) ? rowFor(label) : null;
       const ctl = fieldControl(spec, () => (row ? row[1] : ""), (v) => { const r = rowFor(label); if (r[1] !== v) { r[1] = v; changed(); } });
       return h("div", { class: "setting" }, h("span", { class: "setting-name" }, name), named(ctl, name), h("span", { class: "hint" }, hint));
-    }))), channelPortsCard()));
+    }))), powerOnCard(), channelPortsCard()));
+}
+
+// The list the pedal sends once at power on (firmware 1.47)
+function powerOnCard() {
+  const r = rowOf("PowerOn_Settings", { List: "Power_On" });
+  return h("section", { class: "card" },
+    h("h3", {}, "Power on list"),
+    h("p", { class: "hint" }, "Sent once when the pedal starts, after the wait set in Power, followed by what Send again at power on asks for: a patch to load, a tuner to turn off, the gear set up before the first song. Bank commands are skipped, and a Wait holds back only the rest of this list. Not in safe mode. Needs firmware 1.47."),
+    commandList(r.sec, r.row, state.schema.commandTypes));
 }
 
 // The output each channel goes to; only the channels not on both are rows

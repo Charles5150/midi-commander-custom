@@ -112,7 +112,15 @@ EXT2_ON_LABELS_OFFSET = EXT2_SETLIST_NAMES_OFFSET + SETLIST_COUNT * SETLIST_NAME
 EXT2_EXP_POINTS_OFFSET = EXT2_ON_LABELS_OFFSET + NUM_BANKS * NUM_BUTTONS * LABEL_LEN
 EXP_POINTS = 3
 EXT2_EXP_POINTS_SIZE = 16
-EXT2_SIZE = EXT2_EXP_POINTS_OFFSET + EXT2_EXP_POINTS_SIZE
+# Power on (firmware 1.47): in the header, [12] the wait in tenths of a second
+# and [13] what is sent again, POWER_ON_RESEND; erased is no wait and nothing.
+# After the middle points, the power on list, one command list padded to 48
+EXT2_POWER_ON_OFFSET = 12
+POWER_ON_RESEND = {"Off": 0xFF, "Bank": 1, "Bank+Toggles": 2}
+POWER_ON_DELAY_MAX_MS = 25000
+EXT2_POWER_LIST_OFFSET = EXT2_EXP_POINTS_OFFSET + EXT2_EXP_POINTS_SIZE
+EXT2_POWER_LIST_SIZE = 48
+EXT2_SIZE = EXT2_POWER_LIST_OFFSET + EXT2_POWER_LIST_SIZE
 
 # What a Global_Settings row reads as when it is missing, and what an erased
 # or out of range byte unpacks to
@@ -160,6 +168,8 @@ GLOBAL_DEFAULTS = {
     "MIDI_Monitor": "Off",
     "Bank_Preview": "0",
     "Setlist_Display": "N",
+    "Power_On_Delay_ms": "0",
+    "Power_On_Resend": "Off",
 }
 
 

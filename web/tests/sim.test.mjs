@@ -102,8 +102,8 @@ test("the demo written over SysEx reads back the same", async () => {
   // As the page takes them from the tools (py.js): the double press area,
   // then the second extension area with the MIDI map, the long press labels,
   // the bank switches' labels, the preset names, the setlists, the labels
-  // when on and the pedals' middle points
-  const sizes = { config: demo.config.length, double: 10240, doubleOffset: 12 * 2048, ext2Offset: 17 * 2048, ext2: 16 + 32 * 12 + 32 * 8 * 4 + 16 + 128 * 8 + 3 * 32 + 4 * 8 + 32 * 8 * 4 + 16 };
+  // when on, the pedals' middle points and the power on list
+  const sizes = { config: demo.config.length, double: 10240, doubleOffset: 12 * 2048, ext2Offset: 17 * 2048, ext2: 16 + 32 * 12 + 32 * 8 * 4 + 16 + 128 * 8 + 3 * 32 + 4 * 8 + 32 * 8 * 4 + 16 + 48 };
   const back = await running(sim, () => pedal.readImage(firmwareVersion, sizes));
   assert.deepEqual(back.data, demo.config);
   assert.deepEqual(back.image, demo.image);
@@ -1725,6 +1725,57 @@ test("a power cut in the middle of erasing the saved state does not bring an old
   assert.notEqual(want, "LOOP");
   const third = boot(again.flashNow());
   assert.equal((await running(third, async () => (await Pedal.open(third.access)).getState())).bankName, want);
+});
+
+test("at power on, after its wait: the power on list, then the bank's enter list and the toggles that are on (1.47)", async () => {
+  const flash = await flashWith(packDemo([
+    "from lib.configPacker import empty_power_on_settings",
+    "g = d['Global_Settings']",
+    "g.loc[g.Label == 'Power_On_Delay_ms', 'Value'] = '2000'",
+    "g.loc[g.Label == 'Power_On_Resend', 'Value'] = 'Bank+Toggles'",
+    "p = empty_power_on_settings()",
+    "p.loc[0, ['A_CommandType', 'A_Channel_(PC/CC/Note/PB)', 'A_Number_(PC/CC/Note)', 'A_OnValue_(CC/PB)']] = ['CC', '1', '20', '1']",
+    "d['PowerOn_Settings'] = p",
+    "e = d['BankEnter_Settings']",
+    "e.loc[e.Bank_Number == '1', ['A_CommandType', 'A_Channel_(PC/CC/Note/PB)', 'A_Number_(PC/CC/Note)']] = ['PC', '1', '5']",
+  ].join("\n")));
+  const sim = simWithDemo(flash);
+  sim.run(10000);
+  tap(sim, 0);                              // the index to LOOP, whose enter list sends PC 5
+  tap(sim, 0);                              // and its switch 1 on: CC 1 127
+  sim.run(5000);                            // the demo remembers them
+  const again = new Simulator(module, { persist: false });
+  again.flash = sim.flashNow();
+  const seen = watch(again);
+  const ours = () => seen.splice(0).filter((m) => /^USB (b0 14|c0|b0 01) /.test(m));
+  again.start();
+  clearInterval(again.timer);
+  clearInterval(again.saveTimer);
+  again.run(1200 + 1900);
+  assert.deepEqual(ours(), [], "nothing before the wait is over");
+  again.run(200);
+  assert.deepEqual(ours(), ["USB b0 14 01", "USB c0 05", "USB b0 01 7f"]);
+  again.run(5000);
+  assert.deepEqual(ours(), [], "once");
+});
+
+test("without power on settings the pedal sends nothing when it starts, as before 1.47", async () => {
+  const sim = simWithDemo(await flashWith(packDemo([
+    "g = d['Global_Settings']",
+    "d['Global_Settings'] = g[~g.Label.str.startswith('Power_On')]",
+  ].join("\n"))));
+  sim.run(10000);
+  tap(sim, 0);
+  tap(sim, 0);
+  sim.run(5000);
+  const again = new Simulator(module, { persist: false });
+  again.flash = sim.flashNow();
+  const seen = watch(again);
+  again.start();
+  clearInterval(again.timer);
+  clearInterval(again.saveTimer);
+  again.run(5000);
+  assert.deepEqual(seen.filter((m) => /^USB (c0|b0 01) /.test(m)), []);
 });
 
 test("its ports show up only once it has booted, on the bank it remembered (a page saw the first bank for a second)", async () => {

@@ -143,7 +143,7 @@ The sixteen stored SysEx messages, with the byte count, or a warning when a line
 
 ## Global
 
-The settings of the whole pedal, in groups: Configuration, Presses, LEDs, Banks, USB MIDI and Power. Each setting has a plain name, a short hint and, in small print, its label in the CSV, which is the name the [reference](12-configuration-file.md#global_settings) uses. Settings with a few choices are drop-downs or check boxes, and numbers are held to their valid range.
+The settings of the whole pedal, in groups: Configuration, Presses, LEDs, Banks, USB MIDI and Power. Each setting has a plain name, a short hint and, in small print, its label in the CSV, which is the name the [reference](12-configuration-file.md#global_settings) uses. Settings with a few choices are drop-downs or check boxes, and numbers are held to their valid range. Under Power, the **Power on list** holds the commands sent once when the pedal starts; see [At power on](04-banks.md#at-power-on).
 
 ## Virtual Pedal
 

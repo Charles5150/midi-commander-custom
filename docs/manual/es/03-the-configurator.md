@@ -145,7 +145,7 @@ Los dieciséis mensajes SysEx guardados, con el número de bytes, o un aviso cua
 
 ## Global
 
-Los ajustes de toda la pedalera, en grupos: Configuration, Presses, LEDs, Banks, USB MIDI y Power. Cada ajuste tiene un nombre claro, una pista corta y, en letra pequeña, su etiqueta en el CSV, que es el nombre que usa la [referencia](12-configuration-file.md#global_settings). Los ajustes con pocas opciones son desplegables o casillas, y los números se quedan dentro de su rango válido.
+Los ajustes de toda la pedalera, en grupos: Configuration, Presses, LEDs, Banks, USB MIDI y Power. Cada ajuste tiene un nombre claro, una pista corta y, en letra pequeña, su etiqueta en el CSV, que es el nombre que usa la [referencia](12-configuration-file.md#global_settings). Los ajustes con pocas opciones son desplegables o casillas, y los números se quedan dentro de su rango válido. En Power, la **Power on list** guarda los comandos que se envían una vez al arrancar la pedalera; mira [Al encender](04-banks.md#al-encender).
 
 ## Virtual Pedal
 

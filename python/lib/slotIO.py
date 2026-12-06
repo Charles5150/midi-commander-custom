@@ -99,6 +99,7 @@ def save_csv(path, data, image, note="Read from device"):
         df_combos=s["Combo_Settings"],
         df_midi_map=s["MidiMap_Settings"],
         df_preset_names=s["Preset_Names"],
+        df_power_on=s["PowerOn_Settings"],
     )
     df_global = s["Global_Settings"]
     return df_global.loc[df_global["Label"] == "ConfigName", "Value"].iloc[0]

@@ -864,6 +864,8 @@ def global_settings() -> pd.DataFrame:
                 ("MIDI_Monitor", "Mark"),
                 ("Bank_Preview", "0"),
                 ("Setlist_Display", "Y"),
+                ("Power_On_Delay_ms", "0"),
+                ("Power_On_Resend", "Off"),
             )
         ]
     )

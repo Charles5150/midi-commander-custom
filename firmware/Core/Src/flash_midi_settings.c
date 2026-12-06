@@ -171,6 +171,14 @@ const uint8_t *flash_settings_clock(void){
 	return ext2_part(EXT2_CLOCK_OUT_OFF);
 }
 
+const uint8_t *flash_settings_power_on(void){
+	return ext2_part(EXT2_POWER_ON_OFF);
+}
+
+uint8_t *flash_settings_power_list(void){
+	return (uint8_t *)ext2_part(EXT2_POWER_LIST_OFF);
+}
+
 /*
  * Where 16 bytes at a tools offset live: the slot's own pages, or past them the
  * slot's extension areas. 0 when the chunk is outside all of them.

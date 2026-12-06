@@ -24,6 +24,7 @@ from lib.flashLayout import (
     CYCLE_LABELS_OFFSET, COMBOS_OFFSET, COMBO_COUNT, COMBO_STRIDE, CONFIG_SIZE, DOUBLE_PRESS_OFFSET,
     DOUBLE_PRESS_SIZE, EXT2_OFFSET, EXT2_MARKER, EXT2_MAP_OFFSET, MIDI_MAP_COUNT, EXT2_TAKEOVER_OFFSET, EXT2_EXP_DISPLAY_OFFSET,
     EXT2_CLOCK_OFFSET, CLOCK_NO_USB, CLOCK_NO_DIN, CLOCK_BURST_MAX,
+    EXT2_POWER_ON_OFFSET, POWER_ON_RESEND, POWER_ON_DELAY_MAX_MS, EXT2_POWER_LIST_OFFSET,
     MIDI_MAP_STRIDE, EXT2_LONG_LABELS_OFFSET, EXT2_BANK_SWITCH_LABELS_OFFSET, EXT2_SIZE,
     EXT2_PRESET_NAMES_OFFSET, PRESET_NAME_LEN, PRESET_NAME_COUNT,
     EXT2_SETLISTS_OFFSET, EXT2_SETLIST_NAMES_OFFSET, SETLIST_COUNT, SETLIST_NAME_LEN, EXT2_ON_LABELS_OFFSET,
@@ -188,6 +189,35 @@ def unpack_clock_settings(data: bytes) -> list:
     return [("Clock_Output", port), ("Clock_Burst", str(beats)), ("Clock_Off_Banks", banks_text(banks))]
 
 
+def unpack_power_on_globals(data: bytes) -> list:
+    """Power_On_Delay_ms and Power_On_Resend, from the second extension
+    area's header (firmware 1.47)."""
+    ext = bytes(data[EXT2_OFFSET:EXT2_OFFSET + EXT2_MAP_OFFSET])
+    p = ext[EXT2_POWER_ON_OFFSET:EXT2_POWER_ON_OFFSET + 2] if ext.startswith(EXT2_MARKER) else b"\xff\xff"
+    ms = p[0] * 100 if p[0] != 0xFF and p[0] * 100 <= POWER_ON_DELAY_MAX_MS else 0
+    resend = {v: k for k, v in POWER_ON_RESEND.items()}.get(p[1], "Off")
+    return [("Power_On_Delay_ms", str(ms)), ("Power_On_Resend", resend)]
+
+
+def unpack_power_on_settings(image: bytes) -> pd.DataFrame:
+    """The power on list (firmware 1.47), as PowerOn_Settings' one row."""
+    columns = ["List"]
+    for slot in SLOT_NAMES:
+        columns += [f"{slot}_{f}" for f in CMD_FIELDS]
+    columns += [f"{slot}_KeyMode_(Key)" for slot in SLOT_NAMES]
+    ext = bytes(image[EXT2_OFFSET:EXT2_OFFSET + EXT2_SIZE])
+    stored = ext.startswith(EXT2_MARKER) and len(ext) >= EXT2_POWER_LIST_OFFSET + BUTTON_STRIDE
+    row = {"List": "Power_On"}
+    for slot_index, slot in enumerate(SLOT_NAMES):
+        at = EXT2_POWER_LIST_OFFSET + slot_index * CMD_SIZE
+        raw = ext[at:at + CMD_SIZE] if stored else b"\xff" * CMD_SIZE
+        cmd = unpack_command(b"\x00" * CMD_SIZE if raw == b"\xff" * CMD_SIZE else raw)
+        for f in CMD_FIELDS:
+            row[f"{slot}_{f}"] = cmd[f]
+        row[f"{slot}_KeyMode_(Key)"] = cmd["KeyMode_(Key)"]
+    return pd.DataFrame([row], columns=columns)
+
+
 def banks_text(banks: list) -> str:
     """Sorted bank numbers as "3 5-7"."""
     runs = []
@@ -251,6 +281,7 @@ def unpack_global_settings(data: bytes) -> pd.DataFrame:
         ("Bank_Preview", str(g[47] if 0 < g[47] <= 60 else 0)),
         ("Setlist_Display", "Y" if g[33] == 2 else "N"),
         *unpack_clock_settings(data),
+        *unpack_power_on_globals(data),
     ]
     return pd.DataFrame(rows, columns=["Label", "Value"])
 
@@ -955,4 +986,5 @@ def unpack_sections(data: bytes, image: bytes) -> dict:
         "Combo_Settings": unpack_combos(data),
         "MidiMap_Settings": unpack_midi_map(image),
         "Preset_Names": unpack_preset_names(image),
+        "PowerOn_Settings": unpack_power_on_settings(image),
     }

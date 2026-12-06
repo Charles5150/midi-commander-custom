@@ -45,6 +45,9 @@ void sw_restore_state(uint8_t page, const uint32_t toggles[8], const uint32_t lo
 // taken as a press. Checked once at boot; sw_safe_mode tells from then on.
 void sw_init(void);
 bool sw_check_safe_mode(void);
+// At power on, after the state is restored: the power on list and what it
+// sends again go out once the configuration's wait is over (1.47)
+void sw_power_on_start(bool restarted);
 bool sw_safe_mode(void);
 
 // The self-test (see switch_router.c): on 1 keeps it going, 0 ends it, leds

@@ -258,6 +258,28 @@ Like `Wait`, a `Leave` is marked by the low nibble of the empty command type, 4,
 
 Optional; one row per bank with the same ten command slots as a button, minus the button columns.
 
+## At power on
+
+When the pedal starts it sends nothing by itself: it does not send the enter list of the bank it starts on, and with `Remember_State` it brings the bank and the toggles back without sending them, so the LEDs can say the delay is on while the delay is off. Three settings, under **Power** in the configurator's Global tab, make it set the gear up instead:
+
+- **Power on list**, a command list of its own, sent once when the pedal starts: the patch to load, a tuner to turn off, whatever the gear needs before the first song. It takes the same commands as a button.
+- **Send again at power on** (`Power_On_Resend`): `Bank` sends the enter list of the bank the pedal starts on, bank 0 or, with `Remember_State`, the one it was left on; `Bank+Toggles` also sends the lists of the toggles that come back on, short, long and double press, so the gear matches what the LEDs say. `Off`, the default, sends neither.
+- **Power on messages after** (`Power_On_Delay_ms`), 0 to 25,000 ms in tenths of a second: how long the pedal waits before any of this, so slower gear has finished booting and the computer has opened the pedal's port. Gear that starts with the pedal on the same power strip may take several seconds.
+
+The power on list goes first, then the bank's enter list, then the toggles, button by button. A `Wait` holds back only the rest of the list it is in; the others go on. `Bank` commands are skipped, as in an enter list, and none of it is sent in [safe mode](10-editing-on-the-pedal.md#safe-mode) or after the watchdog [restarted the pedal](01-what-it-does.md), as the gear never went off then. Writing a configuration restarts the pedal, so it sends them then too.
+
+*Firmware 1.47 or later; older firmware ignores the settings.*
+
+<details><summary>Under the hood</summary>
+
+The wait and the choice are bytes 12 and 13 of the second extension area, where older firmware does not look, and the list follows the pedals' middle points there, padded to 48 bytes. Erased flash is no wait, nothing sent again and an empty list.
+
+</details>
+
+### `PowerOn_Settings`
+
+Optional; one row whose `List` is `Power_On`, then the same ten command slots as a button. The two settings are in `Global_Settings`.
+
 ## What the bank switches send
 
 Bank Up and Bank Down can send MIDI of their own, for a device that wants to hear about it — a looper's next track, a DAW's next marker — or, with the bank change switched off, to be two more footswitches. Each switch has a list for a short press and one for a long press.

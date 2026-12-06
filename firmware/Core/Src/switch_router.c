@@ -1779,6 +1779,43 @@ static void fire_bank_leave_cmds(uint8_t bank){
 	}
 }
 
+/*
+ * Power on (1.47). Once the pedal is up, and after the wait the configuration
+ * sets so slower gear has finished booting, it sends its power on list and
+ * then, if asked, what it came back to: the enter list of its bank, and the
+ * lists of the toggles that are on, so the gear matches what the LEDs say.
+ * Bank commands are skipped, as in an enter list, and a Wait holds back only
+ * the rest of the list it is in. Not in safe mode, nor after the watchdog
+ * restarted the pedal: the gear never went off then.
+ */
+static bool power_on_waiting = false;
+static uint32_t power_on_due;
+
+void sw_power_on_start(bool restarted){
+	const uint8_t *p = flash_settings_power_on();
+	if(p == NULL || safe_mode || restarted) return;
+	power_on_due = HAL_GetTick() + (p[0] == 0xFF ? 0U : p[0] * 100U);
+	power_on_waiting = true;
+}
+
+static void power_on_task(void){
+	if(!power_on_waiting || (int32_t)(HAL_GetTick() - power_on_due) < 0) return;
+	power_on_waiting = false;
+	const uint8_t *p = flash_settings_power_on();
+	if(p == NULL) return;	// the slot changed meanwhile
+	uint8_t bank = home_bank();
+	run_cmd_list(flash_settings_power_list(), 0, 0, MIDI_CONTROL_ON, PENDING_OWNER_NONE, LIST_SKIP_BANK, true);
+	if(p[1] != POWER_ON_RESEND_BANK && p[1] != POWER_ON_RESEND_TOGGLES) return;
+	fire_bank_enter_cmds(bank);
+	if(p[1] != POWER_ON_RESEND_TOGGLES) return;
+	for(uint8_t i=0; i<MIDI_NUM_SWITCHES; i++){
+		for(uint8_t set=0; set<LIST_SETS; set++){
+			uint8_t *on = toggled_list(bank, i, set);
+			if(on != NULL) run_cmd_list(on, 0, 0, MIDI_CONTROL_ON, PENDING_OWNER_NONE, LIST_SKIP_BANK, true);
+		}
+	}
+}
+
 static void apply_pending_bank(void){
 	if(pending_page != 0xFF){
 		uint8_t target = pending_page;
@@ -4476,6 +4513,7 @@ static void requested_lists(void){
 void handle_switches(void){
 	virtual_task();
 	latency_take_mark();	// the switch changes this pass handles
+	power_on_task();
 
 	// A bank change asked for from interrupt context (incoming MIDI)
 	if(requested_bank != 0xFF){

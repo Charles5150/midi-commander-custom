@@ -47,6 +47,8 @@ Gig_View,N
 MIDI_Monitor,Mark
 Bank_Preview,0
 Setlist_Display,Y
+Power_On_Delay_ms,0
+Power_On_Resend,Off
 ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
 * Bank_Naming,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
 Bank_Number,Bank_Name_Large,Bank_Info_Small

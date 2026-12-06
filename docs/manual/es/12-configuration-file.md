@@ -14,6 +14,7 @@ Una configuración es un CSV con varias secciones, cada una introducida por una 
 | `SysEx_Strings` | Dieciséis mensajes SysEx guardados | [Comandos](06-commands.md#sysex_strings) |
 | `BankEnter_Settings` | Lo que envía cada banco al entrar y al salir | [Bancos](04-banks.md#bankenter_settings) |
 | `BankSwitch_Settings` | Lo que envían Bank Up y Bank Down | [Bancos](04-banks.md#bankswitch_settings) |
+| `PowerOn_Settings` | Lo que envía la pedalera una vez al arrancar | [Bancos](04-banks.md#poweron_settings) |
 | `Setlist` | El orden que siguen Bank Up / Down, hasta cuatro setlists | [Bancos](04-banks.md#setlist) |
 | `Expression_Settings`, `BankExpression_Settings` | Los dos pedales de expresión, y por banco | [Pedales de expresión](08-expression.md) |
 | `MidiMap_Settings` | Lo que llega por USB, traducido | [Plantillas y equipos](11-devices.md#midimap_settings) |
@@ -125,6 +126,8 @@ Los ajustes de toda la pedalera, como filas `Label,Value`. En el configurador so
 |---|---|---|---|
 | `Sleep_After_Min` | Sleep after | 0–60 | Minutos sin actividad antes de que se apaguen la pantalla y los LEDs. 0 lo desactiva. Una pulsación o un pedal de expresión que se mueve la despiertan, y además hace lo que se le pidió. |
 | `Silent_Wake` | Silent wake | Y / N | Dormida, una pulsación solo despierta la pedalera: no sale nada ni al bajar ni al subir. Un pedal de expresión que se mueve sigue enviando. Por defecto N. Necesita el firmware 1.43 (bit 5 del byte global 46, junto a la velocidad del banner). |
+| `Power_On_Resend` | Send again at power on | Off / Bank / Bank+Toggles | Después de la lista de encendido, la lista de entrada del banco en el que arranca la pedalera, y con `Bank+Toggles` las listas de los toggles que vuelven encendidos, para que el equipo coincida con los LEDs. Mira [Al encender](04-banks.md#al-encender). Por defecto Off. Necesita el firmware 1.47. |
+| `Power_On_Delay_ms` | Power on messages after | 0–25000 | Milisegundos que espera la pedalera tras arrancar antes de la lista de encendido y de lo que reenvía, en décimas de segundo. Por defecto 0. Necesita el firmware 1.47. |
 
 ---
 

@@ -82,6 +82,7 @@ SECTION_ARGS = [
     ("MidiMap_Settings", "df_midi_map"),
     ("Preset_Names", "df_preset_names"),
     ("Channel_Ports", "df_channel_ports"),
+    ("PowerOn_Settings", "df_power_on"),
 ]
 
 
@@ -108,6 +109,7 @@ def write_config_csv(
     df_midi_map: pd.DataFrame = None,
     df_preset_names: pd.DataFrame = None,
     df_channel_ports: pd.DataFrame = None,
+    df_power_on: pd.DataFrame = None,
 ) -> None:
     # "\n" everywhere: pandas would end its rows with os.linesep, "\r\n" on
     # Windows, among the section lines written here with "\n"
@@ -187,3 +189,8 @@ def write_config_csv(
             f.write(PAD + "\n")
             f.write("* Channel_Ports" + PAD + "\n")
             df_channel_ports.to_csv(f, index=False, lineterminator="\n")
+
+        if df_power_on is not None and len(df_power_on):
+            f.write(PAD + "\n")
+            f.write("* PowerOn_Settings" + PAD + "\n")
+            df_power_on.to_csv(f, index=False, lineterminator="\n")

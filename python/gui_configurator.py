@@ -65,6 +65,8 @@ from lib.configPacker import (  # noqa: E402
     PRESET_NAMES_SECTION,
     PRESET_NAME_COLUMNS,
     empty_preset_names,
+    POWER_ON_SECTION,
+    empty_power_on_settings,
     parse_sysex_bytes,
     sysex_problem,
     EXP_OUTPUT_CHOICES,
@@ -1439,6 +1441,8 @@ class MidiCommanderGUI(ctk.CTk):
         self.preset_name_widgets = {}  # program -> TextEntry
         self.df_channel_ports = None
         self.channel_port_widgets = {}  # channel -> Option
+        self.df_power_on = None
+        self.power_on_editors = []
         self.df_bank_exp = None
         self.bank_exp_widgets = {}  # df index -> {column: widget}
         self.setlist_widgets = []
@@ -1655,8 +1659,11 @@ class MidiCommanderGUI(ctk.CTk):
         self.slot_editors = []
         DeviceContext.forget()
         self._show_file()
-        # Before the Global tab, which shows it
+        # Before the Global tab, which shows them
         self.df_channel_ports = data.get(channelPorts.SECTION)
+        self.df_power_on = (data[POWER_ON_SECTION].astype(object).reset_index(drop=True)
+                            if POWER_ON_SECTION in data and len(data[POWER_ON_SECTION])
+                            else empty_power_on_settings())
 
         if "Global_Settings" in data:
             self.df_global = data["Global_Settings"].astype(object).reset_index(drop=True)
@@ -2138,7 +2145,38 @@ class MidiCommanderGUI(ctk.CTk):
                     row=i, column=2, sticky="w", padx=(8, 16))
                 self.global_widgets[idx] = w
             ctk.CTkFrame(card, height=8, fg_color="transparent").grid(row=len(present) + 1, column=0)
+            if title == "Power":
+                self._power_on_card()
         self._channel_ports_card()
+
+    def _power_on_card(self):
+        """The list sent once at power on (firmware 1.47), in the Global tab."""
+        self.power_on_editors = []
+        if self.df_power_on is None:
+            return
+        card = ctk.CTkFrame(self.global_scroll, fg_color=CARD_RAISED, corner_radius=10)
+        card.pack(fill="x", padx=8, pady=(4, 10))
+        ctk.CTkLabel(card, text="Power on list", font=FONT_HEADING).pack(anchor="w", padx=16, pady=(12, 4))
+        ctk.CTkLabel(card, text="Sent once when the pedal starts, after the wait set above, followed by what "
+                     "Send again at power on asks for: a patch to load, a tuner to turn off, the gear set up "
+                     "before the first song. Bank commands are skipped, and a Wait holds back only the rest of "
+                     "this list. Not in safe mode. Needs firmware 1.47.  \u00b7  " + POWER_ON_SECTION,
+                     font=FONT_SMALL, text_color=MUTED, anchor="w", wraplength=760,
+                     justify="left").pack(anchor="w", padx=16, pady=(0, 6))
+        table = ctk.CTkFrame(card, fg_color="transparent")
+        table.pack(fill="x", padx=10, pady=(0, 10))
+        current = self.df_power_on.iloc[0]
+        for slot in SLOTS:
+            initial = {f: current.get(f"{slot}_{f}") for f in CMD_FIELDS}
+            self.power_on_editors.append(SlotEditor(table, slot, initial))
+
+    def apply_power_on_changes(self):
+        if not self.power_on_editors or self.df_power_on is None:
+            return
+        row = self.df_power_on.index[0]
+        for editor in self.power_on_editors:
+            for field, val in editor.values().items():
+                self.df_power_on.at[row, f"{editor.slot}_{field}"] = val if val != "" else float("nan")
 
     def _channel_ports_card(self):
         """The output each channel goes to, in the Global tab."""
@@ -4107,6 +4145,7 @@ class MidiCommanderGUI(ctk.CTk):
         self.apply_midi_map_changes()
         self.apply_preset_names_changes()
         self.apply_channel_ports_changes()
+        self.apply_power_on_changes()
         self.apply_sysex_changes()
         for idx, w in self.global_widgets.items():
             self.df_global.at[idx, "Value"] = w.value()
@@ -4185,6 +4224,7 @@ class MidiCommanderGUI(ctk.CTk):
             df_midi_map=self.df_midi_map,
             df_preset_names=self.df_preset_names,
             df_channel_ports=self.df_channel_ports,
+            df_power_on=self.df_power_on,
         )
 
     def _config_text(self):

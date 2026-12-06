@@ -291,6 +291,7 @@ static void boot_finish(void){
 		sw_restore_state(boot_bank, boot_toggles, boot_long, boot_double);
 	}
 	display_setBankName(sw_get_current_page());
+	sw_power_on_start(boot_restarted);
 	expression_init();
 	if(safe_mode){
 		expression_quiet_start();

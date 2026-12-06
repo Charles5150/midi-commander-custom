@@ -132,6 +132,8 @@ GLOBAL_GROUPS = [
     ("Power", [
         ("Sleep_After_Min", "Sleep after", "idle minutes before the display and LEDs go out, 0 = never"),
         ("Silent_Wake", "Silent wake", "asleep, a press only wakes the pedal and sends nothing"),
+        ("Power_On_Resend", "Send again at power on", "the bank's enter list, and the lists of the toggles that are on, so the gear matches the LEDs"),
+        ("Power_On_Delay_ms", "Power on messages after", "milliseconds the pedal waits before its power on list and what it sends again, so slower gear has finished booting; rounded to tenths of a second"),
     ]),
 ]
 
@@ -173,6 +175,8 @@ GLOBAL_FIELDS = {
     "Bank_Change_Mode": _choice(["Off", "PC", "CC", "Song PC", "Song CC"]),
     "Bank_Switch_Mode": _choice(BANK_SWITCH_MODES),
     "Sleep_After_Min": _int(0, 60),
+    "Power_On_Resend": _choice(["Off", "Bank", "Bank+Toggles"]),
+    "Power_On_Delay_ms": _int(0, 25000),
     "Remote_Mode": _choice(["Off", "CC", "Note"]),
     "Remote_First": _int(0, 118),
     "Global_Channel": _choice(["Off"] + CHANNELS),

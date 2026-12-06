@@ -320,7 +320,11 @@ extern uint8_t *pCombos;		// Two switch combinations, COMBO_STRIDE bytes each
  *             (1.39), 1-CLOCK_BURST_MAX; anything else sends it all along
  *   [8..11]   banks the clock goes out in (1.39), a bit per bank, bank 0 in
  *             the low bit of [8]; erased flash is every bank
- *   [12..15]  0xFF
+ *   [12]      power on (1.47): tenths of a second the pedal waits before
+ *             sending its power on list; erased flash is no wait
+ *   [13]      what it sends again after that list (1.47): POWER_ON_RESEND_;
+ *             anything else, erased flash too, is nothing
+ *   [14..15]  0xFF
  *   [16..]    the MIDI map, MIDI_MAP_COUNT entries of MIDI_MAP_STRIDE bytes
  *   [400..]   long press labels, BUTTON_LABEL_LEN chars per button, as the
  *             labels in the slot; erased flash is no label
@@ -343,6 +347,8 @@ extern uint8_t *pCombos;		// Two switch combinations, COMBO_STRIDE bytes each
  *             three 16-bit numbers (LE), pedal 1 first, then 0xFF to 16
  *             bytes; erased flash, or readings not rising between the end
  *             points, is none, and the pedal is read in a straight line
+ *   [3632..]  the power on list (1.47), one command list as a bank's enter
+ *             list, then 0xFF to 48 bytes; erased flash sends nothing
  */
 #define FLASH_EXT2_PAGES		(2)
 #define FLASH_EXT2_ADDR(n)		(FLASH_BANNER_ADDR + FLASH_PAGE_SIZE + (n) * FLASH_EXT2_PAGES * FLASH_PAGE_SIZE)
@@ -381,7 +387,12 @@ extern uint8_t *pCombos;		// Two switch combinations, COMBO_STRIDE bytes each
 #define EXT2_EXP_POINTS_OFF		(EXT2_ON_LABELS_OFF + CFG_BUTTONS * BUTTON_LABEL_LEN)
 #define EXP_POINTS				(3)
 #define EXT2_EXP_POINTS_SIZE	(16)
-#define EXT2_SIZE				(EXT2_EXP_POINTS_OFF + EXT2_EXP_POINTS_SIZE)
+#define EXT2_POWER_ON_OFF		(12)
+#define POWER_ON_RESEND_BANK	(1)	// the enter list of the bank it starts on
+#define POWER_ON_RESEND_TOGGLES	(2)	// and the lists of the toggles that are on
+#define EXT2_POWER_LIST_OFF		(EXT2_EXP_POINTS_OFF + EXT2_EXP_POINTS_SIZE)
+#define EXT2_POWER_LIST_SIZE	(48)
+#define EXT2_SIZE				(EXT2_POWER_LIST_OFF + EXT2_POWER_LIST_SIZE)
 
 /*
  * MIDI map: what a message arriving over USB turns into. Every entry that
@@ -433,6 +444,10 @@ uint8_t flash_settings_exp_display(uint8_t pedal);
 const uint8_t *flash_settings_exp_points(uint8_t pedal);
 // The pedal's clock settings (1.39), from EXT2_CLOCK_OUT_OFF on, or NULL
 const uint8_t *flash_settings_clock(void);
+// The power on settings (1.47), from EXT2_POWER_ON_OFF on, and the power on
+// list; NULL when the tools wrote none
+const uint8_t *flash_settings_power_on(void);
+uint8_t *flash_settings_power_list(void);
 
 // Erase and write act on the target slot, see flash_settings_set_target()
 bool flash_settings_erase(void);

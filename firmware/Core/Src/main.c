@@ -230,6 +230,7 @@ int main(void)
     sw_setlist_restore(saved_setlist);
   }
   display_setBankName(sw_get_current_page());
+  sw_power_on_start(restarted);
 
   expression_init();
   if(safe_mode){

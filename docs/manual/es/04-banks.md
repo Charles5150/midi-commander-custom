@@ -258,6 +258,28 @@ Igual que `Wait`, un `Leave` se marca con el nibble bajo del tipo de comando vac
 
 Opcional; una fila por banco con las mismas diez casillas de comando que un botón, menos las columnas propias de los botones.
 
+## Al encender
+
+Al arrancar, la pedalera no envía nada por sí misma: no envía la lista de entrada del banco en el que empieza, y con `Remember_State` recupera el banco y los toggles sin enviarlos, así que los LEDs pueden decir que el delay está encendido mientras está apagado. Tres ajustes, en **Power** de la pestaña Global del configurador, hacen que prepare el equipo:
+
+- **Power on list**, una lista de comandos propia, que se envía una vez al arrancar: el patch que cargar, un afinador que apagar, lo que el equipo necesite antes de la primera canción. Admite los mismos comandos que un botón.
+- **Send again at power on** (`Power_On_Resend`): `Bank` envía la lista de entrada del banco en el que arranca la pedalera, el 0 o, con `Remember_State`, el que tenía al apagarse; `Bank+Toggles` envía además las listas de los toggles que vuelven encendidos, de pulsación corta, larga y doble, para que el equipo coincida con lo que dicen los LEDs. `Off`, el valor por defecto, no envía ninguna de las dos.
+- **Power on messages after** (`Power_On_Delay_ms`), de 0 a 25.000 ms en décimas de segundo: cuánto espera la pedalera antes de todo esto, para que el equipo más lento haya terminado de arrancar y el ordenador haya abierto el puerto de la pedalera. Un equipo que arranca a la vez que la pedalera, en la misma regleta, puede tardar varios segundos.
+
+Primero va la lista de encendido, luego la lista de entrada del banco y después los toggles, botón a botón. Un `Wait` solo retiene el resto de la lista en la que está; las demás siguen. Los comandos `Bank` se saltan, como en una lista de entrada, y no se envía nada de esto en [modo seguro](10-editing-on-the-pedal.md#modo-seguro) ni cuando el watchdog [ha reiniciado la pedalera](01-what-it-does.md), porque entonces el equipo no llegó a apagarse. Escribir una configuración reinicia la pedalera, así que también los envía entonces.
+
+*Firmware 1.47 o posterior; el firmware anterior ignora estos ajustes.*
+
+<details><summary>Por dentro</summary>
+
+La espera y la elección son los bytes 12 y 13 de la segunda zona de extensión, donde el firmware anterior no mira, y la lista va allí después de los puntos intermedios de los pedales, rellena hasta 48 bytes. La flash borrada es sin espera, nada reenviado y una lista vacía.
+
+</details>
+
+### `PowerOn_Settings`
+
+Opcional; una fila cuyo `List` es `Power_On`, y después las mismas diez casillas de comando que un botón. Los dos ajustes van en `Global_Settings`.
+
 ## Lo que envían los pulsadores de banco
 
 Bank Up y Bank Down pueden enviar su propio MIDI, para un equipo que quiera enterarse —la siguiente pista de un looper, el siguiente marcador de un DAW— o, con el cambio de banco desactivado, para tener dos pulsadores más. Cada pulsador tiene una lista para la pulsación corta y otra para la larga.

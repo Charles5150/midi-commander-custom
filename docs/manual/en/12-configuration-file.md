@@ -14,6 +14,7 @@ A configuration is a CSV with several sections, each introduced by a line starti
 | `SysEx_Strings` | Sixteen stored SysEx messages | [Commands](06-commands.md#sysex_strings) |
 | `BankEnter_Settings` | What each bank sends on entry and leaving | [Banks](04-banks.md#bankenter_settings) |
 | `BankSwitch_Settings` | What Bank Up and Bank Down send | [Banks](04-banks.md#bankswitch_settings) |
+| `PowerOn_Settings` | What the pedal sends once when it starts | [Banks](04-banks.md#poweron_settings) |
 | `Setlist` | The order Bank Up / Down follow, up to four setlists | [Banks](04-banks.md#setlist) |
 | `Expression_Settings`, `BankExpression_Settings` | The two expression pedals, and per bank | [Expression pedals](08-expression.md) |
 | `MidiMap_Settings` | What comes in over USB, translated | [Templates and devices](11-devices.md#midimap_settings) |
@@ -125,6 +126,8 @@ The settings of the whole pedal, as `Label,Value` rows. In the configurator they
 |---|---|---|---|
 | `Sleep_After_Min` | Sleep after | 0–60 | Minutes of inactivity before the display and LEDs go out. 0 turns it off. A press or a moved expression pedal wakes it and still does what it was asked to. |
 | `Silent_Wake` | Silent wake | Y / N | Asleep, a press only wakes the pedal: nothing goes out as it goes down or comes up. A moved expression pedal still sends. Default N. Needs firmware 1.43 (bit 5 of global byte 46, with the banner's speed). |
+| `Power_On_Resend` | Send again at power on | Off / Bank / Bank+Toggles | After the power on list, the enter list of the bank the pedal starts on, and with `Bank+Toggles` the lists of the toggles that come back on, so the gear matches the LEDs. See [At power on](04-banks.md#at-power-on). Default Off. Needs firmware 1.47. |
+| `Power_On_Delay_ms` | Power on messages after | 0–25000 | Milliseconds the pedal waits after starting before the power on list and what it sends again, in tenths of a second. Default 0. Needs firmware 1.47. |
 
 ---
 
