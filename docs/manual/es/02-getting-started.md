@@ -111,7 +111,13 @@ Con el firmware 0.58 o posterior en la pedalera, una actualización no necesita 
 .venv/bin/python python/Update_Firmware.py midi-commander-custom-<version>.dfu
 ```
 
-o usa **Update Firmware…** en el apartado PEDAL del configurador.
+o usa **Update Firmware…** en el apartado PEDAL del configurador. Con `--newest` en lugar del archivo, `Update_Firmware.py` descarga de GitHub el `.dfu` de la última release y flashea ese:
+
+```bash
+.venv/bin/python python/Update_Firmware.py --newest
+```
+
+No hace falta estar pendiente de las releases: cuando el configurador se conecta a una pedalera con un firmware más antiguo que el de la última release, lo dice y ofrece actualizarla, una vez por sesión. El [configurador web](14-in-the-browser.md#firmware) hace lo mismo.
 
 1. Primero comprueba el archivo, y rechaza uno que no sea una imagen para esta pedalera.
 2. Pregunta antes de flashear; `--yes` se salta la pregunta.

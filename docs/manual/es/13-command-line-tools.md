@@ -198,7 +198,7 @@ Mira [GT-1000 en las dos direcciones](11-devices.md#gt-1000-en-las-dos-direccion
 .venv/bin/python python/Update_Firmware.py midi-commander-custom-<version>.dfu
 ```
 
-Comprueba el archivo `.dfu`, pregunta antes de flashear (`--yes` se salta la pregunta), pone la pedalera en modo DFU, la flashea y la vuelve a arrancar, sin mantener nada pisado con el firmware 0.58 o posterior. Mira [Actualizar el firmware más adelante](02-getting-started.md#actualizar-el-firmware-más-adelante).
+`--newest` en lugar del archivo descarga de GitHub el `.dfu` de la última release. Comprueba el archivo `.dfu`, pregunta antes de flashear (`--yes` se salta la pregunta), pone la pedalera en modo DFU, la flashea y la vuelve a arrancar, sin mantener nada pisado con el firmware 0.58 o posterior. Mira [Actualizar el firmware más adelante](02-getting-started.md#actualizar-el-firmware-más-adelante).
 
 ## Stress_Test, Latency_Test y Endurance_Test: poner a prueba la pedalera
 

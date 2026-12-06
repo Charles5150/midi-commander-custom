@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { Pedal, Timeout, parseState, parseSelfTest, SelfTestTally, selfTestLeds } from "../pedal.js";
+import { Pedal, Timeout, parseState, parseSelfTest, SelfTestTally, selfTestLeds, versionBehind } from "../pedal.js";
 
 // answer(slot) gives [target, active, valid mask] for a SELECT_SLOT of slot
 // (0x7f to only ask), or null for no answer
@@ -123,4 +123,16 @@ test("the self-test says what the Python tools say", () => {
   assert.deepEqual(js.presses, presses);
   assert.equal(js.presses[0], 133, "past the 7 bits");
   assert.deepEqual([...Array(50)].map((_, s) => selfTestLeds(s * 100 + 50)), leds);
+});
+
+test("versionBehind: an older pedal, as lib/firmwareRelease.py says", () => {
+  assert.ok(versionBehind("1.45", "1.47"));
+  assert.ok(versionBehind("0.99", "1.0"));
+  assert.ok(versionBehind("1.9", "1.47"));
+  assert.ok(!versionBehind("1.47", "1.47"));
+  assert.ok(!versionBehind("1.48", "1.47"));
+  assert.ok(!versionBehind("1.45-cfw.1", "1.45"));
+  assert.ok(versionBehind("1.45-cfw.1", "v1.46"));
+  assert.ok(!versionBehind("unknown", "1.47"));
+  assert.ok(!versionBehind("1.45", null));
 });

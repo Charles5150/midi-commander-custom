@@ -198,7 +198,7 @@ See [Two way with a GT-1000](11-devices.md#two-way-with-a-gt-1000).
 .venv/bin/python python/Update_Firmware.py midi-commander-custom-<version>.dfu
 ```
 
-Checks the `.dfu` file, asks before flashing (`--yes` skips the question), puts the pedal in DFU mode, flashes it and starts it again, with nothing held on firmware 0.58 or later. See [Updating the firmware later](02-getting-started.md#updating-the-firmware-later).
+`--newest` in place of the file downloads the latest release's `.dfu` from GitHub. Checks the `.dfu` file, asks before flashing (`--yes` skips the question), puts the pedal in DFU mode, flashes it and starts it again, with nothing held on firmware 0.58 or later. See [Updating the firmware later](02-getting-started.md#updating-the-firmware-later).
 
 ## Stress_Test, Latency_Test and Endurance_Test: check the pedal
 

@@ -12,6 +12,7 @@ import os
 import re
 import subprocess
 import tempfile
+import threading
 import time
 import sys
 import webbrowser
@@ -96,6 +97,7 @@ from lib import midiMonitor as midi_monitor  # noqa: E402
 from lib import appFonts  # noqa: E402
 from lib import buttonWords as button_words  # noqa: E402
 from lib.firmwareUpdate import UpdateError, check_image  # noqa: E402
+from lib import firmwareRelease as firmware_release  # noqa: E402
 from lib.slotIO import pack_sections  # noqa: E402
 from lib.slotHistory import KEEP, NAME as NAME_OF_KEPT, history_dir, versions  # noqa: E402
 from lib.undoHistory import Undo  # noqa: E402
@@ -1459,6 +1461,10 @@ class MidiCommanderGUI(ctk.CTk):
         self.undo = Undo()            # the configuration after each change, as _config_text gives it
         self.live = None            # MidiCommander while the live pedal view is on
         self.pedal_supported = False  # the connected firmware answers PRESS_BUTTON/GET_STATE
+        self.pedal_version = None     # what the connected pedal runs
+        self.newest = None            # the latest release, once read: version, name, url (#215)
+        self.newest_read = None       # None, "reading", "read"
+        self.update_offered = False   # once per session
         self.pedal_tick = 0
         self.calibrating = {}       # pedal index -> the raw readings of the sweep so far
         self.exp_widgets = {}       # pedal index -> dict of widgets
@@ -3202,8 +3208,11 @@ class MidiCommanderGUI(ctk.CTk):
             w["cal"].configure(state="normal", fg_color=ACCENT, text_color=ON_ACCENT, hover_color=ACCENT_HOVER)
             w["take"].configure(state="normal", fg_color=ACCENT, text_color=ON_ACCENT, hover_color=ACCENT_HOVER)
         self.pedal_supported = version_at_least(version, 0, 27)
+        self.pedal_version = version
         self._pedal_connection_changed(version)
         self._live_poll()
+        self._read_newest()
+        self._offer_update()
 
     def _live_disconnect(self):
         if self.live is not None:
@@ -3212,6 +3221,7 @@ class MidiCommanderGUI(ctk.CTk):
             except Exception:  # noqa: BLE001
                 pass
             self.live = None
+        self.pedal_version = None
         self.calibrating = {}
         if hasattr(self, "lbl_live") and self.lbl_live.winfo_exists():
             self.lbl_live.configure(text="not connected")
@@ -4554,26 +4564,87 @@ class MidiCommanderGUI(ctk.CTk):
                       command=show_folder).pack(side="left")
         win.grab_set()
 
-    def update_firmware(self):
-        path = filedialog.askopenfilename(
-            title="Firmware to flash",
-            filetypes=[("DFU images", "*.dfu"), ("All files", "*.*")],
-        )
-        if not path:
+    def _read_newest(self):
+        """Start reading the latest release in the background, once."""
+        if self.newest_read is not None:
             return
-        try:
-            size = check_image(path)
-        except UpdateError as e:
-            messagebox.showerror("Update Firmware", f"Not flashing {os.path.basename(path)}:\n{e}")
+        self.newest_read = "reading"
+
+        def work():
+            try:
+                self.newest = firmware_release.latest_release()
+            except firmware_release.ReleaseError:
+                self.newest = None
+            self.newest_read = "read"
+        threading.Thread(target=work, daemon=True).start()
+
+    def _offer_update(self, tries=40):
+        """Once a pedal is connected, and once per session: offer the newest
+        firmware when the pedal runs an older one."""
+        if self.newest_read != "read":
+            if tries:
+                self.after(250, self._offer_update, tries - 1)
             return
-        if not messagebox.askyesno(
-            "Update Firmware",
-            f"Flash {os.path.basename(path)} ({size} bytes) to the pedal?\n\n"
-            "With firmware 0.58 or later on it the pedal restarts in DFU mode by itself; "
-            "older firmware needs Bank Down and D held while switching it on first. "
-            "The configuration is left as it is. This takes about half a minute.",
+        if (self.update_offered or self.live is None or not self.newest
+                or not firmware_release.version_behind(self.pedal_version, self.newest["version"])):
+            return
+        self.update_offered = True
+        if messagebox.askyesno(
+            "Newer Firmware",
+            f"Firmware {self.newest['version']} is out; the pedal runs {self.pedal_version}.\n\n"
+            "Update it now? It is downloaded from the project's releases on GitHub, the "
+            "configurations stay, and it takes about half a minute.",
         ):
-            return
+            self.update_firmware(self.newest)
+
+    def update_firmware(self, release=None):
+        """Flash the newest release, downloaded, or a .dfu file chosen."""
+        if release is None:
+            if self.newest_read != "read":
+                try:
+                    self.newest = firmware_release.latest_release()
+                except firmware_release.ReleaseError:
+                    self.newest = None
+                self.newest_read = "read"
+            if self.newest:
+                runs = f"; the pedal runs {self.pedal_version}" if self.pedal_version else ""
+                choice = messagebox.askyesnocancel(
+                    "Update Firmware",
+                    f"The newest firmware is {self.newest['version']}{runs}.\n\n"
+                    "Yes downloads it from the project's releases on GitHub and flashes it; "
+                    "No lets you choose a .dfu file instead.",
+                )
+                if choice is None:
+                    return
+                if choice:
+                    release = self.newest
+        if release is not None:
+            try:
+                path = str(firmware_release.download(release, tempfile.mkdtemp(prefix="midi-commander-")))
+                check_image(path)
+            except (firmware_release.ReleaseError, UpdateError, OSError) as e:
+                messagebox.showerror("Update Firmware", f"{release['name']} could not be downloaded:\n{e}")
+                return
+        else:
+            path = filedialog.askopenfilename(
+                title="Firmware to flash",
+                filetypes=[("DFU images", "*.dfu"), ("All files", "*.*")],
+            )
+            if not path:
+                return
+            try:
+                size = check_image(path)
+            except UpdateError as e:
+                messagebox.showerror("Update Firmware", f"Not flashing {os.path.basename(path)}:\n{e}")
+                return
+            if not messagebox.askyesno(
+                "Update Firmware",
+                f"Flash {os.path.basename(path)} ({size} bytes) to the pedal?\n\n"
+                "With firmware 0.58 or later on it the pedal restarts in DFU mode by itself; "
+                "older firmware needs Bank Down and D held while switching it on first. "
+                "The configuration is left as it is. This takes about half a minute.",
+            ):
+                return
         try:
             p = self._run_tool("Update_Firmware.py", path, "--yes")
         except Exception as e:  # noqa: BLE001

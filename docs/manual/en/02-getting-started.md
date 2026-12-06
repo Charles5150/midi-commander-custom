@@ -111,7 +111,13 @@ With firmware 0.58 or later on the pedal, an update needs nothing held and no po
 .venv/bin/python python/Update_Firmware.py midi-commander-custom-<version>.dfu
 ```
 
-or use **Update Firmware…** under PEDAL in the configurator.
+or use **Update Firmware…** under PEDAL in the configurator. With `--newest` in place of the file, `Update_Firmware.py` downloads the latest release's `.dfu` from GitHub and flashes that:
+
+```bash
+.venv/bin/python python/Update_Firmware.py --newest
+```
+
+You do not have to keep an eye on the releases: when the configurator connects to a pedal running older firmware than the latest release, it says so and offers to update it, once per session. The [web configurator](14-in-the-browser.md#firmware) does the same.
 
 1. It checks the file first, and refuses one that is not an image for this pedal.
 2. It asks before flashing; `--yes` skips the question.

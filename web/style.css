@@ -142,6 +142,9 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent);
 .problem.card p { margin: 6px 0 10px; }
 .notice { position: relative; background: var(--warn-bg); color: var(--warn); padding: 10px 44px 10px 24px; }
 .notice p { margin: 4px 0 0; max-width: 80ch; }
+/* Not a problem: news, such as newer firmware (#215) */
+.notice.news { background: var(--accent-soft); color: var(--text); }
+.notice .buttons { justify-content: flex-start; margin: 8px 0 2px; }
 .notice .close { position: absolute; top: 6px; right: 10px; border: 0; background: none; color: inherit; font-size: 20px; min-height: 0; padding: 0 6px; cursor: pointer; }
 
 /* --- Header: what is open, the pedal, and the one action that changes it --- */

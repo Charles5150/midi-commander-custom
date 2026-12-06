@@ -129,7 +129,9 @@ Conectar, leer y escribir slots, editar, **Live pedal** y **Stage** funcionan co
 
 ## Firmware
 
-Elige un fichero `.dfu` de las [releases](https://github.com/Charles5150/midi-commander-custom/releases) y pulsa **Update**. La página comprueba antes el fichero, como `Update_Firmware.py`, y rechaza uno que no sea una imagen para esta pedalera. Después:
+La página lleva el firmware más nuevo, el de la última release. Cuando conectas una pedalera con uno más antiguo, un aviso arriba lo dice, con **Update to** y la versión: púlsalo y empieza la actualización, sin archivo que descargar ni elegir. En la pestaña **Firmware**, **Use** y la versión carga ese mismo archivo.
+
+O elige un fichero `.dfu` de las [releases](https://github.com/Charles5150/midi-commander-custom/releases) y pulsa **Update**. La página comprueba antes el fichero, como `Update_Firmware.py`, y rechaza uno que no sea una imagen para esta pedalera. Después:
 
 1. Pide a la pedalera que se reinicie en su modo de actualización (firmware 0.58 o posterior).
 2. La primera vez, el navegador pregunta qué dispositivo puede usar la página: elige el que se llama **STM32 BOOTLOADER** o **DFU in FS Mode**.

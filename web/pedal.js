@@ -68,6 +68,14 @@ export function versionAtLeast(version, major, minor) {
   return parts[0] > major || (parts[0] === major && parts[1] >= minor);
 }
 
+// The pedal's version is older than the newest (#215); false when either
+// cannot be read, as nothing can be said then ("1.45-cfw.1" is 1.45)
+export function versionBehind(version, newest) {
+  const parse = (v) => { const m = /^\s*v?(\d+)\.(\d+)/.exec(String(v ?? "")); return m ? [+m[1], +m[2]] : null; };
+  const a = parse(version), b = parse(newest);
+  return Boolean(a && b && (a[0] < b[0] || (a[0] === b[0] && a[1] < b[1])));
+}
+
 export function unpack7(data) {
   const out = [];
   for (let i = 0; i < data.length; i += 8) {

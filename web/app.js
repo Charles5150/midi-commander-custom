@@ -3,7 +3,7 @@
 // built from python/lib/configSchema.py, packing is python/lib (see py.js).
 
 import { Tools } from "./py.js";
-import { Pedal, Timeout, SWITCHES, LED_LEVELS, SCREEN_WIDTH, SCREEN_HEIGHT, versionAtLeast, isIOS, noWebMidi, SelfTestTally, selfTestLeds, TEXT_PLACE, TEXT_KEEP } from "./pedal.js";
+import { Pedal, Timeout, SWITCHES, LED_LEVELS, SCREEN_WIDTH, SCREEN_HEIGHT, versionAtLeast, versionBehind, isIOS, noWebMidi, SelfTestTally, selfTestLeds, TEXT_PLACE, TEXT_KEEP } from "./pedal.js";
 import { FULL, settingsOf, toMidi, checkSweep, calibrate, checkValues, median, taper } from "./expcal.js";
 import { loadImage, flash, Dfu, DFU_FILTER, UpdateError } from "./dfu.js";
 import { Simulator } from "./sim.js";
@@ -58,6 +58,8 @@ const state = {
   expHeld: [null, null],   // what Live holds each expression pedal at, null: let go
   expPedal: null,      // the pedal expHeld is about
   updateStuck: false,  // the last update failed with the pedal in its update mode
+  newest: null,        // the latest release's firmware, beside the page: { version, file } (#215)
+  newestOffered: false,
   stageList: 0,        // the setlist the Stage view follows, 0: as the pedal goes
 };
 
@@ -75,6 +77,7 @@ function toast(text, kind = "info") {
 // messages too long to read in a toast
 function notice(title, ...body) {
   const box = $("#notice");
+  box.className = "notice";
   box.replaceChildren(h("strong", {}, title), ...body.map((b) => (typeof b === "string" ? h("p", {}, b) : b)),
     h("button", { class: "close", "aria-label": "Close", onclick: () => { box.hidden = true; } }, "×"));
   box.hidden = false;
@@ -1700,6 +1703,7 @@ async function attach(quiet) {
     $("#notice").hidden = true;     // whatever stood in the way, it is past
     if (!quiet) toast(simulated ? `Simulated pedal on: firmware ${state.version}` : `Connected: firmware ${state.version}`);
     render();
+    if (!simulated) offerNewest();
   } catch (e) {
     if (pedal && state.pedal !== pedal) pedal.close();     // its ports and listeners, or they pile up at every try
     if (quiet) return;
@@ -2329,6 +2333,56 @@ function monitorView() {
 }
 
 // --- Firmware ----------------------------------------------------------------------
+// The newest firmware (#215): the latest release's .dfu, put beside the page
+// when it is published (.github/workflows/pages.yml); none when run from the
+// repository
+let newestRead = null;
+function newestFirmware() {
+  newestRead ??= fetch("firmware/latest.json", { cache: "no-cache" })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((n) => (n && n.version && n.file ? n : null))
+    .catch(() => null)
+    .then((n) => { state.newest = n; return n; });
+  return newestRead;
+}
+
+// Once a pedal is connected, and once per visit: the newest firmware when the
+// pedal runs an older one
+async function offerNewest() {
+  const n = await newestFirmware();
+  if (!n || state.simulated || !state.pedal || state.newestOffered || !versionBehind(state.version, n.version)) return;
+  state.newestOffered = true;
+  notice(`Firmware ${n.version} is out`,
+    `The pedal runs ${state.version}. Update it from here, with nothing to download: the configurations stay, and it takes about 15 seconds.`,
+    h("div", { class: "buttons" }, h("button", { class: "primary", onclick: updateToNewest }, `Update to ${n.version}`)));
+  $("#notice").classList.add("news");
+}
+
+async function useNewest() {
+  const n = state.newest;
+  setBusy(`Loading firmware ${n.version}`);
+  try {
+    const r = await fetch(`firmware/${encodeURIComponent(n.file)}`);
+    if (!r.ok) throw new Error(`the page could not load it (${r.status})`);
+    state.dfuPayload = loadImage(new Uint8Array(await r.arrayBuffer()));
+    state.dfuName = n.file;
+    return true;
+  } catch (e) {
+    toast(`Firmware ${n.version}: ${e.message}`, "error");
+    return false;
+  } finally {
+    setBusy(null);
+    render();
+  }
+}
+
+async function updateToNewest() {
+  $("#notice").hidden = true;
+  state.tab = "firmware";
+  render();
+  if (await useNewest() && navigator.usb) await updateFirmware();
+}
+
 function renderFirmware(main) {
   const file = h("input", { type: "file", accept: ".dfu" });
   const info = h("p", {}, state.dfuPayload ? `${state.dfuName}: ${state.dfuPayload.length} bytes, ready.` : "No file chosen.");
@@ -2353,7 +2407,14 @@ function renderFirmware(main) {
   const usb = Boolean(navigator.usb);
   main.append(h("section", { class: "card firmware" },
     h("h3", {}, "Update the firmware"),
-    h("p", {}, "Choose a .dfu file from the project’s releases. The pedal restarts in its update mode by itself (firmware 0.58 or later), the file is written and read back, and the pedal starts again. About 15 seconds; your configurations stay."),
+    h("p", {}, (state.newest
+      ? `This page carries the newest firmware, ${state.newest.version}: use it, or choose a .dfu file from the project’s releases.`
+      : "Choose a .dfu file from the project’s releases.")
+      + " The pedal restarts in its update mode by itself (firmware 0.58 or later), the file is written and read back, and the pedal starts again. About 15 seconds; your configurations stay."),
+    state.newest ? h("div", { class: "buttons" },
+      h("button", { disabled: state.busy || state.dfuName === state.newest.file, onclick: () => useNewest() }, `Use ${state.newest.version}`),
+      state.pedal && versionBehind(state.version, state.newest.version)
+        ? h("span", { class: "hint" }, `The pedal runs ${state.version}: ${state.newest.version} is newer.`) : null) : null,
     usb ? null : h("p", { class: "problem" }, isIOS()
       ? "An iPad or iPhone cannot update the pedal: no browser there has WebUSB. Use Chrome, Edge or Opera on a computer."
       : "This browser has no WebUSB: use Chrome, Edge or Opera on a computer."),
@@ -2447,6 +2508,7 @@ async function updateFirmware() {
 window.addEventListener("beforeunload", (e) => { if (state.dirty || state.busy) { e.preventDefault(); e.returnValue = ""; } });
 
 document.addEventListener("DOMContentLoaded", async () => {
+  newestFirmware().then((n) => { if (n && state.tab === "firmware") render(); });
   $("#btn-open").addEventListener("click", openFile);
   $("#btn-demo").addEventListener("click", openDemo);
   $("#btn-template").addEventListener("click", openTemplate);

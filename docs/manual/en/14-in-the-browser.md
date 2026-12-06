@@ -129,7 +129,9 @@ Connecting, reading and writing slots, editing, **Live pedal** and **Stage** wor
 
 ## Firmware
 
-Choose a `.dfu` file from the [releases](https://github.com/Charles5150/midi-commander-custom/releases) and click **Update**. The page checks the file first, as `Update_Firmware.py` does, and refuses one that is not an image for this pedal. Then:
+The page carries the newest firmware, the latest release's. When you connect a pedal running an older one, a note at the top says so, with **Update to** and the version: click it and the update starts, with no file to download or choose. In the **Firmware** tab, **Use** and the version loads the same file.
+
+Or choose a `.dfu` file from the [releases](https://github.com/Charles5150/midi-commander-custom/releases) and click **Update**. The page checks the file first, as `Update_Firmware.py` does, and refuses one that is not an image for this pedal. Then:
 
 1. It asks the pedal to restart in its update mode (firmware 0.58 or later).
 2. The first time, the browser asks which device the page may use: choose the one called **STM32 BOOTLOADER** or **DFU in FS Mode**.
