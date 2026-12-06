@@ -311,6 +311,9 @@ input[type="file"]::file-selector-button { font: inherit; background: var(--card
 .command select.type { width: 110px; }
 .command select.device { width: 92px; }
 .command .device-name { color: var(--ok); }
+.command .on-box { margin: 0; padding-top: 6px; white-space: nowrap; width: 52px; flex: none; }
+.command.off { border-left-color: var(--line-strong); }
+.command.off select.type, .command.off select.device, .command.off .params { opacity: 0.5; }
 .command .params { display: flex; flex-wrap: wrap; align-items: center; flex: 1; }
 .command .params .hint { margin-bottom: 6px; }
 

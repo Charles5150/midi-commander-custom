@@ -8,6 +8,10 @@ Lo que puede enviar un botón. Cada lista —la pulsación corta, larga y doble 
 
 En el configurador, una lista son diez casillas, de la A a la J. Elige el tipo de comando de una casilla y solo aparecen los campos que ese tipo usa. En el CSV, cada casilla es un grupo de columnas con el prefijo `A_` a `J_`; la tabla [Campos de un comando](#campos-de-un-comando), al final de este capítulo, las recoge todas. Cuándo envía un comando su «off» —al soltar, pasado un tiempo o en la siguiente pulsación— se explica en [Botones](05-buttons.md#toggles-y-cuándo-se-envía-el-off).
 
+### Apagar un comando
+
+Un comando se puede guardar sin enviarlo: desmarca **On** junto a su letra, en los dos configuradores. Se queda en su casilla con todos sus campos, en gris, y en el CSV, donde su columna `Off` vale `Y`; vuelve a marcar **On** y queda como estaba. Mientras tanto la pedalera no recibe nada en esa casilla, como si estuviera vacía, así que un banco copiado para otra canción, o un equipo en el que un pedal sustituye a otro, calla un Program Change o un CC sin perderlo. Un comando apagado tampoco se comprueba: uno que no se podría empaquetar, con canal 17 por ejemplo, se escribe como nada hasta que se vuelve a encender. La frase bajo el botón, la chuleta y `Diff_Config` lo dejan fuera, como la pedalera.
+
 ## Todos los comandos de un vistazo
 
 | `CommandType` | Qué hace | Dónde |
@@ -688,6 +692,7 @@ La referencia: cada columna de una casilla de comando en el CSV, y qué hace con
 | `Velocity_(Note)` | | | ✓ | | | 0–127 |
 | `Duration_(Note/PB)` | | | ✓ | ✓ | ✓ | En pasos de 10 ms, 0–127 (máx. 1,27 s). Media: igual que Key. Wait: la pausa en milisegundos, hasta 2550. Ramp: su tiempo en milisegundos, hasta 655350 |
 | `KeyMode_(Key)` | | | | | ✓ | Normal / Down / Up. PC: `Y` para Force, enviado aunque `Skip_Same_PC` esté activado. CCInc y PCInc: Up / Down / Up Repeat / Down Repeat. SysEx: Send / Value (vacío es Send). Tap: Tap / Clock / Set / Up / Down / Up Repeat / Down Repeat / Record / Playback / Erase / Out / Save. Listen: Steady / Slow / Fast / Dim. Exp: CC / Off / Own / Speed / Add / Wheel / Arrows. LFO: Sine / Triangle / SawUp / SawDown / Square / Random / Smooth (vacío es Sine). Seq: cuánto dura un paso, las mismas divisiones que el LFO (vacío es `1/8`), leído del primer comando de la serie. MMC: Play / Stop / Record / RecordExit / Pause / FastForward / Rewind / Locate / DeferredPlay / Chase / Eject / Reset (vacío es Play). Song: Select / Position. Value: Set / Add / Sub (vacío es Set). If: Button on / Button off / Value = / Value <> / Value < / Value >= / Bank is / Bank is not. Bank: GoTo / Up / Down / Back / Page / Config / NextConfig / Reveal / Direct / Lock / GigView / Setlist. Macro: Short / Long / Double. Button: Press / On / Off / Set On / Set Off, y detrás Long o Double para esas listas. Wait: Time / Beat / Bar / Count (vacío para Time). NRPN: NRPN / RPN / NRPN 14-bit / RPN 14-bit (vacío para NRPN). Chan: Both / USB / DIN (vacío para Both). Scene: `Recall` (o vacío) o `Save`, `Save Long`, `Save Double`. |
+| `Off` | | | | | | Y: el comando está [apagado](#apagar-un-comando), se guarda aquí y se envía como nada. Vacío, o sin la columna, está encendido |
 
 ---
 

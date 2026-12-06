@@ -8,6 +8,10 @@ What a button can send. Every list — a button's short, long and double press, 
 
 In the configurator a list is ten slots, A to J. Choose a slot's command type and only the fields that type uses appear. In the CSV each slot is a group of columns, prefixed `A_` to `J_`; the [Command fields](#command-fields) table at the end of this chapter lists them all. When a command sends its "off" — on release, after a time or on the next press — is explained in [Buttons](05-buttons.md#toggles-and-when-the-off-is-sent).
 
+### Turning a command off
+
+A command can be kept without being sent: untick **On** beside its letter, in both configurators. It stays in its slot with all its fields, greyed out, and in the CSV, where its `Off` column holds `Y`; tick **On** again and it is back as it was. Meanwhile the pedal gets nothing in that slot, as if it were empty, so a bank copied for a new song, or a rig where one pedal stands in for another, silences a Program Change or a CC without losing it. A command turned off is not checked either: one that would not pack, a channel 17 say, is written as nothing until it is turned back on. The sentence under the button, the cheat sheet and `Diff_Config` leave it out, as the pedal does.
+
 ## Every command at a glance
 
 | `CommandType` | What it does | Where |
@@ -688,6 +692,7 @@ The reference: every column of a command slot in the CSV, and what each command 
 | `Velocity_(Note)` | | | ✓ | | | 0–127 |
 | `Duration_(Note/PB)` | | | ✓ | ✓ | ✓ | In 10 ms steps, 0–127 (max 1.27 s). Media: same as Key. Wait: the pause in milliseconds, up to 2550. Ramp: its time in milliseconds, up to 655350 |
 | `KeyMode_(Key)` | | | | | ✓ | Normal / Down / Up. PC: `Y` for Force, sent even with `Skip_Same_PC` on. CCInc and PCInc: Up / Down / Up Repeat / Down Repeat. SysEx: Send / Value (empty for Send). Tap: Tap / Clock / Set / Up / Down / Up Repeat / Down Repeat / Record / Playback / Erase / Out / Save. Listen: Steady / Slow / Fast / Dim. Exp: CC / Off / Own / Speed / Add / Wheel / Arrows. LFO: Sine / Triangle / SawUp / SawDown / Square / Random / Smooth (empty for Sine). Seq: how long a step lasts, the same note divisions as the LFO (empty for `1/8`), read from the first command of the run. MMC: Play / Stop / Record / RecordExit / Pause / FastForward / Rewind / Locate / DeferredPlay / Chase / Eject / Reset (empty for Play). Song: Select / Position. Value: Set / Add / Sub (empty for Set). If: Button on / Button off / Value = / Value <> / Value < / Value >= / Bank is / Bank is not. Bank: GoTo / Up / Down / Back / Page / Config / NextConfig / Reveal / Direct / Lock / GigView / Setlist. Macro: Short / Long / Double. Button: Press / On / Off / Set On / Set Off, then Long or Double for those lists. Wait: Time / Beat / Bar / Count (empty for Time). NRPN: NRPN / RPN / NRPN 14-bit / RPN 14-bit (empty for NRPN). Chan: Both / USB / DIN (empty for Both). Scene: `Recall` (or empty) or `Save`, `Save Long`, `Save Double`. |
+| `Off` | | | | | | Y: the command is [turned off](#turning-a-command-off), kept here and sent as nothing. Empty, or no column at all, is on |
 
 ---
 

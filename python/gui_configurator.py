@@ -301,7 +301,7 @@ def is_reference_csv(path):
 from lib.configSchema import (  # noqa: E402
     BANK_MODES, BANKS, BUTTON_GROUPS, CCINC_DIRECTIONS, CHANNELS, CMD_FIELDS, SETLIST_CHOICES,
     COMMAND_TYPES, CONFIG_SLOT_NAMES, ENTER_COMMAND_TYPES, GLOBAL_FIELDS, GLOBAL_GROUPS, KEY_MODES,
-    KEY_NAMES, LED_MODES, MODIFIERS, NO_COMMAND, SHORT_COMMAND_TYPES, SLOTS, TAP_MODES, THIS_BANK,
+    KEY_NAMES, LED_MODES, MODIFIERS, NO_COMMAND, OFF_FIELD, SHORT_COMMAND_TYPES, SLOTS, TAP_MODES, THIS_BANK,
     WAIT_MODES,
 )
 # MIDI Machine Control actions, and which of the two song messages to send
@@ -605,6 +605,14 @@ def kind_of(cmd_type) -> str:
     return KIND_OF.get(cmd_type, "other") if cmd_type else "none"
 
 
+def with_command_columns(df):
+    """`df` with every command column it lacks, as empty cells, added at once."""
+    missing = [f"{slot}_{field}" for slot in SLOTS for field in CMD_FIELDS if f"{slot}_{field}" not in df.columns]
+    if not missing:
+        return df
+    return pd.concat([df, pd.DataFrame(float("nan"), index=df.index, columns=missing)], axis=1).copy()
+
+
 def tile_summary(row) -> str:
     """The first command in a few characters, "CC 6 +2" with two more after it."""
     get = lambda col: clean(row.get(col)) if row is not None else ""  # noqa: E731
@@ -671,6 +679,10 @@ class SlotEditor:
         # The letter in the colour of what the command sends, as on the tiles
         self.letter = ctk.CTkLabel(self.frame, text=slot, width=24, font=BOLD)
         self.letter.pack(side="left", padx=(0, 4))
+        # On: unticked, the command stays here and in the CSV but is not sent
+        self.on_box = Check(self.frame, text="On", checked=not is_yes(initial.get(OFF_FIELD)), width=20)
+        self.on_box.configure(command=lambda: self._color_letter(self.type_menu.get()))
+        self.on_box.pack(side="left", padx=(0, 4))
         cmd_type = clean(initial.get("CommandType"))
         try:
             cmd_type = command_type(cmd_type)   # a hand written "cc" is the CC command
@@ -840,9 +852,15 @@ class SlotEditor:
         self.initial = dict(self.initial, **{"KeyMode_(Key)": mode})
         self._rebuild(cmd_type)
 
-    def _rebuild(self, cmd_type: str):
+    def is_off(self) -> bool:
+        return self.on_box.get() != 1
+
+    def _color_letter(self, cmd_type: str):
         kind = kind_of("" if cmd_type == NO_COMMAND else cmd_type)
-        self.letter.configure(text_color=MUTED if kind == "none" else MSG[kind])
+        self.letter.configure(text_color=MUTED if kind == "none" or self.is_off() else MSG[kind])
+
+    def _rebuild(self, cmd_type: str):
+        self._color_letter(cmd_type)
         for w in self.params.winfo_children():
             w.destroy()
         self.widgets = {}
@@ -1417,6 +1435,7 @@ class SlotEditor:
         elif cmd_type == "Scene":
             code = {"On": "+", "Off": "-"}
             out["OnValue_(CC/PB)"] = "".join(code.get(w[f"scene_{i}"].value(), ".") for i in range(8))
+        out[OFF_FIELD] = "Y" if self.is_off() else ""
         return out
 
 
@@ -1679,6 +1698,7 @@ class MidiCommanderGUI(ctk.CTk):
         self.df_power_on = (data[POWER_ON_SECTION].astype(object).reset_index(drop=True)
                             if POWER_ON_SECTION in data and len(data[POWER_ON_SECTION])
                             else empty_power_on_settings())
+        self.df_power_on = with_command_columns(self.df_power_on)
 
         if "Global_Settings" in data:
             self.df_global = data["Global_Settings"].astype(object).reset_index(drop=True)
@@ -1814,6 +1834,7 @@ class MidiCommanderGUI(ctk.CTk):
             if "Momentary_Hold" not in self.df_bank_switch.columns:     # and before 1.42
                 self.df_bank_switch.insert(3, "Momentary_Hold",
                                            ["N" if clean(p) == "Short" else "" for p in self.df_bank_switch["Press"]])
+            self.df_bank_switch = with_command_columns(self.df_bank_switch)
             self.df_setlist = (
                 data[SETLIST_SECTION].astype(object).reset_index(drop=True)
                 if SETLIST_SECTION in data

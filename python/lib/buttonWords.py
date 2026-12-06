@@ -197,7 +197,7 @@ class _Words:
         cmds = []
         for slot in SLOTS:
             cmd = {f: str(row.get(f"{slot}_{f}", "") or "") for f in CMD_FIELDS}
-            if cmd["CommandType"].strip() and cmd["CommandType"].strip() != NO_COMMAND:
+            if cmd["CommandType"].strip() and cmd["CommandType"].strip() != NO_COMMAND and not _yes(cmd["Off"]):
                 cmds.append(cmd)
         if not cmds:
             return ""

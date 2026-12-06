@@ -417,6 +417,30 @@ class GuiTest(unittest.TestCase):
         self.assertEqual([at(b, "3", "A_CommandType") for b in ("4", "5", "6")], before)
         app.load_csv(CSVS[0])               # back as it was, for the other tests
 
+    def test_command_turned_off(self):
+        import gui_configurator as g
+        app = self.app
+        app.load_csv(CSVS[0])
+        app.bank_selector.set("3")
+        app.on_bank_change("3")
+        row = app.df_buttons.index[(app.df_buttons["Bank_Number"] == "3") & (app.df_buttons["Button_Identifier"] == "3")][0]
+        app.load_button_commands(row, "3")
+        editor = app.slot_editors[0]
+        self.assertEqual(editor.on_box.get(), 1)
+        editor.on_box.toggle()                  # a click: unticks it and greys the letter
+        self.assertTrue(editor.is_off())
+        self.assertEqual(editor.values()["Off"], "Y")
+        self.assertEqual(str(editor.letter.cget("text_color")), str(g.MUTED))
+        app.apply_button_changes(silent=True)
+        self.assertEqual(app.df_buttons.at[row, "A_Off"], "Y")
+        self.assertEqual(app.df_buttons.at[row, "A_CommandType"], "PC")   # kept
+        app.load_button_commands(row, "3")      # and shown off again
+        self.assertTrue(app.slot_editors[0].is_off())
+        app.slot_editors[0].on_box.select()
+        app.apply_button_changes(silent=True)
+        self.assertNotEqual(str(app.df_buttons.at[row, "A_Off"]), "Y")
+        app.load_csv(CSVS[0])               # back as it was, for the other tests
+
     def test_several_setlists(self):
         from lib.configPacker import setlists
         app = self.app

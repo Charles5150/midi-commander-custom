@@ -1280,6 +1280,15 @@ def _yes_no(value, column) -> bool:
     raise ValueError(f"{column} must be empty, Y or N, not {value!r}")
 
 
+# The per-command column that turns a command off without deleting it: Y is off
+OFF_FIELD = "Off"
+
+
+def command_off(value) -> bool:
+    """True for a command turned off: its Off cell holds Y."""
+    return _yes_no(value, OFF_FIELD)
+
+
 def momentary_hold_value(value) -> bool:
     """Momentary_Hold cell: Y/Yes/1/True is on, empty, N or None is off."""
     return _yes_no(value, "Momentary_Hold")
@@ -1339,7 +1348,8 @@ def pack_row(row, cycle_labels=None, leave=False):
         cmd_type = ""
         try:
             cmd_type = command_type(cmd.get("CommandType")) if cmd else ""
-            if cmd_type == "":
+            # A command turned off stays in the CSV and goes to the pedal as nothing
+            if cmd_type == "" or command_off(cmd.get(OFF_FIELD)):
                 cmd_byte_list = cmd_none(cmd)
             elif cmd_type == "Cycle":
                 cmd_byte_list = cmd_cycle(cmd, cycle_labels)

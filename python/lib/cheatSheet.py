@@ -110,7 +110,7 @@ class _Sheet:
         for slot in SLOTS:
             cmd = {f: (row or {}).get(f"{slot}_{f}", "") for f in CMD_FIELDS}
             kind = cmd["CommandType"]
-            if not kind or kind == NO_COMMAND:
+            if not kind or kind == NO_COMMAND or _yes(cmd["Off"]):   # turned off: not sent
                 continue
             if kind == "Cycle":
                 out.append(f"then {cmd['OnValue_(CC/PB)'] or (row or {}).get('Label', '')}:")
@@ -127,7 +127,8 @@ class _Sheet:
         for slot in SLOTS:
             if row.get(f"{slot}_CommandType") == "Leave":
                 break
-            if row.get(f"{slot}_CommandType") == "Tap" and row.get(f"{slot}_KeyMode_(Key)") == "Set":
+            if (row.get(f"{slot}_CommandType") == "Tap" and row.get(f"{slot}_KeyMode_(Key)") == "Set"
+                    and not _yes(row.get(f"{slot}_Off"))):
                 return row.get(f"{slot}_OnValue_(CC/PB)", "")
         return ""
 

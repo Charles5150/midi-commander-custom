@@ -572,6 +572,8 @@ function commandRow(sec, row, slot, types, redraw) {
       if (v === "" && f.default !== undefined && f.kind !== "choice") v = f.default;
       out[f.col] = v;
     }
+    // Turned off stays off through a change of type; no command is never off
+    out.Off = newType === noCommand ? "" : cur("Off");
     for (const f of cmdFields) setCell(sec, row, `${slot}_${f}`, out[f]);
   };
 
@@ -628,7 +630,15 @@ function commandRow(sec, row, slot, types, redraw) {
   if (hint) params.append(h("span", { class: "hint" }, hint));
   showName();
   params.append(nameHint);
-  return h("div", { class: `command kind-${type === noCommand ? "none" : kindOf(type)}${type === noCommand ? " empty" : ""}` }, h("span", { class: "slot" }, slot), typeSel, picker, params);
+  // On: unticked, the command stays in the list and the CSV but is not sent
+  const off = type !== noCommand && /^y/i.test(get("Off").trim());
+  const onBox = type === noCommand ? null : h("input", { type: "checkbox", class: "on", title: "Untick to keep this command without sending it", "aria-label": `Command ${slot}: on` });
+  if (onBox) {
+    onBox.checked = !off;
+    onBox.addEventListener("change", () => { store(type, { Off: onBox.checked ? "" : "Y" }); redraw(); });
+  }
+  return h("div", { class: `command kind-${type === noCommand ? "none" : kindOf(type)}${type === noCommand ? " empty" : ""}${off ? " off" : ""}` },
+    h("span", { class: "slot" }, slot), onBox ? h("label", { class: "check on-box" }, onBox, "On") : h("span", { class: "on-box" }), typeSel, picker, params);
 }
 
 // The colour family of a command type, as the legend under the buttons names them
