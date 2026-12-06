@@ -30,6 +30,7 @@ The shortcuts are given as on macOS; on Windows and Linux Ctrl takes the place o
 **Edit**
 
 - **Undo** (Cmd+Z) takes back the last change, and **Redo** (Cmd+Shift+Z; Ctrl+Z and Ctrl+Y on Windows and Linux) puts it back: a field, a command, a pasted or moved bank, a loaded song. The configurator looks for changes every second or so, so what is typed in that time is one step. The bank, the button and the tab on show stay where they were. It goes back up to 100 changes; opening another file starts again, and saving does not, so undoing past a save brings **Unsaved changes** back.
+- **Replace Commands…** changes every command of a type, channel and number to another, or moves a channel, everywhere in the configuration; see [Many banks at once](04-banks.md#many-banks-at-once).
 
 **Pedal**, and the header
 
@@ -56,6 +57,8 @@ Edits are kept in memory automatically when you switch button, bank or tab, and 
 **Copy bank** and **Paste bank** duplicate a whole bank onto another: labels, LED modes, groups, the short, long and double press commands with the long press labels, the commands sent on entering the bank, and its expression pedal settings. The target becomes identical to the source, so anything it had that the source does not is removed. Its name is kept, since a copy is usually the start of a variant. Pasting asks for confirmation first.
 
 **Copy button** and **Paste button** do the same for a single button: pick the button to copy, press **Copy button**, pick the one to replace, in the same bank or another, and press **Paste button**. Its label, LED mode, group, all six boxes and its short, long and double press commands all become the copied button's. Pasting asks for confirmation first.
+
+**Copy to banks…** makes the button being edited the same in a range of banks, optionally counting its programs up one a bank; see [Many banks at once](04-banks.md#many-banks-at-once).
 
 **Save song…** writes the bank shown to a file of its own, with what it runs in other banks, its SysEx strings and the names of its programs, and **Load song…** puts a song file into the bank shown, of this configuration or any other. Loading lists what moved or needs a look and asks before it replaces the bank, its name included. See [Songs](04-banks.md#songs-a-bank-in-a-file-of-its-own).
 

@@ -703,6 +703,7 @@ function drawToolbar() {
   $("#btn-template").disabled = !state.tools || state.busy;
   $("#btn-undo").disabled = !state.config || state.busy || !undo.canUndo;
   $("#btn-redo").disabled = !state.config || state.busy || !undo.canRedo;
+  $("#btn-replace").disabled = !state.config || state.busy || !state.tools;
   // The start page's own buttons, as the toolbar's
   const start = { "start-read": $("#btn-read").disabled, "start-open": $("#btn-open").disabled, "start-demo": $("#btn-demo").disabled, "start-template": $("#btn-template").disabled };
   for (const [id, off] of Object.entries(start)) { const b = document.getElementById(id); if (b) b.disabled = off; }
@@ -833,7 +834,8 @@ function renderBanks(main) {
   const own0 = rowOf("Button_Settings", { Bank_Number: state.bank, Button_Identifier: state.button }, false);
   const shownLabel = own0 ? cell(own0.sec, own0.row, "Label") : "";
   const editor = h("section", { class: "card editor" },
-    h("div", { class: "editor-head" }, h("h3", {}, `Button ${state.button}`, shownLabel ? h("span", { class: "editor-label" }, shownLabel) : null), pressTabs),
+    h("div", { class: "editor-head" }, h("h3", {}, `Button ${state.button}`, shownLabel ? h("span", { class: "editor-label" }, shownLabel) : null), pressTabs,
+      h("button", { class: "copy-to-banks", onclick: copyToBanks, title: "This button, all three presses, made the same in a range of banks" }, "Copy to banks…")),
     h("p", { id: "button-says", class: "says", "aria-live": "polite" }));
   if (state.press === "Short") {
     const own = rowOf("Button_Settings", { Bank_Number: state.bank, Button_Identifier: state.button });
@@ -1656,6 +1658,94 @@ function loadSong() {
     toast(`${file.name} is in bank ${bank}`);
   });
   input.click();
+}
+
+// --- Many banks at once (#209) -----------------------------------------------------
+function bankChoice(selected, label) {
+  return named(h("select", {}, [...Array(state.schema.numBanks)].map((_, b) =>
+    h("option", { value: String(b), selected: b === selected }, bankName(b) ? `${b} ${bankName(b)}` : String(b)))), label);
+}
+
+// The button in the editor made the same in a range of banks, the same switch each time
+async function copyToBanks() {
+  const bank = state.bank, button = state.button;
+  const first = bankChoice(Math.min(bank + 1, state.schema.numBanks - 1), "First bank");
+  const last = bankChoice(state.schema.numBanks - 1, "Last bank");
+  const programs = state.tools.hasProgram(state.config, bank, button);
+  const countUp = h("input", { type: "checkbox", disabled: !programs });
+  const example = h("span", { class: "hint" });
+  const say = () => {
+    const a = int(first.value), b = int(last.value);
+    example.textContent = programs
+      ? `Each program goes up one a bank at a time, counted from bank ${bank}: a PC 10 here sends PC ${10 + Math.min(a, b) - bank} in bank ${Math.min(a, b)}.`
+      : "It sends no Program Change, so there is nothing to count up.";
+  };
+  first.addEventListener("change", say);
+  last.addEventListener("change", say);
+  say();
+  const ok = await confirmDialog(`Copy button ${button} to banks`, [
+    `Button ${button} of bank ${bank}, its label, LED mode and flags and its short, long and double press lists, replaces button ${button} of every bank from:`,
+    h("div", { class: "bank-range" }, first, h("span", {}, "to"), last),
+    h("label", { class: "check" }, countUp, "Count its programs up, one a bank"),
+    example,
+  ], "Copy");
+  if (!ok) return;
+  let done;
+  try {
+    done = state.tools.copyToBanks(state.config, bank, button, int(first.value), int(last.value), countUp.checked);
+  } catch (e) {
+    toast(`Button ${button} was not copied: ${e.message}`, "error");
+    return;
+  }
+  state.config = done.sections;
+  changed();
+  render();
+  const banks = done.banks;
+  toast(`Button ${button} copied to ${banks.length === 1 ? "bank" : "banks"} ${banks.length > 2 ? `${banks[0]}-${banks[banks.length - 1]}` : banks.join(" and ")}`);
+}
+
+const REPLACE_KINDS = ["Any", "PC", "CC", "Note", "PB", "Pressure", "CCInc", "PCInc"];
+const NUMBERED = ["PC", "CC", "Note", "CCInc"];
+function channelChoice(first, label) {
+  return named(h("select", {}, h("option", { value: "" }, first), [...Array(16)].map((_, i) => h("option", { value: String(i + 1) }, String(i + 1)))), label);
+}
+
+// Every command of a type, channel and number changed to another, everywhere
+async function replaceCommands() {
+  if (!state.config || !state.tools) return;
+  $("#file-menu").hidePopover?.();
+  const kind = named(h("select", {}, REPLACE_KINDS.map((k) => h("option", { value: k }, k === "Any" ? "Any type" : k))), "Type");
+  const channel = channelChoice("Any", "Channel");
+  const number = named(h("input", { type: "number", min: 0, max: 127, placeholder: "Any" }), "Number");
+  const newChannel = channelChoice("Keep", "New channel");
+  const newNumber = named(h("input", { type: "number", min: 0, max: 127, placeholder: "Keep" }), "New number");
+  const numbered = () => {
+    const on = NUMBERED.includes(kind.value);
+    number.disabled = newNumber.disabled = !on;
+    if (!on) number.value = newNumber.value = "";
+  };
+  kind.addEventListener("change", numbered);
+  numbered();
+  const ok = await confirmDialog("Replace commands", [
+    "Every command that matches, in every bank and press, on entering a bank, in the global buttons, the power on list, the MIDI map's messages out and the expression pedals, is changed.",
+    h("div", { class: "replace-grid" },
+      h("span", { class: "field-label" }, "Find"), kind, channel, number,
+      h("span", { class: "field-label" }, "Change to"), h("span", {}), newChannel, newNumber),
+    h("p", { class: "hint" }, "To move a device to another channel: Any type, its channel, and the new channel. An empty channel in a command is channel 1. Undo takes it all back."),
+  ], "Replace");
+  if (!ok) return;
+  let done;
+  try {
+    done = state.tools.replaceCommands(state.config, kind.value, channel.value, number.value, newChannel.value, newNumber.value);
+  } catch (e) {
+    toast(`Nothing was replaced: ${e.message}`, "error");
+    return;
+  }
+  if (!done.changed) { toast("No command matches"); return; }
+  state.config = done.sections;
+  changed();
+  render();
+  toast(`${done.changed} ${done.changed === 1 ? "command" : "commands"} changed`);
 }
 
 // The configuration as a page to print, in a tab of its own
@@ -2524,6 +2614,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("#btn-redo kbd").textContent = mac ? "⇧⌘Z" : "Ctrl+Y";
   $("#btn-undo").addEventListener("click", () => undoRedo(true));
   $("#btn-redo").addEventListener("click", () => undoRedo(false));
+  $("#btn-replace").addEventListener("click", replaceCommands);
   // Cmd/Ctrl+Z undoes, with Shift (or Ctrl+Y) it redoes
   document.addEventListener("keydown", (e) => {
     if (!(e.metaKey || e.ctrlKey) || e.altKey || document.querySelector("dialog[open]")) return;

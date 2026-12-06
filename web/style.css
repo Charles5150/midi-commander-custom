@@ -468,6 +468,11 @@ body.stage-look canvas.screen { border-color: #000; background: #000; }
 dialog.dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text); max-width: 480px; padding: 20px; }
 dialog.dialog::backdrop { background: rgba(0,0,0,.4); }
 .dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.editor-head .copy-to-banks { margin-left: auto; }
+.bank-range { display: flex; align-items: center; gap: 10px; margin: 4px 0 12px; }
+.bank-range select { flex: 1; }
+dialog.dialog .hint { display: block; }
+.replace-grid { display: grid; grid-template-columns: auto 1fr 5.5em 5.5em; gap: 8px 10px; align-items: center; margin: 12px 0; }
 .share-link { width: 100%; box-sizing: border-box; font: 500 12px/1.4 var(--mono); word-break: break-all; resize: vertical; }
 dialog.dialog .community-devices { width: 100%; margin: 4px 0 8px; }
 .rig { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }

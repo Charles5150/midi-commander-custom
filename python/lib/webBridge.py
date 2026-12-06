@@ -14,6 +14,7 @@ from math import ceil
 import pandas as pd
 
 import lib.binaryUnpacker as unpacker
+import lib.bulkEdit as bulk
 from lib.configCsv import SECTION_ARGS, read_config_csv, write_config_csv
 from lib.configDiff import config_sections, diff, image_sections
 from lib.configPacker import pack_config, pack_flash_image, sysex_problem
@@ -221,3 +222,22 @@ def button_words(row: str, press: str, context: str) -> str:
     c = json.loads(context)
     return describe(json.loads(row), press, c.get("devices"), c.get("global_channel", ""),
                     c.get("presets"), c.get("banks"))
+
+
+def copy_to_banks(text: str, bank: int, button: str, first: int, last: int, count_up: bool) -> str:
+    """{"sections", "banks"}: a button copied to the same button of a range of banks (lib/bulkEdit.py)."""
+    sections, banks = bulk.copy_to_banks(_from_json(text), bank, button, first, last, bool(count_up))
+    return json.dumps({"sections": json.loads(_to_json(sections)), "banks": banks})
+
+
+def has_program(text: str, bank: int, button: str) -> bool:
+    return bulk.has_program(_from_json(text), bank, button)
+
+
+def replace_commands(text: str, kind: str, channel, number, new_channel, new_number) -> str:
+    """{"sections", "changed"}: a command replaced everywhere (lib/bulkEdit.py); "" for any."""
+    def opt(v):
+        v = str(v if v is not None else "").strip()
+        return int(v) if v else None
+    sections, changed = bulk.replace_commands(_from_json(text), kind, opt(channel), opt(number), opt(new_channel), opt(new_number))
+    return json.dumps({"sections": json.loads(_to_json(sections)), "changed": changed})

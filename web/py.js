@@ -5,7 +5,7 @@ const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.7/full/";
 
 // Everything webBridge.py imports; tests/test_web_bridge.py keeps this complete
 const FILES = [
-  "webBridge.py", "bankClipboard.py", "bankReorder.py", "binaryUnpacker.py", "buttonWords.py", "channelPorts.py", "cheatSheet.py", "cmdBinaryPacker.py", "configCsv.py", "configDiff.py", "configPacker.py",
+  "webBridge.py", "bankClipboard.py", "bankReorder.py", "bulkEdit.py", "binaryUnpacker.py", "buttonWords.py", "channelPorts.py", "cheatSheet.py", "cmdBinaryPacker.py", "configCsv.py", "configDiff.py", "configPacker.py",
   "configSchema.py", "deviceDictionary.py", "devices.json", "displayText.py", "flashLayout.py", "rigWizard.py", "settingsBinaryPacker.py", "songFile.py",
 ];
 
@@ -121,6 +121,22 @@ export class Tools {
   // {sections, notes}: a song file's bytes loaded into a bank
   loadSong(sections, bytes, bank) {
     return JSON.parse(this._call(this.bridge.load_song, JSON.stringify(sections), bytes, bank));
+  }
+
+  // {sections, banks}: a button copied to the same button of banks first-last,
+  // its programs counting up a bank at a time with countUp (lib/bulkEdit.py)
+  copyToBanks(sections, bank, button, first, last, countUp) {
+    return JSON.parse(this._call(this.bridge.copy_to_banks, JSON.stringify(sections), bank, button, first, last, countUp));
+  }
+
+  hasProgram(sections, bank, button) {
+    return this._call(this.bridge.has_program, JSON.stringify(sections), bank, button);
+  }
+
+  // {sections, changed}: every command of a kind, channel and number given a
+  // new channel or number; "" looks at any and keeps it
+  replaceCommands(sections, kind, channel, number, newChannel, newNumber) {
+    return JSON.parse(this._call(this.bridge.replace_commands, JSON.stringify(sections), kind, channel, number, newChannel, newNumber));
   }
 
   // {template: device name} for template names

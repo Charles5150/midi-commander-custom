@@ -125,6 +125,19 @@ In the configurator, **Save song…** and **Load song…** are in the [Buttons t
 
 A song file is a configuration CSV with only the bank's rows, and the rows it runs in other banks: it can be read and changed in a spreadsheet. Its name is the bank's name and info line, as `S01_song_1.song.csv`.
 
+## Many banks at once
+
+Song banks are nearly alike, and a common change, a new pedal in the loop or a device moved to another channel, would otherwise mean going bank by bank and missing one. Two tools do it in one go, in the configurator and in the browser, and **Undo** takes each back as a single step.
+
+**Copy to banks…**, beside the button being edited, makes that button the same in a range of banks, the same switch each time: its label, LED mode, group and flags, and its short, long and double press lists. The button in the other banks is replaced, the rest of each bank is left alone, and the bank it comes from is skipped if it is in the range. With **Count its programs up, one a bank**, every Program Change it sends goes one program higher a bank at a time, counted from the bank it comes from: a button sending PC 10 in bank 3, copied to banks 4 to 8, sends PC 11 in bank 4 and PC 15 in bank 8, one preset per song. A copy that would take a program past 127 is refused.
+
+**Replace commands…**, under **Edit**, changes every command that matches, everywhere in the configuration: what each bank and press sends, the commands on entering a bank, the global buttons, the power on list, the bank switches, the MIDI map's messages out and the expression pedals' channel and CC where one is written. **Find** a type (or any type), a channel (or any) and a number (or any), and **Change to** a new channel, a new number or both:
+
+- CC 64 on channel 3 to CC 65: type CC, channel 3, number 64, new number 65.
+- The amp moved from channel 2 to channel 5: any type, channel 2, new channel 5.
+
+A command with no channel written is on channel 1. Only commands that go out on a channel are looked at (PC, CC, Note, PB, Pressure, CCInc and PCInc); Bank, Macro, SysEx and the rest are left as they are. It says how many commands it changed, or that none matches.
+
 ## Bank preview
 
 In the middle of a song, a foot that brushes Bank Up changes the patch, and the song with it. With the bank preview on, Bank Up and Bank Down only *show* the bank they would go to and send nothing; one of the eight buttons takes you there.

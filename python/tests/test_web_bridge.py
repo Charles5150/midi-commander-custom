@@ -148,6 +148,22 @@ class SchemaTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "both on channel 1"):
             wb.build_rig(json.dumps([device("HX_Stomp", "1"), device("TimeLine", "1")]))
 
+    def test_many_banks_through_the_page(self):
+        demo = wb.csv_to_sections(read(CSVS[0]))
+        copied = json.loads(wb.copy_to_banks(demo, 3, "3", 4, 6, True))
+        self.assertEqual(copied["banks"], [4, 5, 6])
+        sec = copied["sections"]["Button_Settings"]
+        num = sec["columns"].index("A_Number_(PC/CC/Note)")
+        rows = {(r[0], r[1]): r for r in sec["rows"]}
+        self.assertEqual([rows[(str(b), "3")][num] for b in (4, 5, 6)], ["8", "9", "10"])
+        self.assertEqual(wb.check(json.dumps(copied["sections"])), "")
+        self.assertTrue(wb.has_program(demo, 3, "3"))
+        replaced = json.loads(wb.replace_commands(demo, "Any", "2", "", "9", ""))
+        self.assertGreater(replaced["changed"], 0)
+        self.assertEqual(wb.check(json.dumps(replaced["sections"])), "")
+        with self.assertRaisesRegex(ValueError, "say what to change"):
+            wb.replace_commands(demo, "CC", "1", "7", "", "")
+
     def test_the_page_loads_every_module_it_needs(self):
         """web/app.js lists the Python files it copies into Pyodide."""
         with open(os.path.join(WEB, "py.js"), encoding="utf-8") as f:

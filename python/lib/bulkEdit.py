@@ -1,0 +1,224 @@
+"""Edit many banks at once (#209).
+
+Song banks are nearly alike, and a common change (a new pedal in the loop, a
+device moved to another channel) means editing bank by bank and missing one:
+
+- copy_to_banks: a button made the same in every bank of a range, the same
+  switch each time, optionally with its programs counting up a bank at a time
+  (PC 10 in bank 0 gives PC 11 in bank 1, PC 12 in bank 2...);
+- replace_commands: every command of a type, channel and number changed to
+  another, or a channel moved everywhere.
+
+Both work on sections as read_config_csv gives them ({name: DataFrame}) and
+return new ones, leaving those given untouched.
+"""
+
+import pandas as pd
+
+from lib.bankClipboard import _bank, _button
+from lib.bankReorder import copy_button, paste_button
+
+PRESS_SECTIONS = ("Button_Settings", "LongPress_Settings", "DoublePress_Settings")
+TYPE, CHANNEL, NUMBER = "CommandType", "Channel_(PC/CC/Note/PB)", "Number_(PC/CC/Note)"
+# What can be looked for: the commands that go out on a channel
+KINDS = ["Any", "PC", "CC", "Note", "PB", "Pressure", "CCInc", "PCInc"]
+NUMBERED = {"PC", "CC", "Note", "CCInc"}
+# The MIDI map's names for the same messages
+MAP_TYPES = {"PC": "PC", "CC": "CC", "Note": "Note", "PB": "PitchBend"}
+
+
+def _cell(value) -> str:
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return ""
+    s = str(value).strip()
+    return "" if s.lower() == "nan" else s
+
+
+def _int(value):
+    try:
+        return int(float(_cell(value)))
+    except ValueError:
+        return None
+
+
+# --- One button to a range of banks ----------------------------------------------
+
+def _count_up(row, step):
+    """A press row with every PC's program `step` higher; None if one leaves 0-127."""
+    if row is None or not step:
+        return row
+    row = dict(row)
+    for key in list(row):
+        if not key.endswith("_" + TYPE) or _cell(row[key]) != "PC":
+            continue
+        col = key[: -len(TYPE)] + NUMBER
+        program = _int(row.get(col)) or 0
+        if not 0 <= program + step <= 127:
+            return None
+        row[col] = str(program + step)
+    return row
+
+
+def has_program(sections, bank, button) -> bool:
+    """The button sends a PC in one of its three lists."""
+    clip = copy_button(*(sections.get(n) for n in PRESS_SECTIONS), bank, button)
+    rows = [clip["short"], clip["long"], clip["double"]]
+    return any(_cell(v) == "PC" for r in rows if r for k, v in r.items() if k.endswith("_" + TYPE))
+
+
+def copy_to_banks(sections, bank, button, first, last, count_up=False):
+    """(sections, banks) with `button` of `bank` copied to the same button of
+    every bank from `first` to `last`, the bank itself left out: its label, LED
+    mode, flags and its short, long and double press lists. With count_up each
+    PC goes one program higher a bank at a time, counted from the source bank,
+    so bank b sends what the source sends plus (b - bank)."""
+    b, btn = _bank(bank), _button(button)
+    first, last = int(first), int(last)
+    if first > last:
+        first, last = last, first
+    frames = [sections.get(n) for n in PRESS_SECTIONS]
+    clip = copy_button(*frames, b, btn)
+    if clip["short"] is None:
+        raise ValueError(f"button {btn} of bank {b} has nothing to copy")
+    targets = [t for t in range(first, last + 1) if str(t) != b]
+    if not targets:
+        raise ValueError(f"the banks {first}-{last} hold only bank {b} itself")
+
+    for t in targets:
+        step = t - int(b) if count_up else 0
+        rows = [_count_up(clip[k], step) for k in ("short", "long", "double")]
+        if any(r is None for r, k in zip(rows, ("short", "long", "double")) if clip[k] is not None):
+            raise ValueError(f"counting up, a program in bank {t} would pass 127 (or go below 0)")
+        moved = {**clip, "short": rows[0], "long": rows[1], "double": rows[2]}
+        frames = list(paste_button(*frames, moved, str(t), btn))
+
+    out = dict(sections)
+    for name, df in zip(PRESS_SECTIONS, frames):
+        if df is not None:
+            out[name] = df
+    return out, targets
+
+
+# --- One command replaced everywhere ---------------------------------------------
+
+def _check(kind, channel, number, new_channel, new_number):
+    if kind not in KINDS:
+        raise ValueError(f"the type must be one of {', '.join(KINDS)}, not {kind!r}")
+    for what, value, low, high in (("channel", channel, 1, 16), ("new channel", new_channel, 1, 16),
+                                   ("number", number, 0, 127), ("new number", new_number, 0, 127)):
+        if value is not None and not low <= value <= high:
+            raise ValueError(f"the {what} must be {low}-{high}, not {value}")
+    if kind not in NUMBERED and (number is not None or new_number is not None):
+        raise ValueError(f"{'a command of any type' if kind == 'Any' else kind} has no number to look for or change")
+    if new_channel is None and new_number is None:
+        raise ValueError("say what to change: a new channel, a new number or both")
+    if channel is None and number is None and kind == "Any":
+        raise ValueError("say what to look for: a channel, or a type and number")
+
+
+def _matches(kind, cmd_type, cmd_channel, cmd_number, channel, number):
+    if kind == "Any" or cmd_type == kind:
+        return (channel is None or cmd_channel == channel) and (number is None or cmd_number == number)
+    return False
+
+
+def _commands(df, kind, channel, number, new_channel, new_number):
+    """(df, changed) for one section's command lists."""
+    prefixes = [c[: -len(TYPE)] for c in df.columns if c.endswith("_" + TYPE)]
+    count = 0
+    for idx in df.index:
+        for p in prefixes:
+            cmd_type = _cell(df.at[idx, p + TYPE])
+            if cmd_type not in KINDS:
+                continue
+            ch_col, num_col = p + CHANNEL, p + NUMBER
+            cmd_channel = _int(df.at[idx, ch_col]) if ch_col in df.columns else None
+            cmd_channel = cmd_channel or 1          # an empty channel is channel 1
+            cmd_number = _int(df.at[idx, num_col]) if num_col in df.columns else None
+            if not _matches(kind, cmd_type, cmd_channel, cmd_number, channel, number):
+                continue
+            if new_channel is not None:
+                df.at[idx, ch_col] = str(new_channel)
+            if new_number is not None:
+                df.at[idx, num_col] = str(new_number)
+            count += 1
+    return count
+
+
+def _midi_map(df, kind, channel, number, new_channel, new_number):
+    """The MIDI map's messages sent out, as commands are."""
+    count = 0
+    for idx in df.index:
+        out_type = _cell(df.at[idx, "Out_Type"])
+        cmd_type = {v: k for k, v in MAP_TYPES.items()}.get(out_type)
+        if cmd_type is None:
+            continue
+        cmd_channel = _int(df.at[idx, "Out_Channel"]) or 1
+        cmd_number = _int(df.at[idx, "Out_Number"]) if "Out_Number" in df.columns else None
+        if not _matches(kind, cmd_type, cmd_channel, cmd_number, channel, number):
+            continue
+        if new_channel is not None:
+            df.at[idx, "Out_Channel"] = str(new_channel)
+        if new_number is not None:
+            df.at[idx, "Out_Number"] = str(new_number)
+        count += 1
+    return count
+
+
+def _pedals(df, pairs, kind, channel, number, new_channel, new_number):
+    """Expression pedals send CCs: (CC column or None, channel column) pairs.
+    Only a channel written there is looked at, not one taken from elsewhere."""
+    if kind not in ("Any", "CC"):
+        return 0
+    count = 0
+    for idx in df.index:
+        for cc_col, ch_col in pairs:
+            if ch_col not in df.columns:
+                continue
+            cmd_channel = _int(df.at[idx, ch_col])
+            cc = _int(df.at[idx, cc_col]) if cc_col and cc_col in df.columns else None
+            if cmd_channel is None or (number is not None and cc is None):
+                continue
+            if (channel is not None and cmd_channel != channel) or (number is not None and cc != number):
+                continue
+            if number is None and kind == "CC" and cc_col and cc is None:
+                continue
+            if new_channel is not None:
+                df.at[idx, ch_col] = str(new_channel)
+            if new_number is not None and cc_col:
+                df.at[idx, cc_col] = str(new_number)
+            count += 1
+    return count
+
+
+def replace_commands(sections, kind="Any", channel=None, number=None, new_channel=None, new_number=None):
+    """(sections, changed): every command of `kind` ("Any" for every type that
+    goes out on a channel) on `channel` with `number` given the new channel,
+    the new number or both; None looks at any channel or number, and keeps it.
+
+    Looked through: the command lists of every bank and button press, the
+    commands on entering a bank, the global buttons, the power on list and the
+    rest that hold one, the MIDI map's messages out and the expression pedals'
+    own channel and CC (in the Expression tab and per bank) where one is written.
+    """
+    _check(kind, channel, number, new_channel, new_number)
+    out, count = dict(sections), 0
+    for name, df in sections.items():
+        if df is None:
+            continue
+        df = df.copy().astype(object)
+        if name == "MidiMap_Settings" and "Out_Type" in df.columns:
+            n = _midi_map(df, kind, channel, number, new_channel, new_number)
+        elif name == "Expression_Settings":
+            n = _pedals(df, [(None, "Channel")], kind, channel, number, new_channel, new_number) if number is None else 0
+        elif name == "BankExpression_Settings":
+            n = _pedals(df, [("Exp1_CC", "Exp1_Channel"), ("Exp2_CC", "Exp2_Channel")],
+                        kind, channel, number, new_channel, new_number)
+        elif any(c.endswith("_" + TYPE) for c in df.columns):
+            n = _commands(df, kind, channel, number, new_channel, new_number)
+        else:
+            continue
+        if n:
+            out[name] = df
+            count += n
+    return out, count

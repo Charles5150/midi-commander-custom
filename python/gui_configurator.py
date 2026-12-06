@@ -87,6 +87,7 @@ from lib.midiDevice import (  # noqa: E402
 )
 from lib import bankClipboard as bank_clipboard  # noqa: E402
 from lib import bankReorder as bank_reorder  # noqa: E402
+from lib import bulkEdit as bulk_edit  # noqa: E402
 from lib import deviceDictionary as device_dict  # noqa: E402
 from lib import midiLearn as midi_learn  # noqa: E402
 from lib import pedalCheck as pedal_check  # noqa: E402
@@ -1625,6 +1626,8 @@ class MidiCommanderGUI(ctk.CTk):
             fg_color=FIELD, hover_color=FIELD_HOVER
         )
         self.paste_button_button.pack(side="left", padx=6)
+        ctk.CTkButton(top, text="Copy to banks\u2026", width=120, command=self.copy_to_banks,
+                      fg_color=FIELD, hover_color=FIELD_HOVER).pack(side="left", padx=6)
 
         # The eight buttons laid out as on the pedal: 1-4 on top, A-D below
         pedal = ctk.CTkFrame(tab, fg_color="transparent")
@@ -2018,6 +2021,8 @@ class MidiCommanderGUI(ctk.CTk):
         edit = tk.Menu(bar, tearoff=0)
         edit.add_command(label="Undo", accelerator=f"{key}+Z", command=self.undo_change, state="disabled")
         edit.add_command(label="Redo", accelerator=f"{key}+Shift+Z", command=self.redo_change, state="disabled")
+        edit.add_separator()
+        edit.add_command(label="Replace Commands\u2026", command=self.replace_commands)
         bar.add_cascade(label="Edit", menu=edit)
         self.edit_menu = edit
         pedal = tk.Menu(bar, tearoff=0)
@@ -2086,17 +2091,25 @@ class MidiCommanderGUI(ctk.CTk):
         self._note_change()
 
     def _restore_text(self, text):
-        bank = self.bank_selector.get()
-        button = self.editing_button[1] if self.editing_button is not None else None
-        page = self.tabview.get()
         fd, tmp = tempfile.mkstemp(suffix=".csv")
         os.close(fd)
         try:
             with open(tmp, "w", encoding="utf-8") as f:
                 f.write(text)
-            self._load(read_config_csv(tmp))
+            self._load_in_place(read_config_csv(tmp))
         finally:
             os.remove(tmp)
+        # As loaded, written the way it is saved: the step it is, not a new one
+        now = self._config_text()
+        if now is not None:
+            self.undo.current = now
+
+    def _load_in_place(self, sections):
+        """Sections shown with the same bank, button and page on show."""
+        bank = self.bank_selector.get()
+        button = self.editing_button[1] if self.editing_button is not None else None
+        page = self.tabview.get()
+        self._load(sections)
         self.bank_selector.set(bank)
         self.on_bank_change(bank)
         if button is not None:
@@ -2105,10 +2118,152 @@ class MidiCommanderGUI(ctk.CTk):
             if len(rows):
                 self.load_button_commands(rows.index[0], button)
         self.tabview.set(page)
-        # As loaded, written the way it is saved: the step it is, not a new one
-        now = self._config_text()
-        if now is not None:
-            self.undo.current = now
+
+    # --- Many banks at once (#209), lib/bulkEdit.py ----------------------------------
+    def _apply_bulk(self, sections):
+        """A change made to the whole configuration shown, as one step to undo."""
+        self._note_change()             # what was typed a moment ago is a step of its own
+        chosen = dict(DeviceContext.chosen)
+        self._load_in_place(sections)
+        DeviceContext.chosen.update(chosen)
+        DeviceContext.update(sections)
+        self._show_file()
+        self._note_change()
+
+    def _dialog(self, title, text):
+        win = ctk.CTkToplevel(self)
+        win.title(title)
+        win.transient(self)
+        ctk.CTkLabel(win, text=text, font=FONT_SMALL, text_color=MUTED, justify="left", wraplength=440).pack(
+            padx=16, pady=(14, 8), anchor="w")
+        body = ctk.CTkFrame(win, fg_color="transparent")
+        body.pack(padx=16, pady=4, fill="x")
+        return win, body
+
+    def _dialog_buttons(self, win, ok_text, ok):
+        buttons = ctk.CTkFrame(win, fg_color="transparent")
+        buttons.pack(padx=16, pady=(8, 14), fill="x")
+        ctk.CTkButton(buttons, text=ok_text, width=100, command=ok).pack(side="right")
+        ctk.CTkButton(buttons, text="Cancel", width=100, fg_color=FIELD, hover_color=FIELD_HOVER,
+                      command=win.destroy).pack(side="left")
+        win.grab_set()
+
+    def copy_to_banks(self):
+        """The button being edited made the same in a range of banks."""
+        if self.df_buttons is None or self.editing_button is None:
+            messagebox.showinfo("Copy to banks", "Select the button to copy first.")
+            return
+        self.apply_button_changes(silent=True)
+        row = self.df_buttons.loc[self.editing_button[0]]
+        bank, btn = clean(row["Bank_Number"]), clean(row["Button_Identifier"]).upper()
+        sections = self._sections()
+        win, body = self._dialog(
+            f"Copy button {btn} to banks",
+            f"Button {btn} of bank {bank}, its label, LED mode and flags and its short, long and double "
+            f"press lists, replaces button {btn} of every bank from:")
+        banks = [str(b) for b in range(NUM_BANKS)]
+        first = ctk.CTkOptionMenu(body, values=banks, width=70)
+        first.set(str(min(int(bank) + 1, NUM_BANKS - 1)))
+        first.grid(row=0, column=0)
+        ctk.CTkLabel(body, text="to").grid(row=0, column=1, padx=8)
+        last = ctk.CTkOptionMenu(body, values=banks, width=70)
+        last.set(str(NUM_BANKS - 1))
+        last.grid(row=0, column=2)
+        programs = bulk_edit.has_program(sections, bank, btn)
+        count_up = ctk.CTkCheckBox(body, text="Count its programs up, one a bank", font=FONT_SMALL)
+        count_up.grid(row=1, column=0, columnspan=3, pady=(10, 2), sticky="w")
+        ctk.CTkLabel(
+            body, font=FONT_SMALL, text_color=MUTED, justify="left", wraplength=440,
+            text=f"Each program goes up one a bank at a time, counted from bank {bank}: a PC 10 here "
+                 f"sends PC 11 in bank {int(bank) + 1}." if programs else
+                 "It sends no Program Change, so there is nothing to count up.",
+        ).grid(row=2, column=0, columnspan=3, sticky="w")
+        if not programs:
+            count_up.configure(state="disabled")
+
+        def copy():
+            try:
+                done, targets = bulk_edit.copy_to_banks(sections, bank, btn, first.get(), last.get(),
+                                                        bool(count_up.get()))
+            except ValueError as e:
+                messagebox.showerror("Copy to banks", f"Button {btn} was not copied: {e}.", parent=win)
+                return
+            win.destroy()
+            self._apply_bulk(done)
+            self.bulk_said = f"Button {btn} copied to banks {targets[0]}-{targets[-1]}" if len(targets) > 1 \
+                else f"Button {btn} copied to bank {targets[0]}"
+
+        self._dialog_buttons(win, "Copy", copy)
+        win.first, win.last, win.count_up, win.ok = first, last, count_up, copy     # for the tests
+        self.bulk_window = win
+
+    def replace_commands(self):
+        """Every command of a type, channel and number changed to another, everywhere."""
+        if self.df_buttons is None:
+            return
+        self.apply_button_changes(silent=True)
+        sections = self._sections()
+        win, body = self._dialog(
+            "Replace Commands",
+            "Every command that matches, in every bank and press, on entering a bank, in the global "
+            "buttons, the power on list, the MIDI map's messages out and the expression pedals, is changed.")
+        channels = [str(c) for c in range(1, 17)]
+        ctk.CTkLabel(body, text="Find").grid(row=0, column=0, padx=(0, 8), pady=4, sticky="w")
+        kind = ctk.CTkOptionMenu(body, values=["Any type"] + bulk_edit.KINDS[1:], width=110)
+        kind.grid(row=0, column=1, pady=4)
+        channel = ctk.CTkOptionMenu(body, values=["Any channel"] + channels, width=120)
+        channel.grid(row=0, column=2, padx=8, pady=4)
+        number = ctk.CTkEntry(body, width=70, placeholder_text="Any")
+        number.grid(row=0, column=3, pady=4)
+        ctk.CTkLabel(body, text="Change to").grid(row=1, column=0, padx=(0, 8), pady=4, sticky="w")
+        new_channel = ctk.CTkOptionMenu(body, values=["Keep channel"] + channels, width=120)
+        new_channel.grid(row=1, column=2, padx=8, pady=4)
+        new_number = ctk.CTkEntry(body, width=70, placeholder_text="Keep")
+        new_number.grid(row=1, column=3, pady=4)
+
+        def numbered(value):
+            on = value in bulk_edit.NUMBERED
+            for e in (number, new_number):
+                if not on:
+                    e.delete(0, "end")
+                e.configure(state="normal" if on else "disabled")
+        kind.configure(command=numbered)
+        numbered(kind.get())
+        ctk.CTkLabel(
+            win, font=FONT_SMALL, text_color=MUTED, justify="left", wraplength=440,
+            text="To move a device to another channel: Any type, its channel, and the new channel. An "
+                 "empty channel in a command is channel 1. Undo takes it all back.",
+        ).pack(padx=16, pady=(4, 0), anchor="w")
+
+        def opt(text):
+            text = text.strip()
+            if not text:
+                return None
+            if not text.isdigit():
+                raise ValueError(f"{text!r} is not a number")
+            return int(text)
+
+        def replace():
+            try:
+                done, changed = bulk_edit.replace_commands(
+                    sections, "Any" if kind.get() == "Any type" else kind.get(),
+                    None if channel.get() == "Any channel" else int(channel.get()), opt(number.get()),
+                    None if new_channel.get() == "Keep channel" else int(new_channel.get()), opt(new_number.get()))
+            except ValueError as e:
+                messagebox.showerror("Replace Commands", f"Nothing was replaced: {e}.", parent=win)
+                return
+            if not changed:
+                messagebox.showinfo("Replace Commands", "No command matches.", parent=win)
+                return
+            win.destroy()
+            self._apply_bulk(done)
+            self.bulk_said = f"{changed} command{'s' if changed != 1 else ''} changed"
+            messagebox.showinfo("Replace Commands", self.bulk_said + ".")
+
+        self._dialog_buttons(win, "Replace", replace)
+        win.kind, win.channel, win.number, win.new_channel, win.new_number, win.ok = (
+            kind, channel, number, new_channel, new_number, replace)     # for the tests
+        self.bulk_window = win
 
     def _show_file(self):
         if hasattr(self, "lbl_file"):

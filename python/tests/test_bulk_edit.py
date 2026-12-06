@@ -1,0 +1,121 @@
+"""Many banks at once, lib/bulkEdit.py (#209): a button copied to a range of
+banks, counting its programs up, and a command replaced everywhere."""
+import os
+import sys
+
+import pytest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, ROOT)
+
+from lib.bulkEdit import copy_to_banks, has_program, replace_commands  # noqa: E402
+from lib.configCsv import read_config_csv  # noqa: E402
+from lib.slotIO import pack_sections  # noqa: E402
+
+DEMO = os.path.join(ROOT, "demo-all-features.csv")
+
+
+@pytest.fixture(scope="module")
+def demo():
+    return read_config_csv(DEMO)
+
+
+def row(sections, name, bank, button):
+    df = sections[name]
+    hit = df[(df["Bank_Number"].astype(str) == str(bank)) & (df["Button_Identifier"].astype(str).str.upper() == button)]
+    return None if hit.empty else hit.iloc[0]
+
+
+def test_copy_to_banks(demo):
+    out, banks = copy_to_banks(demo, 3, "3", 1, 5)
+    assert banks == [1, 2, 4, 5]
+    for b in banks:
+        r = row(out, "Button_Settings", b, "3")
+        assert (r["Label"], r["A_CommandType"], r["A_Channel_(PC/CC/Note/PB)"], r["A_Number_(PC/CC/Note)"]) == (
+            row(demo, "Button_Settings", 3, "3")["Label"], "PC", "5", "7")
+    # The other buttons of those banks, and the sections given, are left alone
+    assert row(out, "Button_Settings", 1, "2")["A_Number_(PC/CC/Note)"] == "2"
+    assert row(demo, "Button_Settings", 1, "3")["A_CommandType"] == "CC"
+    # The long press comes along: the source's, not the one the bank had
+    source = row(demo, "LongPress_Settings", 3, "3")
+    copied = row(out, "LongPress_Settings", 1, "3")
+    assert (source is None and copied is None) or str(copied["A_CommandType"]) == str(source["A_CommandType"])
+    pack_sections(out)
+
+
+def test_copy_counting_up(demo):
+    out, banks = copy_to_banks(demo, 3, "3", 8, 4, count_up=True)
+    assert banks == [4, 5, 6, 7, 8]
+    assert [row(out, "Button_Settings", b, "3")["A_Number_(PC/CC/Note)"] for b in banks] == ["8", "9", "10", "11", "12"]
+    # Below the source bank it counts down
+    out, _ = copy_to_banks(demo, 3, "3", 0, 2, count_up=True)
+    assert [row(out, "Button_Settings", b, "3")["A_Number_(PC/CC/Note)"] for b in (0, 1, 2)] == ["4", "5", "6"]
+    # Only programs count: a CC stays as it is
+    out, _ = copy_to_banks(demo, 11, "1", 12, 13, count_up=True)
+    r = row(out, "Button_Settings", 13, "1")
+    assert (r["A_CommandType"], r["A_Number_(PC/CC/Note)"], r["B_CommandType"], r["B_Number_(PC/CC/Note)"]) == ("PC", "7", "CC", "50")
+
+
+def test_copy_refused(demo):
+    with pytest.raises(ValueError, match="only bank 3"):
+        copy_to_banks(demo, 3, "3", 3, 3)
+    assert has_program(demo, 3, "1") and not has_program(demo, 1, "1")
+
+
+def test_count_up_limit(demo):
+    out, _ = copy_to_banks(demo, 3, "4", 4, 31, count_up=True)
+    assert row(out, "Button_Settings", 31, "4")["A_Number_(PC/CC/Note)"] == "70"
+    raised, _ = replace_commands(demo, "PC", 16, 42, new_number=120)
+    with pytest.raises(ValueError, match="pass 127"):
+        copy_to_banks(raised, 3, "4", 4, 31, count_up=True)
+
+
+def test_replace_a_command(demo):
+    out, n = replace_commands(demo, "CC", 1, 1, new_number=100)
+    assert n >= 1
+    assert row(out, "Button_Settings", 1, "1")["A_Number_(PC/CC/Note)"] == "100"
+    assert row(demo, "Button_Settings", 1, "1")["A_Number_(PC/CC/Note)"] == "1"
+    # A PC with the same number is not a CC
+    assert row(out, "Button_Settings", 3, "2")["A_Number_(PC/CC/Note)"] == "1"
+    again, m = replace_commands(out, "CC", 1, 1, new_number=100)
+    assert m == 0
+    pack_sections(out)
+
+
+def test_move_a_channel(demo):
+    out, n = replace_commands(demo, "Any", 2, None, new_channel=9)
+    b11 = row(out, "Button_Settings", 11, "D")
+    assert [b11[f"{p}_Channel_(PC/CC/Note/PB)"] for p in "ACE"] == ["9", "9", "9"]
+    mm = out["MidiMap_Settings"]
+    assert "2" not in set(mm["Out_Channel"].astype(str)) and "9" in set(mm["Out_Channel"].astype(str))
+    ex = out["Expression_Settings"]
+    assert list(ex["Channel"].astype(str)) == ["Global", "9"]
+    assert n >= 5
+    _, none_left = replace_commands(out, "Any", 2, None, new_channel=9)
+    assert none_left == 0
+    pack_sections(out)
+
+
+def test_an_empty_channel_is_channel_1(demo):
+    sections = dict(demo)
+    df = sections["Button_Settings"].copy()
+    idx = df[(df["Bank_Number"] == "1") & (df["Button_Identifier"] == "1")].index[0]
+    df.at[idx, "A_Channel_(PC/CC/Note/PB)"] = float("nan")
+    sections["Button_Settings"] = df
+    out, _ = replace_commands(sections, "CC", 1, 1, new_channel=4)
+    assert row(out, "Button_Settings", 1, "1")["A_Channel_(PC/CC/Note/PB)"] == "4"
+
+
+@pytest.mark.parametrize("args, message", [
+    (("Any", None, None, 3, None), "say what to look for"),
+    (("CC", 1, 7, None, None), "say what to change"),
+    (("PB", 1, 7, 2, None), "no number"),
+    (("Any", 1, 7, 2, None), "no number"),
+    (("CC", 17, 7, 2, None), "1-16"),
+    (("CC", 1, 128, 2, None), "0-127"),
+    (("Sysex", 1, None, 2, None), "type must be"),
+])
+def test_replace_refused(demo, args, message):
+    with pytest.raises(ValueError, match=message):
+        replace_commands(demo, *args)

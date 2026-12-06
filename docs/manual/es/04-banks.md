@@ -125,6 +125,19 @@ En el configurador, **Save song…** y **Load song…** están en la [pestaña *
 
 Un archivo de canción es un CSV de configuración con solo las filas del banco y las que ejecuta en otros bancos: se puede leer y cambiar en una hoja de cálculo. Su nombre es el nombre del banco y su línea de información, como `S01_song_1.song.csv`.
 
+## Muchos bancos a la vez
+
+Los bancos de las canciones se parecen mucho, y un cambio corriente, un pedal nuevo en la cadena o un equipo que pasa a otro canal, obligaría a ir banco por banco y saltarse alguno. Dos herramientas lo hacen de una vez, en el configurador y en el navegador, y **Undo** deshace cada una como un solo paso.
+
+**Copy to banks…**, junto al botón que se está editando, deja ese botón igual en un rango de bancos, en el mismo pulsador cada vez: su etiqueta, modo de LED, grupo y casillas, y sus listas de pulsación corta, larga y doble. El botón de los demás bancos se sustituye, el resto de cada banco no se toca, y el banco de origen se salta si está en el rango. Con **Count its programs up, one a bank**, cada Program Change que envía sube un programa por banco, contando desde el banco de origen: un botón que envía PC 10 en el banco 3, copiado a los bancos 4 a 8, envía PC 11 en el banco 4 y PC 15 en el 8, un preset por canción. Una copia que llevaría un programa más allá de 127 se rechaza.
+
+**Replace commands…**, en **Edit**, cambia todos los comandos que coinciden, en toda la configuración: lo que envía cada banco y pulsación, los comandos al entrar en un banco, los botones globales, la lista al encender, los pulsadores de banco, los mensajes de salida del mapa MIDI y el canal y el CC de los pedales de expresión donde estén escritos. En **Find** se pone un tipo (o cualquiera), un canal (o cualquiera) y un número (o cualquiera), y en **Change to** un canal nuevo, un número nuevo o los dos:
+
+- CC 64 en el canal 3 a CC 65: tipo CC, canal 3, número 64, número nuevo 65.
+- El ampli pasa del canal 2 al 5: cualquier tipo, canal 2, canal nuevo 5.
+
+Un comando sin canal escrito está en el canal 1. Solo se miran los comandos que salen por un canal (PC, CC, Note, PB, Pressure, CCInc y PCInc); Bank, Macro, SysEx y los demás se quedan como están. Dice cuántos comandos ha cambiado, o que no coincide ninguno.
+
 ## Vista previa de banco
 
 En mitad de una canción, un pie que roza Bank Up cambia el patch, y con él la canción. Con la vista previa activada, Bank Up y Bank Down solo *enseñan* el banco al que irían y no envían nada; uno de los ocho botones te lleva allí.

@@ -32,6 +32,7 @@ Los atajos se dan como en macOS; en Windows y Linux Ctrl ocupa el lugar de Cmd.
 **Edit** (editar)
 
 - **Undo** (Cmd+Z) deshace el último cambio, y **Redo** (Cmd+Shift+Z; Ctrl+Z y Ctrl+Y en Windows y Linux) lo rehace: un campo, un comando, un banco pegado o movido, una canción cargada. El configurador mira si hay cambios cada segundo, más o menos, así que lo que se escribe en ese rato es un solo paso. El banco, el botón y la pestaña que se ven se quedan donde estaban. Deshace hasta 100 cambios; abrir otro archivo empieza de nuevo, y guardar no, así que deshacer más allá de un guardado vuelve a mostrar **Unsaved changes**.
+- **Replace Commands…** cambia todos los comandos de un tipo, canal y número por otro, o mueve un canal, en toda la configuración; mira [Muchos bancos a la vez](04-banks.md#muchos-bancos-a-la-vez).
 
 **Pedal** (pedalera), y la cabecera
 
@@ -58,6 +59,8 @@ Lo que editas se guarda en memoria solo al cambiar de botón, de banco o de pest
 **Copy bank** y **Paste bank** copian un banco entero sobre otro: etiquetas, modos de LED, grupos, los comandos de pulsación corta, larga y doble con las etiquetas de la pulsación larga, los comandos que se envían al entrar en el banco y sus ajustes de los pedales de expresión. El destino queda idéntico al origen, así que lo que tuviera y el origen no, desaparece. Su nombre se conserva, porque una copia suele ser el principio de una variante. Pegar pide confirmación antes.
 
 **Copy button** y **Paste button** hacen lo mismo con un solo botón: elige el botón que quieres copiar, pulsa **Copy button**, elige el que quieres sustituir, en el mismo banco o en otro, y pulsa **Paste button**. Su etiqueta, modo de LED, grupo, las seis casillas de marcar y sus comandos de pulsación corta, larga y doble pasan a ser los del botón copiado. Pegar pide confirmación antes.
+
+**Copy to banks…** deja el botón que se está editando igual en un rango de bancos, y si quieres sube sus programas uno por banco; mira [Muchos bancos a la vez](04-banks.md#muchos-bancos-a-la-vez).
 
 **Save song…** guarda el banco que se ve en un archivo propio, con lo que ejecuta en otros bancos, sus cadenas SysEx y los nombres de sus programas, y **Load song…** pone un archivo de canción en el banco que se ve, de esta configuración o de cualquier otra. Al cargar, lista lo que se ha movido o conviene revisar y pregunta antes de reemplazar el banco, nombre incluido. Mira [Canciones](04-banks.md#canciones-un-banco-en-un-archivo-propio).
 

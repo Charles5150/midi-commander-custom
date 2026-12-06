@@ -376,6 +376,47 @@ class GuiTest(unittest.TestCase):
         self.assertTrue(app._unsaved())
         app.load_csv(CSVS[0])               # back as it was, for the other tests
 
+    def test_many_banks_at_once(self):
+        from unittest import mock
+        import gui_configurator as g
+        app = self.app
+        app.load_csv(CSVS[0])
+        app.bank_selector.set("3")
+        app.on_bank_change("3")
+
+        def at(bank, button, col):
+            b = app.df_buttons
+            return str(b[(b["Bank_Number"].map(str).str.strip() == bank) & (b["Button_Identifier"] == button)][col].iloc[0])
+        row = app.df_buttons.index[(app.df_buttons["Bank_Number"] == "3") & (app.df_buttons["Button_Identifier"] == "3")][0]
+        app.load_button_commands(row, "3")
+        before = [at(b, "3", "A_CommandType") for b in ("4", "5", "6")]
+        app.copy_to_banks()
+        win = app.bulk_window
+        win.first.set("4")
+        win.last.set("6")
+        win.count_up.select()
+        win.ok()
+        app.update()
+        self.assertEqual([at(b, "3", "A_Number_(PC/CC/Note)") for b in ("4", "5", "6")], ["8", "9", "10"])
+        self.assertEqual(app.bank_selector.get(), "3")
+        self.assertEqual(app.editing_button[1], "3")
+        self.assertEqual(app.bulk_said, "Button 3 copied to banks 4-6")
+
+        app.replace_commands()
+        win = app.bulk_window
+        win.channel.set("5")
+        win.new_channel.set("6")
+        with mock.patch.object(g.messagebox, "showinfo") as info:
+            win.ok()
+        app.update()
+        self.assertEqual(info.call_args.args[1], "4 commands changed.")
+        self.assertEqual(at("5", "3", "A_Channel_(PC/CC/Note/PB)"), "6")
+        app.undo_change()                       # the replace, as one step
+        self.assertEqual(at("5", "3", "A_Channel_(PC/CC/Note/PB)"), "5")
+        app.undo_change()                       # and the copy
+        self.assertEqual([at(b, "3", "A_CommandType") for b in ("4", "5", "6")], before)
+        app.load_csv(CSVS[0])               # back as it was, for the other tests
+
     def test_several_setlists(self):
         from lib.configPacker import setlists
         app = self.app
