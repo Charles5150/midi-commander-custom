@@ -14,6 +14,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))     # in_parts, beside
+from in_parts import in_parts  # noqa: E402
 from lib import webBridge as wb  # noqa: E402
 import lib.flashLayout as layout  # noqa: E402
 from lib.configCsv import read_config_csv  # noqa: E402
@@ -38,23 +40,23 @@ class BridgeTest(unittest.TestCase):
         self.assertEqual(listed, sorted(os.path.basename(p) for p in CSVS[1:]),
                          "python/templates/index.json lists every template, sorted")
 
-    def test_csv_packs_the_same_through_json(self):
-        for path in CSVS:
+    def csv_packs_the_same_through_json(self, paths):
+        for path in paths:
             with self.subTest(os.path.basename(path)):
                 sections = read_config_csv(path)
                 config, image = wb.pack(wb.csv_to_sections(read(path)))
                 self.assertEqual(config, pack_config(sections))
                 self.assertEqual(image, pack_flash_image(sections))
 
-    def test_csv_written_back_packs_the_same(self):
-        for path in CSVS:
+    def csv_written_back_packs_the_same(self, paths):
+        for path in paths:
             with self.subTest(os.path.basename(path)):
                 text = wb.sections_to_csv(wb.csv_to_sections(read(path)))
                 again = wb.csv_to_sections(text.encode("utf-8"))
                 self.assertEqual(wb.pack(again), wb.pack(wb.csv_to_sections(read(path))))
 
-    def test_slot_read_back_packs_the_same(self):
-        for path in CSVS:
+    def slot_read_back_packs_the_same(self, paths):
+        for path in paths:
             with self.subTest(os.path.basename(path)):
                 config, image = wb.pack(wb.csv_to_sections(read(path)))
                 back = wb.image_to_sections(config, image)
@@ -199,6 +201,10 @@ class SchemaTest(unittest.TestCase):
                 todo += [m + ".py" for m in re.findall(r"^\s*(?:from|import) lib\.(\w+)", f.read(), re.M)]
         self.assertEqual(needed - listed, set())
         self.assertNotIn("midiDevice.py", needed)  # mido does not run in the browser
+
+
+for _name in ("csv_packs_the_same_through_json", "csv_written_back_packs_the_same", "slot_read_back_packs_the_same"):
+    in_parts(BridgeTest, f"test_{_name}", getattr(BridgeTest, _name), CSVS)
 
 
 if __name__ == "__main__":

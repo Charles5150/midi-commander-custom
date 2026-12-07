@@ -12,6 +12,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))     # in_parts, beside
+from in_parts import in_parts  # noqa: E402
 import lib.webBridge as bridge  # noqa: E402
 from lib.cheatSheet import cheat_sheet  # noqa: E402
 from lib.configCsv import read_config_csv  # noqa: E402
@@ -30,8 +32,8 @@ def set_global(sections, label, value):
 
 
 class CheatSheetTest(unittest.TestCase):
-    def test_every_configuration_makes_one(self):
-        for path in CSVS:
+    def every_configuration_makes_one(self, paths):
+        for path in paths:
             with self.subTest(os.path.basename(path)):
                 page = cheat_sheet(read_config_csv(path))
                 self.assertTrue(page.startswith("<!doctype html>"))
@@ -110,6 +112,9 @@ class CheatSheetTest(unittest.TestCase):
                 self.assertIn("H90 on channel 2", f.read())
             r = subprocess.run([sys.executable, "Cheat_Sheet.py", "missing.csv"], cwd=ROOT, capture_output=True)
             self.assertEqual(r.returncode, 2)
+
+
+in_parts(CheatSheetTest, "test_every_configuration_makes_one", CheatSheetTest.every_configuration_makes_one, CSVS)
 
 
 if __name__ == "__main__":

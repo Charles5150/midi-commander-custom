@@ -10,6 +10,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))     # in_parts, beside
+from in_parts import in_parts  # noqa: E402
 import lib.songFile as sf  # noqa: E402
 from lib.configCsv import read_config_csv  # noqa: E402
 from lib.slotIO import pack_sections  # noqa: E402
@@ -55,9 +57,9 @@ class SongTest(unittest.TestCase):
     def setUp(self):
         self.demo = read_config_csv(DEMO)
 
-    def test_every_demo_bank_goes_back_as_it_was(self):
+    def every_demo_bank_goes_back_as_it_was(self, banks):
         before = pack_sections(self.demo)
-        for bank in range(32):
+        for bank in banks:
             with self.subTest(bank=bank):
                 loaded, _ = sf.load_song(self.demo, song(self.demo, bank), bank)
                 self.assertEqual(pack_sections(loaded), before)
@@ -177,6 +179,9 @@ class SongTest(unittest.TestCase):
                                 "-o", out], cwd=ROOT, capture_output=True, text=True)
             self.assertEqual(r.returncode, 2)
             self.assertIn("no bank here is free", r.stdout)
+
+
+in_parts(SongTest, "test_every_demo_bank_goes_back_as_it_was", SongTest.every_demo_bank_goes_back_as_it_was, range(32))
 
 
 if __name__ == "__main__":

@@ -10,6 +10,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))     # in_parts, beside
+from in_parts import in_parts  # noqa: E402
 import lib.rigWizard as rw  # noqa: E402
 from lib.configCsv import read_config_csv  # noqa: E402
 from lib.slotIO import pack_sections  # noqa: E402
@@ -92,13 +94,13 @@ class RigTest(unittest.TestCase):
         self.assertEqual(notes[0], "MainStage, on the computer: it takes the pedal's MIDI over USB, on channel 1")
 
     # Two tests, which run side by side
-    def test_every_template_as_the_main_device(self):
-        for t in rw.templates():
+    def every_template_as_the_main_device(self, templates):
+        for t in templates:
             with self.subTest(t):
                 pack_sections(rw.build_rig([part(t, "1"), part("TimeLine", "2")])[0])
 
-    def test_every_template_as_another_device(self):
-        for t in rw.templates():
+    def every_template_as_another_device(self, templates):
+        for t in templates:
             with self.subTest(t):
                 s, _ = rw.build_rig([part("HX_Stomp", "1"), part(t, "2")])
                 pack_sections(s)
@@ -125,6 +127,10 @@ class RigTest(unittest.TestCase):
             r = subprocess.run([sys.executable, "Rig.py", "Nothing:1", "-o", out], cwd=ROOT, capture_output=True, text=True)
             self.assertEqual(r.returncode, 2)
             self.assertIn("there is no template Nothing", r.stdout)
+
+
+in_parts(RigTest, "test_every_template_as_the_main_device", RigTest.every_template_as_the_main_device, rw.templates())
+in_parts(RigTest, "test_every_template_as_another_device", RigTest.every_template_as_another_device, rw.templates())
 
 
 if __name__ == "__main__":
