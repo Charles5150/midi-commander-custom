@@ -18,6 +18,9 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
+sys.path.insert(0, HERE)     # in_parts, beside
+
+from in_parts import in_parts  # noqa: E402
 
 GENERATORS = {
     "make_demo_config": "demo-all-features.csv",
@@ -67,8 +70,8 @@ class GeneratorsTest(unittest.TestCase):
                            for n in os.listdir(os.path.join(ROOT, "templates")) if n.endswith(".csv"))
         self.assertEqual(templates, sorted(p for p in GENERATORS.values() if p.startswith("templates")))
 
-    def test_committed_file_is_what_the_generator_writes(self):
-        for name, path in GENERATORS.items():
+    def committed_file_is_what_the_generator_writes(self, generators):
+        for name, path in generators:
             with self.subTest(name):
                 module = importlib.import_module(name)
                 self.assertEqual(os.path.abspath(module.OUT), os.path.join(ROOT, path))
@@ -83,6 +86,9 @@ class GeneratorsTest(unittest.TestCase):
                     self.assertTrue(read(out) == read(os.path.join(ROOT, path)),
                                     f"{path} is not what {name}.py writes: run python/{name}.py")
 
+
+in_parts(GeneratorsTest, "test_committed_file_is_what_the_generator_writes",
+         GeneratorsTest.committed_file_is_what_the_generator_writes, GENERATORS.items())
 
 if __name__ == "__main__":
     unittest.main()

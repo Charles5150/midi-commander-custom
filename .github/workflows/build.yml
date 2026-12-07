@@ -77,7 +77,7 @@ jobs:
         run: |
           python -m pytest --collect-only -q python/tests | grep '::' | awk -v i=${{ matrix.shard }} 'NR % 2 == i % 2' > shard.txt
           echo "$(wc -l < shard.txt) tests here"
-          python -m pytest -n auto -q @shard.txt
+          python -m pytest -n auto -q --durations=10 @shard.txt
 
       - name: Import check for the tools
         run: |
