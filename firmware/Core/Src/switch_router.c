@@ -469,9 +469,17 @@ static void send_ccinc(uint8_t *pRom, bool repeat){
  * by every button, so a Next and a Previous button work as a pair.
  */
 static uint8_t pc_current[16] = { [0 ... 15] = 0xFF };
+// The program before it, for PC Back: one more than the program, 0 for none
+static uint8_t pc_previous[16];
 
 void sw_note_program(uint8_t channel, uint8_t program){
-	pc_current[channel & 0x0F] = program & 0x7F;
+	channel &= 0x0F;
+	program &= 0x7F;
+	uint8_t was = pc_current[channel];
+	if(was != program){
+		pc_previous[channel] = (uint8_t)(was + 1);	// none (0xFF) becomes 0
+		pc_current[channel] = program;
+	}
 }
 
 /*
@@ -494,14 +502,17 @@ static bool pc_already_on(const uint8_t *pRom){
 
 static void send_pc_relative(const uint8_t *pRom, bool repeat){
 	uint8_t channel = midiCmd_channel(pRom[0]);	// the channel it goes out on
-	int16_t step = (pRom[1] & 0x7F) ? (pRom[1] & 0x7F) : 1;
+	int16_t step = pRom[1] & 0x7F;
 	int16_t top = pRom[3] & 0x7F;
 	bool wrap = (pRom[3] & 0x80) != 0;
 	int16_t current = (pc_current[channel] <= 127) ? pc_current[channel] : 0;
 
 	bool down = pRom[2] == PC_REL_DOWN || pRom[2] == PC_REL_DOWN_REPEAT;
 	int16_t next = current + (down ? -step : step);
-	if(wrap){
+	if(!step){	// PC Back
+		next = pc_previous[channel] - 1;
+		if(next < 0) return;	// nothing to go back to yet
+	} else if(wrap){
 		next %= top + 1;
 		if(next < 0) next += top + 1;
 	} else {
@@ -512,7 +523,7 @@ static void send_pc_relative(const uint8_t *pRom, bool repeat){
 
 	uint8_t pc[4] = { CMD_PC_NIBBLE | channel, (uint8_t)next, 0x80, 0xFF }; // no Bank Select
 	midiCmd_send_pc_command_from_rom(pc);
-	pc_current[channel] = (uint8_t)next;
+	sw_note_program(channel, (uint8_t)next);
 	display_show_program((uint8_t)next);
 }
 
@@ -2660,34 +2671,34 @@ static void run_var(const uint8_t *pRom){
 	var_value[which] = (uint8_t)now;
 }
 
-// Whether the command an If command guards goes out. A test it does not know
+// Whether the command an If command guards goes out. The tests come in pairs,
+// the odd one the opposite of the even one before it. A test it does not know
 // lets the command through, so a configuration written by newer tools still
 // plays.
 static bool if_holds(const uint8_t *pRom){
 	uint8_t test = pRom[1] & 0x7F;
 	uint8_t what = pRom[2] & 0x7F;
 	uint8_t value = pRom[3] & 0x7F;
-	switch(test){
-	case IF_BUTTON_ON:
-	case IF_BUTTON_OFF: {
-		if(what >= MIDI_NUM_SWITCHES) return false;
-		bool on = get_sw_toggle_state(&a_sw_obj[what]) != 0;
-		return (test == IF_BUTTON_ON) ? on : !on;
-	}
-	case IF_VALUE_EQ:	return sw_get_value(what) == value;
-	case IF_VALUE_NE:	return sw_get_value(what) != value;
-	case IF_VALUE_LT:	return sw_get_value(what) < value;
-	case IF_VALUE_GE:	return sw_get_value(what) >= value;
-	case IF_BANK:		return switch_current_page == value;
-	case IF_NOT_BANK:	return switch_current_page != value;
-	case IF_BANK_UP_HELD:
-	case IF_BANK_UP_RELEASED:
-		return switch_down(SW_5_GPIO_Port, SW_5_Pin) == (test == IF_BANK_UP_HELD);
-	case IF_BANK_DOWN_HELD:
-	case IF_BANK_DOWN_RELEASED:
-		return switch_down(SW_E_GPIO_Port, SW_E_Pin) == (test == IF_BANK_DOWN_HELD);
+	bool holds;
+	switch(test & ~1U){
+	case IF_BUTTON_ON:	// and IF_BUTTON_OFF
+		holds = what < MIDI_NUM_SWITCHES && get_sw_toggle_state(&a_sw_obj[what]) != 0;
+		break;
+	case IF_VALUE_EQ:	holds = sw_get_value(what) == value; break;	// and IF_VALUE_NE
+	case IF_VALUE_LT:	holds = sw_get_value(what) < value; break;	// and IF_VALUE_GE
+	case IF_BANK:		holds = switch_current_page == value; break;	// and IF_NOT_BANK
+	case IF_BANK_UP_HELD:	// and IF_BANK_UP_RELEASED
+		holds = switch_down(SW_5_GPIO_Port, SW_5_Pin);
+		break;
+	case IF_BANK_DOWN_HELD:	// and IF_BANK_DOWN_RELEASED
+		holds = switch_down(SW_E_GPIO_Port, SW_E_Pin);
+		break;
+	case IF_PROGRAM:	// and IF_NOT_PROGRAM: the program last sent on that channel
+		holds = pc_current[midiCmd_channel(what)] == value;
+		break;
 	default:		return true;
 	}
+	return holds != (test & 1);
 }
 
 /*

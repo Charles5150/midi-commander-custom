@@ -169,6 +169,8 @@ class _Words:
         if kind == "CCInc":
             return f"steps CC {number} (channel {ch}) {(mode or 'Up').split()[0].lower()}" + (" while held" if "Repeat" in mode else "")
         if kind == "PCInc":
+            if mode == "Back":
+                return "goes back to the preset it was on before"
             return f"goes to the {'previous' if (mode or 'Up').startswith('Down') else 'next'} preset"
         if kind == "Macro":
             return f"runs the {(mode or 'Short').lower()} list of button {number} in bank {on or 'this'}".replace("bank this", "this bank")

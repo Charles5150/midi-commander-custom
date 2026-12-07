@@ -220,7 +220,9 @@
 #define IF_BANK_UP_RELEASED	(9)
 #define IF_BANK_DOWN_HELD	(10)
 #define IF_BANK_DOWN_RELEASED	(11)
-#define IF_COUNT		(12)
+#define IF_PROGRAM		(12)	// byte 2 is the channel, byte 3 the program it must be on
+#define IF_NOT_PROGRAM		(13)
+#define IF_COUNT		(14)
 // Macro: same empty command type, low nibble 13. Runs another button's command
 // list in place, so a sequence wanted in many banks is stored once and called
 // with four bytes wherever it is needed. Byte 1 is the bank 0-31 (its top bit
@@ -286,6 +288,8 @@
 // meaning none) holds one of these markers. Byte 1 is the step, byte 3 the last
 // program in the range, with bit 7 set to wrap round at the ends. The REPEAT
 // markers also fire the command again while the button is held.
+// A step of 0 is PC Back (1.48): the program the channel was on before the
+// last one, which it then swaps with, so pressing it again goes forward again.
 #define PC_REL_UP			(0x81)
 #define PC_REL_DOWN			(0x82)
 #define PC_REL_UP_REPEAT	(0x83)

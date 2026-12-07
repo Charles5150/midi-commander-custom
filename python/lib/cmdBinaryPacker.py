@@ -127,6 +127,9 @@ VAR_DEFAULT_TOP = 127
 CMD_IF_MODE = 12
 IF_TESTS = ["Button on", "Button off", "Value =", "Value <>", "Value <",
             "Value >=", "Bank is", "Bank is not"]
+# On the program last sent on a channel (firmware 1.48): byte 2 the channel
+# 0-15, byte 3 the program. Codes 12 and 13, after the bank switch tests.
+IF_PROGRAM_NAMES = ["Program is", "Program is not"]
 # The first editor used these wire tests as standalone CSV modes.
 IF_BANK_SWITCH_FIELDS = {
     "Bank Up held": ("Button on", "Bank Up"),
@@ -134,7 +137,9 @@ IF_BANK_SWITCH_FIELDS = {
     "Bank Down held": ("Button on", "Bank Down"),
     "Bank Down released": ("Button off", "Bank Down"),
 }
-IF_WIRE_TESTS = IF_TESTS + list(IF_BANK_SWITCH_FIELDS)
+IF_WIRE_TESTS = IF_TESTS + list(IF_BANK_SWITCH_FIELDS) + IF_PROGRAM_NAMES
+IF_PROGRAM_TESTS = (12, 13)
+IF_TESTS = IF_TESTS + IF_PROGRAM_NAMES
 IF_BANK_SWITCH_CODES = {(mode, button.upper()): IF_WIRE_TESTS.index(name)
                         for name, (mode, button) in IF_BANK_SWITCH_FIELDS.items()}
 IF_BUTTON_TESTS = (0, 1)
@@ -574,8 +579,12 @@ def cmd_pcinc(cmd):
     Moves from the program last sent on the channel. OffValue is the step,
     Number the last program in the range (127 when empty), KeyMode the
     direction (Up/Down, with Repeat to fire again while held) and Toggle
-    wraps round at the ends instead of stopping.
+    wraps round at the ends instead of stopping. KeyMode Back goes to the
+    program the channel was on before the last one, a step of 0 (firmware
+    1.48), and pressed again forward again.
     """
+    if str(cmd.get("KeyMode_(Key)", "")).strip().upper() == "BACK":
+        return [CMD_PC_NIBBLE | channel_nibble(cmd["Channel_(PC/CC/Note/PB)"]), 0, PC_REL_UP, 0]
     step = max(1, min(127, safe_int(cmd.get("OffValue_(CC)", 1)) or 1))
     top = max(0, min(127, safe_int(cmd.get("Number_(PC/CC/Note)", ""), 127)))
     down, repeat = inc_mode(cmd)
@@ -999,7 +1008,8 @@ def cmd_var(cmd):
 def cmd_if(cmd):
     """Hold back the command right below unless the test holds.
 
-    KeyMode is the test (IF_TESTS), Number the button ("1"-"4", "A"-"D", Bank Up or Bank Down) or the
+    KeyMode is the test (IF_TESTS); for Program is / is not, Channel and
+    OnValue the channel and program last sent on it. Otherwise Number the button ("1"-"4", "A"-"D", Bank Up or Bank Down) or the
     stored value 1-8 it looks at, and OnValue what it is compared with: a value
     0-127, or the bank for the bank tests. An If under another asks for both,
     and the test is made again on the release, so a momentary command held back
@@ -1025,6 +1035,9 @@ def cmd_if(cmd):
         value = max(0, min(127, safe_int(cmd.get("OnValue_(CC/PB)", 0))))
     elif test in IF_BANK_TESTS:
         value = max(0, min(31, safe_int(cmd.get("OnValue_(CC/PB)", 0))))
+    elif test in IF_PROGRAM_TESTS:
+        what = channel_nibble(cmd.get("Channel_(PC/CC/Note/PB)", ""))
+        value = ranged_int(cmd.get("OnValue_(CC/PB)"), 0, 127, "If Program", 0)
     return [CMD_NO_CMD_NIBBLE | CMD_IF_MODE, test, what, value]
 
 

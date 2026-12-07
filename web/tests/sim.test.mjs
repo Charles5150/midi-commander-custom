@@ -2796,3 +2796,60 @@ test("the OBS template: scene buttons an exclusive group that stays lit, every L
   assert.deepEqual(press(0), ["USB b0 22 7f"], "the next bank: scene 5, CC 34");
   assert.deepEqual(press(7), ["USB b0 1c 7f"], "DESK: CC 28");
 });
+
+test("PC Back goes to the program before and forward again, If Program tests the last one, and a held button plays the solo's preset until let go (before 1.48, Back went up one)", async () => {
+  const sim = simWithDemo(await flashWith(packDemo([
+    "d.pop('LongPress_Settings', None); d.pop('DoublePress_Settings', None)",
+    "b = d['Button_Settings']",
+    "def put(button, cmds, **row):",
+    "    r = (b.Bank_Number == '0') & (b.Button_Identifier == button)",
+    "    for s in 'ABCDEFGHIJ': b.loc[r, s + '_CommandType'] = ''",
+    "    for s, (kind, fields) in zip('ABCDEFGHIJ', cmds):",
+    "        b.loc[r, s + '_CommandType'] = kind",
+    "        for k, v in fields.items(): b.loc[r, s + '_' + k] = v",
+    "    for k, v in row.items(): b.loc[r, k] = v",
+    "pc = lambda n: ('PC', {'Channel_(PC/CC/Note/PB)': '1', 'Number_(PC/CC/Note)': n})",
+    "back = ('PCInc', {'Channel_(PC/CC/Note/PB)': '1', 'KeyMode_(Key)': 'Back'})",
+    "put('1', [pc('5')])",
+    "put('2', [pc('9')])",
+    "put('3', [back])",
+    "put('4', [('If', {'KeyMode_(Key)': 'Program is', 'Channel_(PC/CC/Note/PB)': '1', 'OnValue_(CC/PB)': '9'}),",
+    "          ('CC', {'Channel_(PC/CC/Note/PB)': '1', 'Number_(PC/CC/Note)': '20', 'OnValue_(CC/PB)': '127', 'OffValue_(CC)': '128'})])",
+    // The solo: a toggle that is momentary when held, its preset while on and back when off
+    "put('A', [('CC', {'Channel_(PC/CC/Note/PB)': '1', 'Number_(PC/CC/Note)': '30', 'OnValue_(CC/PB)': '127', 'OffValue_(CC)': '0', 'Toggle_(CC/PB/Note)': 'Y'}),",
+    "          ('If', {'KeyMode_(Key)': 'Button on', 'Number_(PC/CC/Note)': 'A'}), pc('12'),",
+    "          ('If', {'KeyMode_(Key)': 'Button off', 'Number_(PC/CC/Note)': 'A'}), back],",
+    "    Momentary_Hold='Y')",
+  ].join("\n"))));
+  const seen = watch(sim);
+  const usb = () => seen.splice(0).filter((m) => m.startsWith("USB"));
+  tap(sim, 2);
+  assert.deepEqual(usb(), [], "nothing to go back to yet");
+  tap(sim, 0);
+  tap(sim, 1);
+  assert.deepEqual(usb(), ["USB c0 05", "USB c0 09"]);
+  tap(sim, 3);
+  assert.deepEqual(usb(), ["USB b0 14 7f"], "on program 9: the If lets the CC by");
+  tap(sim, 2);
+  assert.deepEqual(usb(), ["USB c0 05"], "back to 5");
+  tap(sim, 3);
+  assert.deepEqual(usb(), [], "on 5 now: held back");
+  tap(sim, 2);
+  assert.deepEqual(usb(), ["USB c0 09"], "and forward to 9 again");
+  sim.usbIn([0xc0, 2]);                     // the host moved the device to program 2
+  sim.run(100);
+  usb();
+  tap(sim, 2);
+  assert.deepEqual(usb(), ["USB c0 09"], "back from where the host left it");
+
+  sim.footswitch(4, true);                  // the solo, held
+  sim.run(900);
+  assert.deepEqual(usb(), ["USB b0 1e 7f", "USB c0 0c"], "its preset as the switch goes down");
+  sim.footswitch(4, false);
+  sim.run(600);
+  assert.deepEqual(usb(), ["USB b0 1e 00", "USB c0 09"], "let go: back to the preset it was on");
+  tap(sim, 4);
+  assert.deepEqual(usb(), ["USB b0 1e 7f", "USB c0 0c"], "a tap latches it");
+  tap(sim, 4);
+  assert.deepEqual(usb(), ["USB b0 1e 00", "USB c0 09"], "and the next one goes back");
+});

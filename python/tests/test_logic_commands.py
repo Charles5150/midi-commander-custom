@@ -142,19 +142,22 @@ class ValuesAndConditionsTest(unittest.TestCase):
         self.assertEqual(value("VAR_COUNT"), cbp.VAR_COUNT)
         tests = ("IF_BUTTON_ON", "IF_BUTTON_OFF", "IF_VALUE_EQ", "IF_VALUE_NE",
                  "IF_VALUE_LT", "IF_VALUE_GE", "IF_BANK", "IF_NOT_BANK",
-                 "IF_BANK_UP_HELD", "IF_BANK_UP_RELEASED", "IF_BANK_DOWN_HELD", "IF_BANK_DOWN_RELEASED")
+                 "IF_BANK_UP_HELD", "IF_BANK_UP_RELEASED", "IF_BANK_DOWN_HELD", "IF_BANK_DOWN_RELEASED",
+                 "IF_PROGRAM", "IF_NOT_PROGRAM")
         for i, name in enumerate(tests):
             self.assertEqual(value(name), i, name)
         self.assertEqual(value("IF_COUNT"), len(cbp.IF_WIRE_TESTS))
 
     def test_firmware_answers_every_test(self):
-        """if_holds has a case for each one, so none quietly lets a command by."""
+        """if_holds has a case for each pair, the even test, so none quietly lets
+        a command by; the odd one after it is its opposite."""
         with open(os.path.join(self.FIRMWARE, "Src", "switch_router.c")) as handle:
             source = handle.read()
         holds = source.split("static bool if_holds", 1)[1].split("\n}", 1)[0]
-        for name in ("IF_BUTTON_ON", "IF_BUTTON_OFF", "IF_VALUE_EQ", "IF_VALUE_NE",
-                     "IF_VALUE_LT", "IF_VALUE_GE", "IF_BANK", "IF_NOT_BANK",
-                     "IF_BANK_UP_HELD", "IF_BANK_UP_RELEASED", "IF_BANK_DOWN_HELD", "IF_BANK_DOWN_RELEASED"):
+        self.assertIn("switch(test & ~1U)", holds)
+        self.assertIn("return holds != (test & 1);", holds)
+        for name in ("IF_BUTTON_ON", "IF_VALUE_EQ", "IF_VALUE_LT", "IF_BANK",
+                     "IF_BANK_UP_HELD", "IF_BANK_DOWN_HELD", "IF_PROGRAM"):
             self.assertIn("case " + name + ":", holds, name)
 
     def test_value_round_trip(self):
@@ -208,6 +211,21 @@ class ValuesAndConditionsTest(unittest.TestCase):
             self.assertEqual(back["KeyMode_(Key)"], test)
             self.assertEqual(back["Number_(PC/CC/Note)"], number, test)
             self.assertEqual(back["OnValue_(CC/PB)"], value, test)
+
+    def test_if_program_round_trip(self):
+        """On the program last sent on a channel: byte 2 the channel, 3 the program."""
+        for test, channel, program, packed in (
+                ("Program is", "1", "0", [0x0C, 12, 0, 0]),
+                ("Program is not", "16", "127", [0x0C, 13, 15, 127]),
+                ("Program is", "10", "42", [0x0C, 12, 9, 42])):
+            raw = self.pack("If", **{"KeyMode_(Key)": test, "Channel_(PC/CC/Note/PB)": channel,
+                                     "OnValue_(CC/PB)": program})
+            self.assertEqual(list(raw), packed, test)
+            back = unpacker.unpack_command(raw)
+            self.assertEqual((back["KeyMode_(Key)"], back["Channel_(PC/CC/Note/PB)"], back["OnValue_(CC/PB)"]),
+                             (test, channel, program))
+        with self.assertRaises(ValueError):
+            self.pack("If", **{"KeyMode_(Key)": "Program is", "OnValue_(CC/PB)": "128"})
 
     def test_legacy_bank_switch_csv_uses_the_button_dropdown(self):
         with tempfile.NamedTemporaryFile(mode="w", suffix=".csv") as csv:

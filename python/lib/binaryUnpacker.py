@@ -67,6 +67,7 @@ from lib.cmdBinaryPacker import (
     IF_BUTTON_TESTS,
     IF_VALUE_TESTS,
     IF_BANK_TESTS,
+    IF_PROGRAM_TESTS,
     button_name,
     MMC_COMMANDS,
     MMC_LOCATE,
@@ -404,6 +405,9 @@ def unpack_command(raw: bytes, cycle_labels=None) -> dict:
             cmd["OnValue_(CC/PB)"] = str(b3 & 0x7F)
         elif test in IF_BANK_TESTS:
             cmd["OnValue_(CC/PB)"] = str(b3 & 0x7F)
+        elif test in IF_PROGRAM_TESTS:
+            cmd["Channel_(PC/CC/Note/PB)"] = str((b2 & 0x0F) + 1)
+            cmd["OnValue_(CC/PB)"] = str(b3 & 0x7F)
     elif cmd_type == CMD_NO_CMD_NIBBLE and (b0 & 0x0F) == CMD_MACRO_MODE and b3:
         cmd["CommandType"] = "Button"
         bank = b1 & 0x7F
@@ -452,11 +456,14 @@ def unpack_command(raw: bytes, cycle_labels=None) -> dict:
     elif cmd_type == CMD_PC_NIBBLE and b2 in PC_REL_MARKERS:
         cmd["CommandType"] = "PCInc"
         cmd["Channel_(PC/CC/Note/PB)"] = channel
-        cmd["OffValue_(CC)"] = str(b1 & 0x7F)
-        cmd["Number_(PC/CC/Note)"] = str(b3 & 0x7F)
-        index = PC_REL_MARKERS.index(b2)
-        cmd["KeyMode_(Key)"] = ("Down" if index & 1 else "Up") + (" Repeat" if index & 2 else "")
-        cmd["Toggle_(CC/PB/Note)"] = "Y" if b3 & 0x80 else "N"
+        if not b1 & 0x7F:
+            cmd["KeyMode_(Key)"] = "Back"  # a step of 0 (firmware 1.48)
+        else:
+            cmd["OffValue_(CC)"] = str(b1 & 0x7F)
+            cmd["Number_(PC/CC/Note)"] = str(b3 & 0x7F)
+            index = PC_REL_MARKERS.index(b2)
+            cmd["KeyMode_(Key)"] = ("Down" if index & 1 else "Up") + (" Repeat" if index & 2 else "")
+            cmd["Toggle_(CC/PB/Note)"] = "Y" if b3 & 0x80 else "N"
     elif cmd_type == CMD_PC_NIBBLE:
         cmd["CommandType"] = "PC"
         cmd["Channel_(PC/CC/Note/PB)"] = channel

@@ -169,13 +169,7 @@ int main(void)
   display_init();
 
   // Check we've got a 256kB device, in case Melo switch to a smaller device at some point
-  uint16_t flash_size = (*(uint16_t*)FLASHSIZE_BASE);
-  uint16_t min_size = 256;
-  if(flash_size < min_size) {
-	  char msg[25];
-	  snprintf(msg, sizeof(msg), "Mem %3dkb < %3dkb", flash_size, min_size);
-	  Error(msg);
-  }
+  if(*(uint16_t*)FLASHSIZE_BASE < 256) Error("FLASH < 256KB");
 
   // A page the on-pedal editor was rewriting when the power went: finish it
   flash_settings_recover();

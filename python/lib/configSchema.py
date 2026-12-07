@@ -18,7 +18,7 @@ A field is a dict:
 import lib.channelPorts as channelPorts
 from lib.cmdBinaryPacker import (
     BUTTON_ACTIONS, CHAN_OUTPUTS, EXP_TARGETS, HID_SPECIAL_KEYS, IF_BUTTONS, IF_BANK_TESTS, IF_BUTTON_TESTS,
-    IF_TESTS, IF_VALUE_TESTS, LFO_DIVISIONS, LFO_SHAPES, LISTEN_LOOKS, MACRO_LISTS, MEDIA_KEYS,
+    IF_PROGRAM_NAMES, IF_TESTS, IF_VALUE_TESTS, LFO_DIVISIONS, LFO_SHAPES, LISTEN_LOOKS, MACRO_LISTS, MEDIA_KEYS,
     MMC_COMMANDS, MMC_LOCATE_MAX, NRPN_KINDS, NRPN_MAX, OFF_FIELD, RAMP_MAX_MS, SCENE_BUTTONS, SCENE_MODES,
     SONG_MODES, SONG_POSITION_MAX, SYSEX_MODES, VAR_COUNT, VAR_DEFAULT_TOP, VAR_MODES, WAIT_BAR_MAX,
 )
@@ -47,6 +47,8 @@ TAP_MODES = ["Tap", "Clock", "Set", "Up", "Down", "Up Repeat", "Down Repeat", "R
              "Out", "Save"]
 WAIT_MODES = ["Time", "Beat", "Bar", "Count"]
 CCINC_DIRECTIONS = ["Up", "Down", "Up Repeat", "Down Repeat"]
+# PCInc's Back: the program before the last one on the channel (firmware 1.48)
+PCINC_DIRECTIONS = CCINC_DIRECTIONS + ["Back"]
 BANK_MODES = ["GoTo", "Up", "Down", "Config", "NextConfig", "Page", "Back", "Reveal", "Direct", "Lock", "GigView",
               "Setlist"]
 SETLIST_CHOICES = ["1", "2", "3", "4", "Next"]
@@ -259,9 +261,12 @@ COMMAND_SPECS = {
                          _f(MODE, "Dir", _choice(CCINC_DIRECTIONS)),
                          _f(OFF, "Step", _int(1, 127)), _f(ON, "Start", _int(0, 127)),
                          _toggle("Wrap")]},
-    "PCInc": {"fields": [_channel(), _f(MODE, "Dir", _choice(CCINC_DIRECTIONS)),
-                         _f(OFF, "Step", _int(1, 127)), _f(NUM, "Last", _int(0, 127), default="127"),
-                         _toggle("Wrap")]},
+    "PCInc": {"fields": [_channel(), _f(MODE, "Dir", _choice(PCINC_DIRECTIONS)),
+                         _f(OFF, "Step", _int(1, 127), **_when(MODE, *CCINC_DIRECTIONS)),
+                         _f(NUM, "Last", _int(0, 127), default="127", **_when(MODE, *CCINC_DIRECTIONS)),
+                         _f(TOG, "Wrap", CHECK, **_when(MODE, *CCINC_DIRECTIONS))],
+              "hint_by": MODE,
+              "hints": {"Back": "the preset the channel was on before; pressed again, forward again"}},
     "Tap": {"fields": [_f(MODE, "Action", _choice(TAP_MODES)),
                        _f(ON, "BPM", _int(30, 300), default="120", **_when(MODE, "Set")),
                        _f(ON, "Taps", _int(0, 127), default="4", **_when(MODE, "Out")),
@@ -348,7 +353,9 @@ COMMAND_SPECS = {
                       _f(NUM, "Value", _choice([str(i) for i in range(1, VAR_COUNT + 1)]), default="1",
                          **_when(MODE, *[IF_TESTS[i] for i in IF_VALUE_TESTS])),
                       _f(ON, "Is", _int(0, 127), **_when(MODE, *[IF_TESTS[i] for i in IF_VALUE_TESTS])),
-                      _f(ON, "Bank", _int(0, 31), **_when(MODE, *[IF_TESTS[i] for i in IF_BANK_TESTS]))],
+                      _f(ON, "Bank", _int(0, 31), **_when(MODE, *[IF_TESTS[i] for i in IF_BANK_TESTS])),
+                      _f(CH, "Ch", _choice(CHANNELS), **_when(MODE, *IF_PROGRAM_NAMES)),
+                      _f(ON, "Program", _int(0, 127), **_when(MODE, *IF_PROGRAM_NAMES))],
            "hint": "the command right below only goes out then; another If asks for both"},
     "Macro": {"fields": [_f(ON, "Bank", _int(0, 31)),
                          _f(NUM, "Button", _choice(SCENE_BUTTONS), default="1"),

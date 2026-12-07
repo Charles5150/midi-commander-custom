@@ -66,6 +66,19 @@ class PcIncTest(unittest.TestCase):
                 (d["KeyMode_(Key)"], d["OffValue_(CC)"], d["Number_(PC/CC/Note)"],
                  d["Toggle_(CC/PB/Note)"], d["Channel_(PC/CC/Note/PB)"]), args)
 
+    def test_back(self):
+        """Back is a step of 0 (firmware 1.48); its other fields do not count."""
+        self.assertEqual(list(self.pack("Back", "5", "100", "Y", "3")), [0xC2, 0, 0x81, 0])
+        d = unpacker.unpack_command(self.pack("Back", ch="16"))
+        self.assertEqual((d["CommandType"], d["KeyMode_(Key)"], d["Channel_(PC/CC/Note/PB)"]),
+                         ("PCInc", "Back", "16"))
+        self.assertEqual(d["OffValue_(CC)"], "")
+
+    def test_a_step_is_never_zero_otherwise(self):
+        """Only Back writes a step of 0, so no Up or Down turns into one."""
+        for direction in ("Up", "Down", "Up Repeat", "Down Repeat"):
+            self.assertEqual(self.pack(direction, step="0")[1], 1, direction)
+
     def test_not_a_toggle(self):
         """Byte 1 is the step and stays below 0x80: the button is no toggle."""
         self.assertEqual(self.pack(step="127")[1] & 0x80, 0)

@@ -29,7 +29,7 @@ sys.path.insert(0, HERE)
 from lib.cmdBinaryPacker import (  # noqa: E402
     EXP_TARGETS, LFO_DIVISIONS, LFO_SHAPES, MEDIA_KEYS, RAMP_MAX_MS,
     MMC_COMMANDS, MMC_LOCATE_MAX, SONG_MODES, SONG_POSITION_MAX,
-    VAR_MODES, VAR_COUNT, VAR_DEFAULT_TOP, IF_BUTTONS, IF_TESTS, IF_BUTTON_TESTS, IF_VALUE_TESTS, IF_BANK_TESTS,
+    VAR_MODES, VAR_COUNT, VAR_DEFAULT_TOP, IF_BUTTONS, IF_PROGRAM_NAMES, IF_TESTS, IF_BUTTON_TESTS, IF_VALUE_TESTS, IF_BANK_TESTS,
     SCENE_BUTTONS, SCENE_MODES, MACRO_LISTS, LISTEN_LOOKS, BUTTON_ACTIONS, CHAN_OUTPUTS, WAIT_BAR_MAX, NRPN_KINDS, NRPN_MAX, SYSEX_MODES, button_mode, command_type,
 )
 from lib.cheatSheet import cheat_sheet  # noqa: E402
@@ -300,7 +300,7 @@ def is_reference_csv(path):
 # --- Value sets -------------------------------------------------------------
 # Shared with the web configurator: see lib/configSchema.py
 from lib.configSchema import (  # noqa: E402
-    BANK_MODES, BANKS, BUTTON_GROUPS, CCINC_DIRECTIONS, CHANNELS, CMD_FIELDS, SETLIST_CHOICES,
+    BANK_MODES, BANKS, BUTTON_GROUPS, CCINC_DIRECTIONS, PCINC_DIRECTIONS, CHANNELS, CMD_FIELDS, SETLIST_CHOICES,
     COMMAND_TYPES, CONFIG_SLOT_NAMES, ENTER_COMMAND_TYPES, GLOBAL_FIELDS, GLOBAL_GROUPS, KEY_MODES,
     KEY_NAMES, LED_MODES, MODIFIERS, NO_COMMAND, OFF_FIELD, SHORT_COMMAND_TYPES, SLOTS, TAP_MODES, THIS_BANK,
     WAIT_MODES,
@@ -850,6 +850,8 @@ class SlotEditor:
         """A menu that changes the fields shown: keep the choice across the rebuild."""
         if cmd_type == "If" and "ifbutton" in self.widgets and mode in ("Button on", "Button off"):
             self.initial["Number_(PC/CC/Note)"] = self.widgets["ifbutton"].value()
+        if "channel" in self.widgets:
+            self.initial["Channel_(PC/CC/Note/PB)"] = self.widgets["channel"].value()
         self.initial = dict(self.initial, **{"KeyMode_(Key)": mode})
         self._rebuild(cmd_type)
 
@@ -945,15 +947,23 @@ class SlotEditor:
         elif cmd_type == "PCInc":
             self._channel()
             self._label("Dir")
-            w = Option(self.params, CCINC_DIRECTIONS, self.initial.get("KeyMode_(Key)"), width=110)
+            w = Option(self.params, PCINC_DIRECTIONS, self.initial.get("KeyMode_(Key)"), width=110,
+                       command=lambda v: self._remode("PCInc", v))
             w.pack(side="left")
             self.widgets["ccincdir"] = w
-            self._int("step", "Step", "OffValue_(CC)", 1, 127, width=50)
-            self._label("Last")
-            w = IntEntry(self.params, 0, 127, clean(self.initial.get("Number_(PC/CC/Note)")) or "127", width=50)
-            w.pack(side="left")
-            self.widgets["number"] = w
-            self._check("toggle", "Wrap", "Toggle_(CC/PB/Note)")
+            if w.get() == "Back":
+                ctk.CTkLabel(
+                    self.params,
+                    text="(the preset the channel was on before; pressed again, forward again)",
+                    text_color=MUTED,
+                ).pack(side="left", padx=8)
+            else:
+                self._int("step", "Step", "OffValue_(CC)", 1, 127, width=50)
+                self._label("Last")
+                w = IntEntry(self.params, 0, 127, clean(self.initial.get("Number_(PC/CC/Note)")) or "127", width=50)
+                w.pack(side="left")
+                self.widgets["number"] = w
+                self._check("toggle", "Wrap", "Toggle_(CC/PB/Note)")
         elif cmd_type == "Tap":
             self._label("Action")
             w = Option(self.params, TAP_MODES, self.initial.get("KeyMode_(Key)"), width=110,
@@ -1227,6 +1237,9 @@ class SlotEditor:
                 self._int("ifvalue", "Is", "OnValue_(CC/PB)", 0, 127)
             elif test in IF_BANK_TESTS:
                 self._int("ifvalue", "Bank", "OnValue_(CC/PB)", 0, 31)
+            elif w.get() in IF_PROGRAM_NAMES:
+                self._channel()
+                self._int("ifvalue", "Program", "OnValue_(CC/PB)", 0, 127)
             ctk.CTkLabel(
                 self.params,
                 text="(the command right below only goes out then; another If asks for both)",
@@ -1361,7 +1374,8 @@ class SlotEditor:
             out["OnValue_(CC/PB)"] = w["bankvalue"].value() if "bankvalue" in w else ""
         if cmd_type in ("CCInc", "PCInc"):
             out["KeyMode_(Key)"] = w["ccincdir"].value()
-            out["OffValue_(CC)"] = w["step"].value()
+            if "step" in w:
+                out["OffValue_(CC)"] = w["step"].value()
         if cmd_type == "SysEx":
             out["Number_(PC/CC/Note)"] = w["sysexindex"].value()
             mode = w["sysexmode"].value()
