@@ -50,7 +50,12 @@ jobs:
           if-no-files-found: error
 
   python:
-    name: Python tools
+    # Two machines, each running every other test
+    name: Python tools (${{ matrix.shard }}/2)
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -68,8 +73,11 @@ jobs:
           pip install -r python/requirements.txt pytest pytest-xdist lupa
 
       - name: Run tests
-        # The unittest suite, spread over the runner's cores
-        run: python -m pytest -n auto -q python/tests
+        # This machine's half of the unittest suite, spread over its cores
+        run: |
+          python -m pytest --collect-only -q python/tests | grep '::' | awk -v i=${{ matrix.shard }} 'NR % 2 == i % 2' > shard.txt
+          echo "$(wc -l < shard.txt) tests here"
+          python -m pytest -n auto -q $(cat shard.txt)
 
       - name: Import check for the tools
         run: |
@@ -107,7 +115,11 @@ jobs:
           PYTHON: python
 
   gui:
-    name: Configurator window
+    name: Configurator window (${{ matrix.shard }}/2)
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -125,8 +137,10 @@ jobs:
 
       - name: The configurator's window
         # Opened on a virtual display: every tab, and each CSV saved as loaded;
-        # a window per core, the tests shared out between them
-        run: GUI_TEST=1 xvfb-run -a python -m pytest -n auto -v python/tests/test_gui.py
+        # every other test on this machine, a window per core
+        run: |
+          python -m pytest --collect-only -q python/tests/test_gui.py | grep '::' | awk -v i=${{ matrix.shard }} 'NR % 2 == i % 2' > shard.txt
+          GUI_TEST=1 xvfb-run -a python -m pytest -n auto -v $(cat shard.txt)
 
   install:
     # What a user does on each system: the launcher sets up .venv, then the tests run in it

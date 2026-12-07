@@ -120,7 +120,7 @@ sh firmware/sim/build.sh
 PYTHON=$PWD/.venv/bin/python node --test web/tests/*.test.mjs
 ```
 
-GitHub Actions builds both firmware images and runs these tests on every push and pull request, each set in a job of its own side by side, the configurator's on a virtual display, a window per core, and on Windows, macOS and Ubuntu checks that the launcher sets up `.venv` and that, in it, the tools import, `CSV_to_Flash.py` starts and two of the test modules pass. A push that only changes the manual or the notes, `docs/` and `.md` files, runs just the check of the manual's links instead (`docs.yml`).
+GitHub Actions builds both firmware images and runs these tests on every push and pull request, side by side, the Python tests and the configurator's each split over two machines, the configurator's on a virtual display, a window per core, and on Windows, macOS and Ubuntu checks that the launcher sets up `.venv` and that, in it, the tools import, `CSV_to_Flash.py` starts and two of the test modules pass. A push that only changes the manual or the notes, `docs/` and `.md` files, runs just the check of the manual's links instead (`docs.yml`).
 
 **Before a release**, with the pedal on USB and the demo configuration (`python/demo-all-features.csv`) active, run the stress test as well. It needs nothing else, no foot and no DIN device, and takes about a minute:
 
