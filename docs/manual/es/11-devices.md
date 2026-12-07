@@ -493,7 +493,7 @@ Aportada por Johnny Marnell.
 
 ## Plantillas para programas del ordenador
 
-Cuatro plantillas para los programas que tocan en directo desde un ordenador, con la pedalera en su USB, una para los [plugins de Neural DSP](#plugins-de-neural-dsp), y otra, [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig), para el transporte de casi cualquier DAW. Se apoyan en lo que funciona sin aprender nada: un Program Change donde el programa responde a uno, y sus propios atajos de teclado, que la pedalera teclea como lo haría un teclado USB. Los atajos van a la ventana que está delante, así que en el escenario deja el programa ahí. Lo que un programa no tiene como atajo sale como un CC, para aprenderlo una vez; los pedales de expresión envían los CC 11 y 1, expresión y rueda de modulación, a los que la mayoría de instrumentos responden tal cual.
+Cuatro plantillas para los programas que tocan en directo desde un ordenador, con la pedalera en su USB, una para los [plugins de Neural DSP](#plugins-de-neural-dsp), otra para el looper [Loopy Pro](#loopy-pro), y otra, [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig), para el transporte de casi cualquier DAW. Se apoyan en lo que funciona sin aprender nada: un Program Change donde el programa responde a uno, y sus propios atajos de teclado, que la pedalera teclea como lo haría un teclado USB. Los atajos van a la ventana que está delante, así que en el escenario deja el programa ahí. Lo que un programa no tiene como atajo sale como un CC, para aprenderlo una vez; los pedales de expresión envían los CC 11 y 1, expresión y rueda de modulación, a los que la mayoría de instrumentos responden tal cual.
 
 En las tablas, Ctrl, Shift y Cmd son las teclas que la pedalera mantiene con la tecla; los modificadores del comando Key están en [Teclas del teclado](06-commands.md#teclas-del-teclado).
 
@@ -597,6 +597,44 @@ Los botones de marcadores pulsan dos botones del Mackie a la vez, como en la sup
 </details>
 
 Probada en la pedalera y en la simulada: las notas de cada pisada y de cada suelta, las dos de los botones de marcadores a la vez, y los LED encendidos y apagados por notas enviadas desde el ordenador como las envía una DAW. Todavía no probada con una DAW de verdad. La hace `python/make_mackie_control_template.py`.
+
+### Loopy Pro
+
+**`python/templates/Loopy_Pro.csv`** pone ocho clips de Loopy Pro, el looper del iPad y el Mac, bajo tus pies, con deshacer, las páginas y el reloj. Loopy solo responde a lo que le enseñó MIDI Learn, así que cada botón es un CC en el canal 1 que se asigna una vez, 127 al pisar y 0 al soltar; Loopy enciende los botones de los clips devolviéndoles sus CC.
+
+| Bancos | Botones |
+|---|---|
+| 0, `LP1` | 1–4 graban, reproducen y sobregraban los clips 1–4, CC 20–23; A–D los paran, CC 30–33, y mantenidos los borran, CC 40–43 |
+| 1, `LP2` | Lo mismo para los clips 5–8: CC 24–27, 34–37 y 44–47 |
+| 2, `CTRL` | 1 deshacer, 2 rehacer, 3 y 4 la página anterior y la siguiente, A parar todo, B tap tempo, C el metrónomo, D pausar el reloj, CC 50–57 |
+
+Un setlist mantiene los tres bancos en Bank Up y Bank Down. Los pedales envían los CC 11 y 7, para asignarlos al volumen de un clip o de un color con **Adjust Parameter** si quieres.
+
+**Enseñárselo a Loopy.** Abre **Control Settings** desde el menú principal de Loopy, o MIDI Learn, pisa el botón y elige su acción. Todas las asignaciones son un disparador **On** sin más:
+
+| CC | Acción en Loopy |
+|---|---|
+| 20–27 | **Record** en el clip 1–8, **If Clip Has Audio**: Play If Stopped/Overdub If Playing |
+| 30–37 | **Play/Stop** en el clip 1–8, Action Stop |
+| 40–47 | **Clear Clip** en el clip 1–8 |
+| 50, 51 | **Undo**, **Redo** |
+| 52, 53 | **Switch Page**, destino **Previous Page** y **Next Page**, Action Switch, que para los loops de una página y arranca los de la otra, como escenas |
+| 54 | **Play/Stop** en **All Clips**, Action Stop |
+| 55, 56, 57 | **Tap Tempo**, **Toggle Metronome**, **Toggle Clock Pause** |
+
+Pisar un clip vacío empieza a grabar, la siguiente pisada cierra el loop y lo reproduce, y luego cada pisada sobregraba o deja de sobregrabar.
+
+**Los gestos son de la pedalera.** Loopy distingue un toque de una pulsación larga o un doble toque en el mismo CC, pero entonces o dispara también el toque o, con **Defer Other Actions**, espera hasta medio segundo para saber cuál era, demasiado tarde para un looper. Así que ninguna asignación de Loopy usa aquí su pulsación larga ni su doble toque: los botones de grabar no tienen pulsación larga y envían en el momento en que bajan, y los de parar, que pueden esperar, llevan la pulsación larga de la propia pedalera: un toque para el clip al soltar y medio segundo mantenido lo borra. Las pulsaciones largas tienen las etiquetas `CL1` a `CL8`, que muestra un botón con un comando [`Reveal`](05-buttons.md#etiquetas-de-la-pulsación-larga) mientras se mantiene.
+
+**Las luces.** Loopy devuelve el CC de cada asignación por su canal con el estado de lo que controla, el de grabación o reproducción del clip en una asignación Record, activado de fábrica para la mayoría de controladores (**Feedback Enabled** en el dispositivo, dentro de Control Settings). La plantilla activa `LED_Feedback`, así que los botones de grabar, el metrónomo y la pausa se encienden o se apagan según los tiene Loopy, los cambie quien los cambie; al pisar uno su luz cambia al momento, y lo que devuelve Loopy la corrige. Los demás botones se encienden mientras los pisas.
+
+<details><summary>Por dentro</summary>
+
+`LED_Feedback` solo sigue comandos toggle, y las asignaciones de Loopy quieren una pisada momentánea. Así que cada botón con luz lleva tres comandos, como en la plantilla [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig): el `CC` momentáneo, que es el que sale; un `If` que pregunta si el valor 1 está por debajo de 0, que nunca se cumple; y detrás el mismo CC como toggle, nunca enviado, que es el que sigue el LED. Los botones de grabar tienen **Press at once** activado. Los disparadores, la respuesta y las acciones de Loopy están en [su manual](https://loopypro.com/manual/), en Controlling Loopy Pro y Actions, y sus gestos en la [nota técnica de MIDI Bindings](https://wiki.loopypro.com/Tech_Note:MIDI_Bindings). La plantilla es una configuración completa, que queda fuera de [Tu equipo](#tu-equipo-varios-aparatos-a-la-vez), que no lleva `LED_Feedback`.
+
+</details>
+
+Probada en la pedalera y en la simulada: el CC de cada botón al pisar y al soltar, los de grabar al instante, los de parar al soltar y el borrado mantenido, y los LED encendidos y apagados por CC enviados desde el ordenador como los envía Loopy. Todavía no probada con Loopy Pro de verdad. La hace `python/make_loopy_pro_template.py`.
 
 ## Pasar página y videollamadas
 

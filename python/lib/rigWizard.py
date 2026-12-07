@@ -39,8 +39,9 @@ HOSTS = {"Ableton_Live": "Ableton Live", "Cantabile": "Cantabile", "Gig_Performe
 
 # Templates that are a whole configuration for no device, not one to put in a rig;
 # a Mackie Control's notes only mean anything on channel 1, the page turner and
-# Zoom send keys, not MIDI, and OBS's CCs are OBS_Bridge.py's
-STANDALONE = {"Jam_Momentary", "Mackie_Control", "OBS", "Page_Turner", "Zoom"}
+# Zoom send keys, not MIDI, OBS's CCs are OBS_Bridge.py's, and Loopy Pro's
+# lights need LED_Feedback, a global setting the rig does not take from it
+STANDALONE = {"Jam_Momentary", "Loopy_Pro", "Mackie_Control", "OBS", "Page_Turner", "Zoom"}
 
 
 def templates(folder=TEMPLATES_DIR) -> list:

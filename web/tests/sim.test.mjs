@@ -2853,3 +2853,41 @@ test("PC Back goes to the program before and forward again, If Program tests the
   tap(sim, 4);
   assert.deepEqual(usb(), ["USB b0 1e 00", "USB c0 09"], "and the next one goes back");
 });
+
+test("the Loopy Pro template: a clip recorded on the press and lit by Loopy, stopped on a tap and cleared held", async () => {
+  const sim = simWithDemo(await flashWith(packDemo("d = read_config_csv('templates/Loopy_Pro.csv')")));
+  const seen = watch(sim);
+  const usb = () => seen.splice(0).filter((m) => m.startsWith("USB"));
+  const lit = (id) => { let l = 0; for (let i = 0; i < 20; i++) { sim.run(25); l = Math.max(l, sim.leds()[id]); } return l; };
+
+  // LP1: CC 20 the moment it goes down, 0 on the release, and the toggle behind the If never sent
+  sim.footswitch(0, true); sim.run(5);
+  assert.deepEqual(usb(), ["USB b0 14 7f"], "at once, though no long press waits");
+  sim.footswitch(0, false); sim.run(600);
+  assert.deepEqual(usb(), ["USB b0 14 00"]);
+  sim.usbIn([0xb0, 20, 127]);
+  assert.equal(lit(0), 16, "lit as Loopy reports the clip");
+  sim.usbIn([0xb0, 20, 0]);
+  assert.equal(lit(0), 0, "dark when Loopy says so");
+
+  // ST1: a tap stops clip 1 on the release; held, CL1 clears it
+  sim.footswitch(4, true); sim.run(100);
+  assert.deepEqual(usb(), [], "a tap waits for the release");
+  sim.footswitch(4, false); sim.run(100);
+  assert.deepEqual(usb(), ["USB b0 1e 7f", "USB b0 1e 00"]);
+  sim.footswitch(4, true); sim.run(700);
+  assert.deepEqual(usb(), ["USB b0 28 7f"], "held: Clear Clip on CC 40");
+  sim.footswitch(4, false); sim.run(100);
+  assert.deepEqual(usb(), ["USB b0 28 00"]);
+
+  // Bank LP2: clip 5 on CC 24; then CTRL, whose METR Loopy lights
+  tap(sim, 9); usb();
+  sim.footswitch(0, true); sim.run(5);
+  assert.deepEqual(usb(), ["USB b0 18 7f"]);
+  sim.footswitch(0, false); sim.run(600); usb();
+  tap(sim, 9); usb();
+  sim.usbIn([0xb0, 56, 127]);
+  assert.equal(lit(6), 16, "the metronome lit as Loopy has it");
+  tap(sim, 0);
+  assert.deepEqual(usb(), ["USB b0 32 7f", "USB b0 32 00"], "UNDO");
+});

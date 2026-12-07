@@ -493,7 +493,7 @@ Contributed by Johnny Marnell.
 
 ## Templates for programs on the computer
 
-Four templates for the programs that play live from a computer, with the pedal on its USB, one for [Neural DSP's plugins](#neural-dsp-plugins), and another, [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig), for the transport of nearly any DAW. They lean on what works without learning anything: a Program Change where the program answers one, and its own keyboard shortcuts, which the pedal types as a USB keyboard would. The shortcuts go to the window in front, so keep the program there on stage. What a program has no shortcut for goes out as a CC, to learn once; the expression pedals send CC 11 and CC 1, expression and the modulation wheel, which most instruments answer as they are.
+Four templates for the programs that play live from a computer, with the pedal on its USB, one for [Neural DSP's plugins](#neural-dsp-plugins), one for the [Loopy Pro](#loopy-pro) looper, and another, [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig), for the transport of nearly any DAW. They lean on what works without learning anything: a Program Change where the program answers one, and its own keyboard shortcuts, which the pedal types as a USB keyboard would. The shortcuts go to the window in front, so keep the program there on stage. What a program has no shortcut for goes out as a CC, to learn once; the expression pedals send CC 11 and CC 1, expression and the modulation wheel, which most instruments answer as they are.
 
 In the tables, Ctrl, Shift and Cmd are the keys the pedal holds with the key; the Key command's modifiers are listed in [Keyboard keys](06-commands.md#keyboard-keys).
 
@@ -597,6 +597,44 @@ The marker buttons press two Mackie buttons at once, as on the surface: Marker h
 </details>
 
 Tried on the pedal and the simulated pedal: the notes of each press and release, the two of the marker buttons together, and the LEDs lit and darkened by notes sent from the computer as a DAW sends them. Not yet tried with a DAW itself. Made by `python/make_mackie_control_template.py`.
+
+### Loopy Pro
+
+**`python/templates/Loopy_Pro.csv`** puts eight clips of Loopy Pro, the iPad and Mac looper, under your feet, with undo, the pages and the clock. Loopy answers only what MIDI Learn taught it, so each button is a CC on channel 1 to bind once, 127 on the press and 0 on the release; Loopy lights the clip buttons by sending their CCs back.
+
+| Banks | Buttons |
+|---|---|
+| 0, `LP1` | 1–4 record, play and overdub clips 1–4, CC 20–23; A–D stop them, CC 30–33, and held clear them, CC 40–43 |
+| 1, `LP2` | The same for clips 5–8: CC 24–27, 34–37 and 44–47 |
+| 2, `CTRL` | 1 undo, 2 redo, 3 and 4 the previous and next page, A stop all, B tap tempo, C the metronome, D pause the clock, CC 50–57 |
+
+A setlist keeps the three banks on Bank Up and Bank Down. The pedals send CC 11 and CC 7, to bind to a clip's or a colour's volume with **Adjust Parameter** if you like.
+
+**Teaching Loopy.** Open **Control Settings** from Loopy's main menu, or MIDI Learn, press the button and choose its action. Every binding is a plain **On** trigger:
+
+| CC | Action in Loopy |
+|---|---|
+| 20–27 | **Record** on clip 1–8, **If Clip Has Audio**: Play If Stopped/Overdub If Playing |
+| 30–37 | **Play/Stop** on clip 1–8, Action Stop |
+| 40–47 | **Clear Clip** on clip 1–8 |
+| 50, 51 | **Undo**, **Redo** |
+| 52, 53 | **Switch Page**, target **Previous Page** and **Next Page**, Action Switch, which stops one page's loops and starts the other's, as scenes |
+| 54 | **Play/Stop** on **All Clips**, Action Stop |
+| 55, 56, 57 | **Tap Tempo**, **Toggle Metronome**, **Toggle Clock Pause** |
+
+A tap on an empty clip starts recording, the next one closes the loop and plays it, then each tap overdubs or stops overdubbing.
+
+**The gestures are the pedal's.** Loopy can tell a tap from a hold or a double tap on the same CC, but then it either fires the tap as well or, with **Defer Other Actions**, waits up to half a second to know which it was, too late for a looper. So no Loopy binding here uses its hold or double tap: the record buttons have no long press and send the moment they go down, and the stop buttons, which can wait, have the pedal's own long press, a tap stopping the clip on the release and a hold of half a second clearing it. The long presses are labelled `CL1` to `CL8`, which a button with a [`Reveal`](05-buttons.md#labels-for-the-long-press) command shows while held.
+
+**The lights.** Loopy sends each binding's CC back on its channel with the state of what it controls, the clip's recording or playing state for a Record binding, on by default for most controllers (**Feedback Enabled** under the device in Control Settings). The template turns on `LED_Feedback`, so the record buttons, the metronome and the pause are lit or dark as Loopy has them, whatever changed them; a press turns its light over at once, and what Loopy sends back puts it right. The other buttons light while pressed.
+
+<details><summary>Under the hood</summary>
+
+`LED_Feedback` only follows toggle commands, and Loopy's bindings want a momentary press. So each lit button holds three commands, as in the [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig) template: the momentary `CC`, which goes out; an `If` testing value 1 below 0, which never holds; and behind it the same CC as a toggle, never sent, which the LED follows. The record buttons have **Press at once** on. Loopy's triggers, feedback and actions are in [its manual](https://loopypro.com/manual/), under Controlling Loopy Pro and Actions, and its gestures in the [MIDI Bindings tech note](https://wiki.loopypro.com/Tech_Note:MIDI_Bindings). The template is a whole configuration, kept out of [Your rig](#your-rig-several-devices-at-once), which does not carry `LED_Feedback`.
+
+</details>
+
+Tried on the pedal and the simulated pedal: each button's CC on the press and release, the record buttons at once, the stop buttons on the release and the clear held, and the LEDs lit and darkened by CCs sent from the computer as Loopy sends them. Not yet tried with Loopy Pro itself. Made by `python/make_loopy_pro_template.py`.
 
 ## Turning pages and video calls
 

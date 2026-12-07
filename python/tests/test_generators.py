@@ -40,6 +40,7 @@ GENERATORS = {
     "make_cantabile_template": os.path.join("templates", "Cantabile.csv"),
     "make_ableton_live_template": os.path.join("templates", "Ableton_Live.csv"),
     "make_neural_dsp_template": os.path.join("templates", "Neural_DSP.csv"),
+    "make_loopy_pro_template": os.path.join("templates", "Loopy_Pro.csv"),
     "make_enzo_x_template": os.path.join("templates", "Enzo_X.csv"),
     "make_lvx_template": os.path.join("templates", "LVX.csv"),
     "make_mercuryx_template": os.path.join("templates", "MercuryX.csv"),
