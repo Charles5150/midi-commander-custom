@@ -32,6 +32,10 @@ uint8_t leds_get(uint8_t led);				// level shown, flash included; 0 for an unkno
 // LEDs (bit per id) shown at the active level regardless of their own level,
 // for the tap LED's beat flash. Their own level returns once the bit clears.
 void leds_set_flash(uint16_t mask);
+// Over everything else, flash too: with LEDS_ONLY set, the LEDs in the mask
+// lit and every other dark; 0 gives them back (the amp's tuner, display.c)
+#define LEDS_ONLY			(0x8000U)
+void leds_set_only(uint16_t mask);
 
 uint8_t leds_level_active(void);			// configured "on" level
 uint8_t leds_level_rest(void);				// configured "lit at rest" level

@@ -5,7 +5,7 @@ asks it for the rig name and for the state of its eight effect modules. This
 answers those questions, in the amp's own System Exclusive dialect, and lets
 you change the rig or switch a module on and off to see the pedal follow: the
 rig name on its display, the modules on the LEDs of the buttons that send them,
-and its tuner full screen while the amp's is up.
+and its tuner full screen and on the LEDs while the amp's is up.
 
     python3 Kemper_Sim.py
 

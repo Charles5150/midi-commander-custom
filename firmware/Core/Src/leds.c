@@ -36,6 +36,7 @@ static const led_pin_t led_pins[LEDS_COUNT] = {
 static volatile uint8_t led_level[LEDS_COUNT];
 static volatile uint8_t pwm_counter = 0;
 static volatile uint16_t flash_mask = 0;	// LEDs shown at the active level for now
+static volatile uint16_t only_mask = 0;		// LEDS_ONLY set: these lit, every other dark
 static uint8_t level_active = LEDS_LEVELS;
 static uint8_t level_rest = LEDS_LEVELS;
 
@@ -55,13 +56,23 @@ void leds_set(uint8_t led, uint8_t level){
 	led_level[led] = (level > LEDS_LEVELS) ? LEDS_LEVELS : level;
 }
 
+// What an LED shows: lit by the flash, or by leds_set_only over everything
+static uint8_t level_shown(uint8_t led, uint16_t flash, uint16_t only){
+	if(only) flash = only;
+	return ((flash >> led) & 1) ? level_active : only ? 0 : led_level[led];
+}
+
 uint8_t leds_get(uint8_t led){
 	if(led >= LEDS_COUNT) return 0;
-	return ((flash_mask >> led) & 1) ? level_active : led_level[led];
+	return level_shown(led, flash_mask, only_mask);
 }
 
 void leds_set_flash(uint16_t mask){
 	flash_mask = mask;
+}
+
+void leds_set_only(uint16_t mask){
+	only_mask = mask;
 }
 
 void leds_set_all(uint8_t level){
@@ -97,9 +108,9 @@ void TIM2_IRQHandler(void){
 
 	// Per port: pins to drive low (LED on) and high (LED off)
 	uint32_t a_on = 0, a_off = 0, b_on = 0, b_off = 0, c_on = 0, c_off = 0;
-	uint16_t flash = flash_mask;
+	uint16_t flash = flash_mask, only = only_mask;
 	for(uint8_t i=0; i<LEDS_COUNT; i++){
-		uint8_t level = ((flash >> i) & 1) ? level_active : led_level[i];
+		uint8_t level = level_shown(i, flash, only);
 		uint8_t on = level > counter;
 		GPIO_TypeDef *port = led_pins[i].port;
 		uint32_t pin = led_pins[i].pin;

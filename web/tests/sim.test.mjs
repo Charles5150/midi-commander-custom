@@ -1155,6 +1155,40 @@ test("with Kemper_Mode, the amp's tuner takes the screen while it is up", async 
   assert.ok(infoLineIs(sim, "1/10>S01"), "an amp that stops answering takes its tuner away");
 });
 
+test("with Kemper_Mode, the button LEDs show the amp's tuner too", async () => {
+  const sim = simWithDemo(await flashWith(packDemo("g = d['Global_Settings']\ng.loc[g.Label == 'Kemper_Mode', 'Value'] = 'Y'")));
+  sim.run(10000);
+  const kemper = (page, param, value) => { sim.usbIn(kemperParam(page, param, value)); sim.run(60); };
+  // The eight button LEDs lit, as a string: 1 2 3 4 / A B C D
+  const shown = () => { const l = sim.leds(); return [0, 1, 2, 3].map((i) => (l[i] ? "1" : "0")).join("") + "/" + [4, 5, 6, 7].map((i) => (l[i] ? "1" : "0")).join(""); };
+  sim.usbIn([0xb0, 30, 127]);               // something lit before, by the computer or a press
+  const before = Array.from(sim.leds());
+
+  kemper(0x7f, 0x7e, 1);                    // the tuner opens: no note yet, all dark
+  assert.equal(shown(), "0000/0000");
+  assert.deepEqual(Array.from(sim.leds()).slice(8), [0, 0], "the bank switches dark too");
+  kemper(0x7d, 0x54, 57);                   // an A
+  kemper(0x7c, 0x0f, 8192 - 3000);          // far flat: 1 and A
+  assert.equal(shown(), "1000/1000");
+  kemper(0x7c, 0x0f, 8192 - 1000);          // a little flat: 2 and B
+  assert.equal(shown(), "0100/0100");
+  kemper(0x7c, 0x0f, 8192 + 100);           // in tune: all eight
+  assert.equal(shown(), "1111/1111");
+  kemper(0x7c, 0x0f, 8192 + 1000);          // a little sharp: 3 and C
+  assert.equal(shown(), "0010/0010");
+  kemper(0x7c, 0x0f, 16383);                // far sharp: 4 and D
+  assert.equal(shown(), "0001/0001");
+
+  kemper(0x7f, 0x7e, 0);                    // closed: the LEDs as they were
+  assert.deepEqual(Array.from(sim.leds()), before);
+
+  kemper(0x7d, 0x54, 64);                   // open again, then the amp goes quiet
+  kemper(0x7c, 0x0f, 8192);
+  assert.equal(shown(), "1111/1111");
+  sim.run(3500);
+  assert.deepEqual(Array.from(sim.leds()), before, "an amp that stops answering gives the LEDs back");
+});
+
 // The GT-1000 answering a question: DT1 with the address as four 7 bit bytes
 function gtData(address, data) {
   const body = [(address >> 24) & 0x7f, (address >> 16) & 0x7f, (address >> 8) & 0x7f, address & 0x7f, ...data];

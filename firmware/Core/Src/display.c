@@ -47,6 +47,9 @@
  * With Kemper_Mode on, the amp's tuner takes the whole screen while it is up:
  * the note twice the size of the large font, and a scale under it with a
  * needle, which is drawn solid and with the note boxed in once it is in tune.
+ * The eight button LEDs show it too, to be read from further away (1.50): a
+ * column of two, the outer ones for far off and the inner ones for close,
+ * flat to the left and sharp to the right, and all eight once in tune.
  */
 #include "main.h"
 #include "flash_midi_settings.h"
@@ -58,6 +61,7 @@
 #include <stdio.h>
 #include "ssd1306.h"
 #include "tempo.h"
+#include "leds.h"
 #include "sleep.h"
 #include "midi_cmds.h"
 
@@ -1437,6 +1441,7 @@ void display_tuner(bool on){
 	tuner_note = TUNER_NO_NOTE;	// until the amp hears one
 	tuner_deviance = TUNER_CENTRE;
 	tuner_dirty = 1;
+	leds_set_only(on ? LEDS_ONLY : 0);	// dark until a note; then the LEDs, as they were
 	if(!on) refresh_pending = 1;	// the bank screen, as it was
 }
 
@@ -1469,6 +1474,16 @@ static void draw_tuner(void){
 	uint8_t note = tuner_note;
 	int32_t off = (int32_t)tuner_deviance - TUNER_CENTRE;
 	bool in_tune = note != TUNER_NO_NOTE && off <= TUNER_IN_TUNE && off >= -TUNER_IN_TUNE;
+
+	// The LEDs: a column, 1 and A to the far left (flat) to 4 and D to the
+	// far right (sharp), the inner two within half the scale; all when in tune
+	uint16_t lit = 0;
+	if(in_tune) lit = 0xFF;
+	else if(note != TUNER_NO_NOTE){
+		uint8_t col = (off < 0) ? (off < -TUNER_FULL / 2 ? 0 : 1) : (off > TUNER_FULL / 2 ? 3 : 2);
+		lit = (uint16_t)(0x11U << col);
+	}
+	leds_set_only(LEDS_ONLY | lit);
 
 	ssd1306_Fill(Black);
 
