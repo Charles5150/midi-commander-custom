@@ -386,6 +386,15 @@
 #define SETTING_DIN_OUT		(1)
 #define SETTING_USB_OUT		(2)
 #define SETTING_LEDS		(3)
+// Thru Channel and Transpose (1.54): what the USB thru passes on goes out on
+// byte 2's channel, 1-16, and its notes moved by byte 2 - 64 semitones, set or
+// (Transpose By) added to what it is, -48 to 48. SETTING_CONFIGURED: as they
+// come in. A note's Note Off goes where its Note On went.
+#define SETTING_THRU_CHANNEL	(4)
+#define SETTING_TRANSPOSE	(5)
+#define SETTING_TRANSPOSE_BY	(6)
+#define SETTING_TRANSPOSE_ZERO	(64)
+#define SETTING_TRANSPOSE_MAX	(48)
 #define SETTING_CONFIGURED	(0x7F)
 #define CONFIG_NEXT		(0x80)
 #define CMD_SCENE_NIBBLE	(0xA0)	// Scene: byte1 = buttons affected (bit 0 = button 1 .. bit 7 = D), byte2 = wanted states

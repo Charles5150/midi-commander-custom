@@ -1132,9 +1132,39 @@ class SettingTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.pack("Setting", **cols)
 
+    def test_thru_channel_and_transpose(self):
+        """Thru Channel 1-16; Transpose and Transpose By as semitones + 64 (#227, firmware 1.54)."""
+        self.assertEqual(list(self.pack("Setting", mode="Thru Channel", on="2")), [0x4C, 4, 2, 0])
+        self.assertEqual(list(self.pack("Setting", mode="thru channel", on="16", toggle="Y")), [0x4C, 0x84, 16, 0])
+        self.assertEqual(list(self.pack("Setting", mode="Thru Channel", on="Configured")), [0x4C, 4, 0x7F, 0])
+        self.assertEqual(list(self.pack("Setting", mode="Transpose", on="-12")), [0x4C, 5, 52, 0])
+        self.assertEqual(list(self.pack("Setting", mode="Transpose", on="+48")), [0x4C, 5, 112, 0])
+        self.assertEqual(list(self.pack("Setting", mode="Transpose By", on="12")), [0x4C, 6, 76, 0])
+        self.assertEqual(list(self.pack("Setting", mode="TransposeBy", on="-1")), [0x4C, 6, 63, 0])
+        self.assertEqual(list(self.pack("Setting", mode="Transpose", on="Configured")), [0x4C, 5, 0x7F, 0])
+        for mode, on, toggle in (("Thru Channel", "1", "N"), ("Thru Channel", "Configured", "Y"),
+                                 ("Transpose", "0", "N"), ("Transpose", "-48", "Y"), ("Transpose By", "7", "N")):
+            d = unpacker.unpack_command(self.pack("Setting", mode=mode, on=on, toggle=toggle))
+            self.assertEqual((d["KeyMode_(Key)"], d["OnValue_(CC/PB)"], d["Toggle_(CC/PB/Note)"]), (mode, on, toggle))
+        for mode, on in (("Thru Channel", "0"), ("Thru Channel", "17"), ("Thru Channel", "On"),
+                         ("Transpose", "49"), ("Transpose By", "-49"), ("Transpose", ""), ("Transpose", "On")):
+            with self.assertRaises(ValueError):
+                self.pack("Setting", mode=mode, on=on)
+
+    def test_sentences(self):
+        from lib.buttonWords import describe
+        words = lambda mode, on: describe({"A_CommandType": "Setting", "A_KeyMode_(Key)": mode, "A_OnValue_(CC/PB)": on})
+        self.assertIn("sends the USB thru on channel 3", words("Thru Channel", "3"))
+        self.assertIn("moves the USB thru's notes -12 semitones", words("Transpose", "-12"))
+        self.assertIn("plays the USB thru's notes untransposed", words("Transpose", "0"))
+        self.assertIn("moves the USB thru's notes +1 semitones more", words("Transpose By", "1"))
+        self.assertIn("puts Transpose back as configured", words("Transpose", "Configured"))
+
     def test_firmware_agrees(self):
         with open(os.path.join(os.path.dirname(HERE), "..", "firmware", "Core", "Inc", "midi_defines.h")) as f:
             defines = f.read()
+        self.assertRegex(defines, rf"#define\s+SETTING_TRANSPOSE_ZERO\s+\({cbp.SETTING_TRANSPOSE_ZERO}\)")
+        self.assertRegex(defines, rf"#define\s+SETTING_TRANSPOSE_MAX\s+\({cbp.SETTING_TRANSPOSE_MAX}\)")
         self.assertRegex(defines, rf"#define\s+BANK_MODE_SETTING\s+\({cbp.BANK_MODE_SETTING}\)")
         self.assertRegex(defines, rf"#define\s+SETTING_CONFIGURED\s+\(0x{cbp.SETTING_CONFIGURED:02X}\)")
         for i, kind in enumerate(cbp.SETTING_KINDS):

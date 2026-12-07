@@ -870,7 +870,8 @@ static const uint8_t *exp_label(const uint8_t *cmd){
 
 /*
  * Setting (1.52): the USB thru, an output or the LEDs' brightness changed live,
- * and the display says how it is now, "DIN OFF". A toggling one puts the
+ * and the display says how it is now, "DIN OFF". From 1.54 also the thru's
+ * channel and transposition, "THRU CH2", "TRANS +12". A toggling one puts the
  * configured way back when switched off.
  */
 static void run_setting(const uint8_t *pRom, uint8_t toggleState){
@@ -883,6 +884,16 @@ static void run_setting(const uint8_t *pRom, uint8_t toggleState){
 		update_leds_on_bank_change();	// the levels of the LEDs lit already
 	}
 	else if(which < SETTING_LEDS) snprintf(msg, sizeof(msg), "%s %s", names[which], midiCmd_setting(which, value) ? "ON" : "OFF");
+	else if(which == SETTING_THRU_CHANNEL){
+		uint8_t ch = midiCmd_setting(which, value);
+		if(ch) snprintf(msg, sizeof(msg), "THRU CH%u", ch);
+		else strcpy(msg, "THRU CH -");
+	}
+	else if(which <= SETTING_TRANSPOSE_BY){
+		midiCmd_setting(which, value);
+		int8_t t = midiCmd_transpose();	// no %+d in this printf
+		snprintf(msg, sizeof(msg), "TRANS %c%d", t > 0 ? '+' : ' ', t);
+	}
 	else return;
 	display_show_message(msg);
 }

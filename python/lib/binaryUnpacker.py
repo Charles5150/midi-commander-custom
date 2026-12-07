@@ -39,6 +39,9 @@ from lib.cmdBinaryPacker import (
     SETTING_CONFIGURED_NAME,
     SETTING_KINDS,
     SETTING_LEDS,
+    SETTING_THRU_CHANNEL,
+    SETTING_TRANSPOSE,
+    SETTING_TRANSPOSE_ZERO,
     CMD_WAIT_MODE,
     CMD_RAMP_MODE,
     CMD_CYCLE_MODE,
@@ -580,7 +583,9 @@ def unpack_command(raw: bytes, cycle_labels=None) -> dict:
         which = b1 & 0x7F
         cmd["KeyMode_(Key)"] = SETTING_KINDS[which] if which < len(SETTING_KINDS) else SETTING_KINDS[0]
         cmd["OnValue_(CC/PB)"] = (SETTING_CONFIGURED_NAME if b2 == SETTING_CONFIGURED
-                                  else str(b2) if which == SETTING_LEDS else "On" if b2 else "Off")
+                                  else str(b2 - SETTING_TRANSPOSE_ZERO) if which >= SETTING_TRANSPOSE
+                                  else str(b2) if which in (SETTING_LEDS, SETTING_THRU_CHANNEL)
+                                  else "On" if b2 else "Off")
         cmd["Toggle_(CC/PB/Note)"] = "Y" if b1 & 0x80 else "N"
     elif cmd_type == CMD_BANK_NIBBLE:
         cmd["CommandType"] = "Bank"

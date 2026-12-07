@@ -205,6 +205,17 @@ class _Words:
                 return f"puts {what} back as configured"
             if what == "LEDs":
                 return f"sets the LEDs to {on or '?'} %"
+            if what == "Thru Channel":
+                return f"sends the USB thru on channel {on or '?'}"
+            if what.startswith("Transpose"):
+                try:
+                    n = int(on)
+                except ValueError:
+                    n = None
+                amount = "?" if n is None else f"{n:+d}" if n else "0"
+                if what == "Transpose By":
+                    return f"moves the USB thru's notes {amount} semitones more"
+                return f"moves the USB thru's notes {amount} semitones" if n else "plays the USB thru's notes untransposed"
             name = {"USB Thru": "the USB thru", "DIN Out": "the DIN output", "USB Out": "the USB output"}.get(what, what)
             return f"turns {name} {(on or 'On').lower()}"
         if kind == "Seq":

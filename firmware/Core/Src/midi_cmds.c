@@ -249,6 +249,16 @@ uint8_t midiCmd_outputs_off(void){
  */
 static uint8_t outputs_muted = 0;	// CHAN_NO_USB | CHAN_NO_DIN
 static uint8_t live_thru = SETTING_CONFIGURED;
+static uint8_t thru_channel = 0;	// 1-16, 0 as it comes (1.54)
+static int8_t transpose = 0;
+
+uint8_t midiCmd_thru_channel(void){
+	return thru_channel;
+}
+
+int8_t midiCmd_transpose(void){
+	return transpose;
+}
 
 static uint8_t outputs_closed(void){
 	return outputs_off | outputs_muted;
@@ -268,6 +278,21 @@ uint8_t midiCmd_setting(uint8_t which, uint8_t value){
 	if(which == SETTING_USB_THRU){
 		live_thru = value;
 		return midiCmd_thru_on();
+	}
+	if(which == SETTING_THRU_CHANNEL){
+		thru_channel = (value >= 1 && value <= 16) ? value : 0;
+		return thru_channel;
+	}
+	if(which >= SETTING_TRANSPOSE){
+		int16_t t = 0;
+		if(value != SETTING_CONFIGURED){
+			t = (int16_t)value - SETTING_TRANSPOSE_ZERO;
+			if(which == SETTING_TRANSPOSE_BY) t += transpose;
+		}
+		if(t > SETTING_TRANSPOSE_MAX) t = SETTING_TRANSPOSE_MAX;
+		if(t < -SETTING_TRANSPOSE_MAX) t = -SETTING_TRANSPOSE_MAX;
+		transpose = (int8_t)t;
+		return 0;
 	}
 	uint8_t bit = (which == SETTING_DIN_OUT) ? CHAN_NO_DIN : CHAN_NO_USB;
 	if(value == 0) outputs_muted |= bit;

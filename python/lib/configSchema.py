@@ -388,9 +388,15 @@ COMMAND_SPECS = {
                            _f(ON, "To", _choice(SETTING_STATES), **_when(MODE, *SETTING_KINDS[:3])),
                            _f(ON, "%", {"kind": "combo", "options": ["10", "25", "50", "100", SETTING_CONFIGURED_NAME]},
                               default="25", **_when(MODE, SETTING_KINDS[3])),
+                           _f(ON, "Channel", {"kind": "combo", "options": [str(c) for c in range(1, 17)]
+                                              + [SETTING_CONFIGURED_NAME]},
+                              default="1", **_when(MODE, SETTING_KINDS[4])),
+                           _f(ON, "Semitones", {"kind": "combo", "options": ["-12", "12", "0", SETTING_CONFIGURED_NAME]},
+                              default="12", **_when(MODE, *SETTING_KINDS[5:])),
                            _toggle()],
                 "hint": "live, until power off; Out Off mutes what the pedal sends there. "
-                        "A toggle puts the configured way back when off (firmware 1.52)"},
+                        "A toggle puts the configured way back when off (firmware 1.52). "
+                        "Thru Channel and Transpose change what the USB thru passes on (firmware 1.54)"},
     "Exp": {"fields": [_f(ON, "Pedal", _choice(["1", "2"])), _f(MODE, "To", _choice(EXP_TARGETS)),
                        _f(NUM, "CC#", _int(0, 127), **_when(MODE, "CC")),
                        _f(CH, "Ch", _choice(["Own"] + CHANNELS, blank="Own"), **_when(MODE, "CC")),

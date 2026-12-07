@@ -30,7 +30,7 @@ from lib.cmdBinaryPacker import (  # noqa: E402
     EXP_TARGETS, LFO_DIVISIONS, LFO_SHAPES, MEDIA_KEYS, RAMP_MAX_MS,
     MMC_COMMANDS, MMC_LOCATE_MAX, SONG_MODES, SONG_POSITION_MAX,
     VAR_MODES, VAR_USE, VAR_USE_INTO, VAR_USE_ZERO, VAR_COUNT, VAR_DEFAULT_TOP, IF_BUTTONS, IF_PROGRAM_NAMES, IF_TESTS, IF_BUTTON_TESTS, IF_VALUE_TESTS, IF_BANK_TESTS,
-    SETTING_CONFIGURED_NAME, SETTING_KINDS, SETTING_STATES,
+    SETTING_CONFIGURED_NAME, SETTING_KINDS, SETTING_LEDS, SETTING_STATES, SETTING_THRU_CHANNEL, SETTING_TRANSPOSE,
     SCENE_BUTTONS, SCENE_MODES, MACRO_LISTS, LISTEN_LOOKS, BUTTON_ACTIONS, BUTTON_STATE_ACTIONS, BUTTON_STATE_MAX, CHAN_OUTPUTS, WAIT_BAR_MAX, NRPN_KINDS, NRPN_MAX, SYSEX_MODES, button_mode, command_type,
 )
 from lib.cheatSheet import cheat_sheet  # noqa: E402
@@ -859,6 +859,8 @@ class SlotEditor:
             if (mode == VAR_MODES[VAR_USE]) != (clean(self.initial.get("KeyMode_(Key)")) == VAR_MODES[VAR_USE]):
                 self.initial["OnValue_(CC/PB)"] = ""
                 self.initial["OffValue_(CC)"] = ""
+        if cmd_type == "Setting" and mode != clean(self.initial.get("KeyMode_(Key)")):
+            self.initial["OnValue_(CC/PB)"] = ""  # each setting takes values of its own
         self.initial = dict(self.initial, **{"KeyMode_(Key)": mode})
         self._rebuild(cmd_type)
 
@@ -1337,10 +1339,19 @@ class SlotEditor:
             w.pack(side="left")
             self.widgets["settingkind"] = w
             value = clean(self.initial.get("OnValue_(CC/PB)"))
-            if w.get() == SETTING_KINDS[-1]:
+            kind = SETTING_KINDS.index(w.get()) if w.get() in SETTING_KINDS else 0
+            if kind == SETTING_LEDS:
                 self._label("%")
                 v = Combo(self.params, ["10", "25", "50", "100", SETTING_CONFIGURED_NAME],
                           value if value and value not in SETTING_STATES[:2] else "25", width=110)
+            elif kind == SETTING_THRU_CHANNEL:
+                self._label("Channel")
+                v = Combo(self.params, [str(c) for c in range(1, 17)] + [SETTING_CONFIGURED_NAME],
+                          value if value and value not in SETTING_STATES[:2] else "1", width=110)
+            elif kind >= SETTING_TRANSPOSE:
+                self._label("Semitones")
+                v = Combo(self.params, ["-12", "12", "0", SETTING_CONFIGURED_NAME],
+                          value if value and value not in SETTING_STATES[:2] else "12", width=110)
             else:
                 self._label("To")
                 v = Option(self.params, SETTING_STATES, value if value in SETTING_STATES else "On", width=100)

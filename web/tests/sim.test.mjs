@@ -870,6 +870,53 @@ test("Setting commands change the USB thru, mute an output and dim the LEDs live
   assert.equal(level(0), 16, "switched off: the configured brightness");
 });
 
+test("Setting commands send the USB thru on another channel and transpose its notes, a note's off where its on went (before 1.54, there were none)", async () => {
+  // HOME: 1 puts the thru on channel 3 as a toggle, 2 transposes it 12 up
+  // more, 3 12 down more, 4 puts the transposition back as configured
+  const sim = simWithDemo(await flashWith(packDemo([
+    "d.pop('LongPress_Settings')",
+    "g = d['Global_Settings']",
+    "g.loc[g.Label == 'USB_MIDI_Thru', 'Value'] = 'Y'",
+    "b = d['Button_Settings']",
+    "cols = [c for c in b.columns if c[:2] in [x + '_' for x in 'ABCDEFGHIJ']]",
+    "for sw, cmd in (('1', ['Setting', 'Thru Channel', '3', 'Y']), ('2', ['Setting', 'Transpose By', '12', 'N']),",
+    "                ('3', ['Setting', 'Transpose By', '-12', 'N']), ('4', ['Setting', 'Transpose', 'Configured', 'N'])):",
+    "    row = (b.Bank_Number == '0') & (b.Button_Identifier == sw)",
+    "    for c in cols: b.loc[row, c] = ''",
+    "    b.loc[row, ['A_CommandType', 'A_KeyMode_(Key)', 'A_OnValue_(CC/PB)', 'A_Toggle_(CC/PB/Note)']] = cmd",
+  ].join("\n"))));
+  const seen = watch(sim);
+  const press = (id) => { seen.length = 0; tap(sim, id); return seen.slice(); };
+  const thru = (bytes) => { seen.length = 0; sim.usbIn(bytes); sim.run(30); return seen.slice(); };
+
+  assert.deepEqual(thru([0x90, 60, 100]), ["DIN 90 3c 64"], "as it comes");
+  assert.deepEqual(press(0), [], "a Setting sends nothing");
+  assert.deepEqual(thru([0x90, 62, 100]), ["DIN 92 3e 64"], "on channel 3");
+  assert.deepEqual(thru([0xb0, 7, 99]), ["DIN b2 07 63"], "every channel message");
+  assert.deepEqual(thru([0xe0, 0, 80]), ["DIN e2 00 50"]);
+  press(1);
+  assert.deepEqual(thru([0x90, 64, 100]), ["DIN 92 4c 64"], "12 up");
+  assert.deepEqual(thru([0x80, 62, 64]), ["DIN 82 3e 40"], "a note played before goes off where it was played");
+  press(0);
+  assert.deepEqual(thru([0x80, 64, 0]), ["DIN 82 4c 00"], "on channel 3 still, though the thru is back on its own");
+  assert.deepEqual(thru([0x90, 64, 100]), ["DIN 90 4c 64"]);
+  assert.deepEqual(thru([0x90, 64, 0]), ["DIN 90 4c 00"], "a Note On at velocity 0 goes off where it went on");
+  assert.deepEqual(thru([0x80, 60, 0]), ["DIN 80 3c 00"], "the first note, untransposed");
+  press(1); press(1); press(1); press(1);
+  assert.deepEqual(thru([0x90, 100, 100]), [], "48 up at most, and a note past 127 is not sent");
+  assert.deepEqual(thru([0x80, 100, 0]), []);
+  press(3);
+  assert.deepEqual(thru([0x90, 100, 100]), ["DIN 90 64 64"], "as configured again");
+  press(2);
+  assert.deepEqual(thru([0x90, 5, 100]), [], "a note below 0 is not sent");
+  assert.deepEqual(thru([0x90, 60, 100]), ["DIN 90 30 64"], "12 down");
+  assert.deepEqual(thru([0xa0, 60, 50]), ["DIN a0 30 32"], "key pressure on the note played");
+  press(3);
+  assert.deepEqual(thru([0xa0, 60, 51]), ["DIN a0 30 33"], "on it still after the change");
+  assert.deepEqual(thru([0x80, 60, 0]), ["DIN 80 30 00"]);
+  assert.deepEqual(thru([0xa0, 60, 52]), ["DIN a0 3c 34"], "and after the note off, as the transposition is now");
+});
+
 test("a Value in Use puts a stored value into the program, note or velocity below (before 1.53, Use set the value)", async () => {
   // HOME: 1 counts value 1 up, 0-3; 2 sends PC 10 + value 1; 3 a momentary
   // note 36 + value 1; 4 note 50 at velocity 60 + value 1, behind an If

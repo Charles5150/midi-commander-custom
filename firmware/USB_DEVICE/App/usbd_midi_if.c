@@ -737,10 +737,48 @@ static void thru_push(const uint8_t *data, uint8_t len){
 	if(usb_thru_enabled()) thru_add(data, len);
 }
 
+/*
+ * Thru Channel and Transpose (1.54): a channel message the thru passes on goes
+ * out on the channel a Setting chose, its note moved by the transposition. A
+ * note played is remembered by the note coming in, so its Note Off, and its
+ * key pressure, go to the note and channel its Note On went to, whatever the
+ * Settings did in between. A note moved past 0-127 is not sent.
+ */
+static uint8_t thru_note[128];	// the note sent + 1, 0 none
+static uint8_t thru_chan[128];	// channel in << 4 | channel out
+
+static void thru_remapped(const uint8_t *data, uint8_t len){
+	if(!usb_thru_enabled()) return;
+	uint8_t m[3];
+	memcpy(m, data, len);
+	uint8_t kind = m[0] & 0xF0, in = m[0] & 0x0F;
+	uint8_t out = midiCmd_thru_channel() ? midiCmd_thru_channel() - 1 : in;
+	m[0] = kind | out;
+	if(kind <= 0xA0){	// Note Off, Note On, key pressure
+		uint8_t n = m[1] & 0x7F;
+		bool on = (kind == 0x90 && m[2]);
+		bool held = thru_note[n] && (thru_chan[n] >> 4) == in;
+		if(held && !on){
+			m[0] = kind | (thru_chan[n] & 0x0F);
+			m[1] = thru_note[n] - 1;
+			if(kind != 0xA0) thru_note[n] = 0;
+		} else {
+			int16_t t = n + midiCmd_transpose();
+			if(t < 0 || t > 127) return;
+			m[1] = (uint8_t)t;
+			if(on){
+				thru_note[n] = m[1] + 1;
+				thru_chan[n] = (uint8_t)(in << 4) | out;
+			}
+		}
+	}
+	thru_add(m, len);
+}
+
 // A channel message: through the MIDI map, then on through the thru unless an
 // entry took it
 static void thru_channel(const uint8_t *data, uint8_t len){
-	if(!midi_map_message(data, thru_add)) thru_push(data, len);
+	if(!midi_map_message(data, thru_add)) thru_remapped(data, len);
 }
 
 /*
@@ -948,8 +986,11 @@ uint16_t MIDI_DataRx(uint8_t *msg, uint16_t length)
 			break;
 
 		case CIN_TWO_BYTE_SYSTEM_COMMON:
-		case CIN_POLY_KEYPRESS:
 			thru_push(data, len);
+			break;
+
+		case CIN_POLY_KEYPRESS:
+			thru_remapped(data, len);
 			break;
 
 		default:

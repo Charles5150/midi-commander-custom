@@ -1113,7 +1113,7 @@ class MidiMapTest(unittest.TestCase):
     def test_firmware(self):
         """Where the firmware looks at the map, and what it leaves alone."""
         rx = self.source("..", "USB_DEVICE", "App", "usbd_midi_if.c")
-        self.assertIn("if(!midi_map_message(data, thru_add)) thru_push(data, len);", rx)
+        self.assertIn("if(!midi_map_message(data, thru_add)) thru_remapped(data, len);", rx)
         self.assertEqual(rx.count("thru_channel(data, len);"), 3)
         flash = self.source("Src", "flash_midi_settings.c")
         self.assertIn("eraseInit.PageAddress = FLASH_EXT2_ADDR(target_slot);", flash)

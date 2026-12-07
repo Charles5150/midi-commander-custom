@@ -221,10 +221,17 @@ SETLIST_COUNT = 4
 SETLIST_NEXT = 0x7F
 # Setting (firmware 1.52): a global setting changed live, a Bank command of its
 # own mode. Byte 1 is the setting, in SETTING_KINDS order, with the toggle bit;
-# byte 2 is 1 on, 0 off, the LEDs' percent, or SETTING_CONFIGURED
+# byte 2 is 1 on, 0 off, the LEDs' percent, or SETTING_CONFIGURED. From 1.54
+# the thru's channel, 1-16, and its transposition, set or added, as semitones
+# + 64 (SETTING_TRANSPOSE_ZERO), -48 to 48
 BANK_MODE_SETTING = 12
-SETTING_KINDS = ["USB Thru", "DIN Out", "USB Out", "LEDs"]
+SETTING_KINDS = ["USB Thru", "DIN Out", "USB Out", "LEDs", "Thru Channel", "Transpose", "Transpose By"]
 SETTING_LEDS = 3
+SETTING_THRU_CHANNEL = 4
+SETTING_TRANSPOSE = 5
+SETTING_TRANSPOSE_BY = 6
+SETTING_TRANSPOSE_ZERO = 64
+SETTING_TRANSPOSE_MAX = 48
 SETTING_CONFIGURED = 0x7F
 SETTING_CONFIGURED_NAME = "Configured"
 SETTING_STATES = ["On", "Off", SETTING_CONFIGURED_NAME]
@@ -695,6 +702,11 @@ def cmd_setting(cmd):
     output), USB Out (on USB), or LEDs (the brightness of a lit LED). OnValue is
     On or Off, the LEDs' percent 1-100, or Configured to put the configured way
     back. As a toggle, switching it off puts the configured way back.
+
+    From firmware 1.54: Thru Channel sends what the USB thru passes on out on
+    one channel, 1-16; Transpose moves its notes by -48 to 48 semitones, and
+    Transpose By adds that to the transposition there is. Configured: as they
+    come in.
     """
     names = {k.upper().replace(" ", ""): i for i, k in enumerate(SETTING_KINDS)}
     kind = cell_text(cmd.get("KeyMode_(Key)")).upper().replace(" ", "")
@@ -707,6 +719,11 @@ def cmd_setting(cmd):
         value = SETTING_CONFIGURED
     elif which == SETTING_LEDS:
         value = ranged_int(text, 1, 100, "Setting LEDs percent")
+    elif which == SETTING_THRU_CHANNEL:
+        value = ranged_int(text, 1, 16, "Setting Thru Channel")
+    elif which >= SETTING_TRANSPOSE:
+        value = SETTING_TRANSPOSE_ZERO + ranged_int(text, -SETTING_TRANSPOSE_MAX, SETTING_TRANSPOSE_MAX,
+                                                    f"Setting {SETTING_KINDS[which]} semitones")
     elif text.lower() in ("on", "off", ""):
         value = 0 if text.lower() == "off" else 1
     else:
