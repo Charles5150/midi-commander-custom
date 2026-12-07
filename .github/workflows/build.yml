@@ -70,14 +70,14 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libasound2-dev python3-tk
-          pip install -r python/requirements.txt pytest pytest-xdist lupa
+          pip install -r python/requirements.txt "pytest>=8.2" pytest-xdist lupa
 
       - name: Run tests
         # This machine's half of the unittest suite, spread over its cores
         run: |
           python -m pytest --collect-only -q python/tests | grep '::' | awk -v i=${{ matrix.shard }} 'NR % 2 == i % 2' > shard.txt
           echo "$(wc -l < shard.txt) tests here"
-          python -m pytest -n auto -q $(cat shard.txt)
+          python -m pytest -n auto -q @shard.txt
 
       - name: Import check for the tools
         run: |
@@ -133,14 +133,14 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libasound2-dev python3-tk xvfb
-          pip install -r python/requirements.txt pytest pytest-xdist
+          pip install -r python/requirements.txt "pytest>=8.2" pytest-xdist
 
       - name: The configurator's window
         # Opened on a virtual display: every tab, and each CSV saved as loaded;
         # every other test on this machine, a window per core
         run: |
           python -m pytest --collect-only -q python/tests/test_gui.py | grep '::' | awk -v i=${{ matrix.shard }} 'NR % 2 == i % 2' > shard.txt
-          GUI_TEST=1 xvfb-run -a python -m pytest -n auto -v $(cat shard.txt)
+          GUI_TEST=1 xvfb-run -a python -m pytest -n auto -v @shard.txt
 
   install:
     # What a user does on each system: the launcher sets up .venv, then the tests run in it
