@@ -2733,6 +2733,40 @@ test("the page turner and Zoom templates: keys tapped once with the foot left do
   assert.deepEqual(hold(zoom, seen, 0), [[keys(0x04, 0x04), up], []], "MUTE on Windows: Alt+A");
 });
 
+test("the Neural DSP template: presets lit by CC, effects toggled, and C+D going over to the Ableton setlist of PCs and notes", async () => {
+  const sim = simWithDemo(await flashWith(packDemo("d = read_config_csv('templates/Neural_DSP.csv')")));
+  const seen = watch(sim);
+  const usb = () => seen.splice(0).filter((m) => m.startsWith("USB"));
+  const lit = (id) => { let l = 0; for (let i = 0; i < 20; i++) { sim.run(25); l = Math.max(l, sim.leds()[id]); } return l; };
+  const press = (id) => { tap(sim, id); sim.run(300); return usb(); };
+
+  assert.deepEqual(press(0), ["USB b0 1e 7f"], "P1: CC 30");
+  assert.deepEqual(press(1), ["USB b0 1f 7f"], "P2: CC 31, P1 switched off sending nothing");
+  assert.equal(lit(1), 16);
+  assert.equal(lit(0), 0);
+  assert.deepEqual(press(1), ["USB b0 1f 7f"], "pressed again: reloaded, still lit");
+  assert.deepEqual(press(4), ["USB b0 14 7f"], "DRIV on: CC 20 127");
+  assert.equal(lit(4), 16);
+  assert.deepEqual(press(4), ["USB b0 14 00"], "and off: 0");
+  tap(sim, 9);
+  usb();
+  assert.deepEqual(press(3), ["USB b0 25 7f"], "the next bank: P8, CC 37");
+
+  // C and D together: the next setlist, Ableton's, from its first bank
+  sim.footswitch(6, true);
+  sim.footswitch(7, true);
+  sim.run(200);
+  sim.footswitch(6, false);
+  sim.footswitch(7, false);
+  sim.run(600);
+  usb();
+  assert.deepEqual(press(0), ["USB c0 00"], "P1 in Live: PC 0");
+  assert.deepEqual(press(4), ["USB 90 24 7f", "USB 80 24 00"], "DRIV in Live: note 36, the plugin toggling on the note on");
+  tap(sim, 9);
+  usb();
+  assert.deepEqual(press(7), ["USB 90 27 7f", "USB 80 27 00"], "REV: note 39");
+});
+
 test("the OBS template: scene buttons an exclusive group that stays lit, every LED following what OBS_Bridge.py sends back", async () => {
   const sim = simWithDemo(await flashWith(packDemo("d = read_config_csv('templates/OBS.csv')")));
   const seen = watch(sim);

@@ -8,7 +8,7 @@ import os
 import pandas as pd
 
 from lib.configCsv import write_config_csv
-from lib.configPacker import COMBO_COLUMNS
+from lib.configPacker import COMBO_COLUMNS, setlist_frame
 from lib.flashLayout import NUM_BANKS
 
 NO_SEND = "128"         # an off value of 128 sends nothing
@@ -42,7 +42,8 @@ def global_settings(name, channel, exp1, exp2, extra=()) -> pd.DataFrame:
 
 def write_template(out, d, names, settings, note, setlist=None, combos=None):
     """Write the template to `out`; banks missing from `names` stay unnamed.
-    `setlist`, the banks Bank Up / Down walk, needs Setlist_Mode Y in `settings`;
+    `setlist`, the banks Bank Up / Down walk, needs Setlist_Mode Y in `settings`,
+    or {list: (name, [banks])} for several setlists;
     `combos`, rows of Combo_Settings as dicts."""
     for name, info in names.values():
         assert len(name) <= 4 and len(info) <= 8, (name, info)     # what the display holds
@@ -69,7 +70,7 @@ def write_template(out, d, names, settings, note, setlist=None, combos=None):
         df_bank_enter=d.enter,
         df_sysex=d.sysex,
         df_bank_switch=d.bank_switch_frame,
-        df_setlist=None if setlist is None else pd.DataFrame(
+        df_setlist=None if setlist is None else setlist_frame(setlist) if isinstance(setlist, dict) else pd.DataFrame(
             [{"Position": str(i + 1), "Bank_Number": str(b)} for i, b in enumerate(setlist)]),
         df_combos=None if combos is None else pd.DataFrame(combos, columns=COMBO_COLUMNS),
     )

@@ -19,7 +19,7 @@ from lib.configSchema import CMD_FIELDS  # noqa: E402
 
 TEMPLATES = os.path.join(ROOT, "templates")
 # Templates for software, whose CCs are the user's to learn: no device there
-SOFTWARE = {"Ableton_Live", "Cantabile", "Gig_Performer", "MainStage"}
+SOFTWARE = {"Ableton_Live", "Cantabile", "Gig_Performer", "MainStage", "Neural_DSP"}
 # A whole configuration for no device in particular
 SOFTWARE |= {"Jam_Momentary", "Mackie_Control", "OBS", "Page_Turner", "Zoom"}
 
