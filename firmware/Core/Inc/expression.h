@@ -31,6 +31,11 @@ void expression_set_target(uint8_t pedal, uint8_t cc, uint8_t channel, const uin
 void expression_add_cc(uint8_t pedal, uint8_t channel, uint8_t cc,
                        uint8_t heel, uint8_t toe, bool on);
 void expression_clear_targets(void);
+// Exp commands in Loop mode: record pedal for len clocks (24ths of a beat,
+// at most EXP_LOOP_MAX) from the next beat, then play that back in a loop;
+// len 0 stops it.
+#define EXP_LOOP_MAX (384U)
+void expression_loop(uint8_t pedal, uint16_t len);
 
 // A pedal moved from the computer (SysEx SET_PEDAL): held at position 0
 // (heel) to 16383 (toe) of its calibrated travel, as if by foot, until

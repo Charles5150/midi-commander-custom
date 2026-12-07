@@ -898,9 +898,15 @@ static void run_setting(const uint8_t *pRom, uint8_t toggleState){
 	display_show_message(msg);
 }
 
+static const uint16_t lfo_div_ticks[LFO_DIV_COUNT] = LFO_DIV_TICKS;
+
 static void send_exp(const uint8_t *pRom, uint8_t toggleState){
 	uint8_t pedal = pRom[1] & 0x7F;
-	if((pRom[1] & 0x80) && !toggleState){
+	bool off = (pRom[1] & 0x80) && !toggleState;
+	if(pRom[2] == EXP_TARGET_LOOP){
+		expression_loop(pedal, off ? 0 : lfo_div_ticks[pRom[3] < LFO_DIV_COUNT ? pRom[3] : LFO_DIV_COUNT - 1]);
+	}
+	else if(off){
 		expression_set_target(pedal, EXP_TARGET_RESET, 0, NULL);
 	} else {
 		expression_set_target(pedal, pRom[2], pRom[3], exp_label(pRom));
@@ -934,7 +940,7 @@ static void exp_cmds_of_list(const uint8_t *list, bool toggling_only){
 	for(uint8_t j=0; j<MIDI_NUM_COMMANDS_PER_SWITCH; j++){
 		const uint8_t *pRom = list + j * MIDI_ROM_CMD_SIZE;
 		if(cmd_is_cycle(pRom) || cmd_is_leave(pRom)) break;
-		if(!cmd_is_exp(pRom) || (toggling_only && !(pRom[1] & 0x80))) continue;
+		if(!cmd_is_exp(pRom) || (toggling_only && !(pRom[1] & 0x80)) || pRom[2] == EXP_TARGET_LOOP) continue;
 		if(!cmd_is_exp_add(pRom)){
 			send_exp(pRom, MIDI_CONTROL_ON);
 		} else if(j + 1 < MIDI_NUM_COMMANDS_PER_SWITCH
@@ -1650,8 +1656,10 @@ void handle_cmd_sw_down(uint8_t *pRom, uint8_t toggleState){
 		status = midiCmd_send_realtime(0xFC, 0);
 		break;
 	case CMD_PANIC_NIBBLE:
-		ramp_stop_all();	// or a ramp, LFO or sequence would bring the sound back
+		ramp_stop_all();	// or a ramp, LFO, sequence or loop would bring the sound back
 		lfo_stop_all();
+		expression_loop(0, 0);
+		expression_loop(1, 0);
 		seq_stop_all();
 		tempo_tapout_stop_all();
 		status = midiCmd_send_panic();
@@ -2202,7 +2210,6 @@ typedef struct {
 } lfo_t;
 
 static lfo_t lfos[LFO_SLOTS];
-static const uint16_t lfo_div_ticks[LFO_DIV_COUNT] = LFO_DIV_TICKS;
 
 // The division an expression pedal on Speed has chosen, MOD_SPEED_OWN for none
 static uint8_t mod_speed = MOD_SPEED_OWN;

@@ -118,6 +118,11 @@
 #define EXP_TARGET_ADD		(0x83)
 #define EXP_TARGET_WHEEL	(0x84)
 #define EXP_TARGET_ARROWS	(0x85)
+// With byte 2 EXP_TARGET_LOOP (1.55) it records how the pedal moves for a
+// stretch from the next beat, byte 3 long (an index into the LFO_DIV_ table
+// below), and then plays it back round and round in time, as if the foot did
+// it again, until a toggling one is switched off; another press records anew.
+#define EXP_TARGET_LOOP		(0x86)
 // LFO: same empty command type, low nibble 6. Like a Ramp, turns the CC
 // command right below it into an LFO that swings between its Off and On
 // values, locked to the tempo. Byte 2 is the length of one cycle, an index

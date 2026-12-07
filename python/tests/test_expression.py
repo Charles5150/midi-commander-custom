@@ -450,6 +450,20 @@ class ExpCommandTest(unittest.TestCase):
                                       "Toggle_(CC/PB/Note)": "Y"}),
                          [0x05, 0x80, cbp.EXP_TARGET_ARROWS, 0])
 
+    def test_loop(self):
+        """Loop: byte 3 the length, an LFO division, one bar when empty (firmware 1.55)."""
+        self.assertEqual(self.pack(**{"OnValue_(CC/PB)": "2", "KeyMode_(Key)": "Loop",
+                                      "Number_(PC/CC/Note)": "2/1", "Toggle_(CC/PB/Note)": "Y"}),
+                         [0x05, 0x81, cbp.EXP_TARGET_LOOP, cbp.LFO_DIVISIONS.index("2/1")])
+        self.assertEqual(self.pack(**{"KeyMode_(Key)": "loop"}),
+                         [0x05, 0, cbp.EXP_TARGET_LOOP, cbp.LFO_DIVISIONS.index("1/1")])
+        with self.assertRaises(ValueError):
+            self.pack(**{"KeyMode_(Key)": "Loop", "Number_(PC/CC/Note)": "3/1"})
+        from lib.buttonWords import describe
+        self.assertIn("records expression pedal 2 for 1/2 and loops it",
+                      describe({"A_CommandType": "Exp", "A_OnValue_(CC/PB)": "2", "A_KeyMode_(Key)": "Loop",
+                                "A_Number_(PC/CC/Note)": "1/2"}))
+
     def test_bad_values(self):
         for fields in ({"OnValue_(CC/PB)": "3", "Number_(PC/CC/Note)": "7"},
                        {"Number_(PC/CC/Note)": ""},
@@ -462,7 +476,7 @@ class ExpCommandTest(unittest.TestCase):
     def test_round_trip(self):
         for raw in ([0x05, 0, 7, 0], [0x05, 0x81, 74, 16], [0x05, 1, 0x80, 0], [0x05, 0x80, 0x81, 0],
                     [0x05, 0x81, 0x82, 0], [0x05, 0x80, 0x83, 0], [0x05, 0, 0x84, 0],
-                    [0x05, 0x81, 0x85, 0]):
+                    [0x05, 0x81, 0x85, 0], [0x05, 0x81, 0x86, 12], [0x05, 0, 0x86, 0]):
             cmd = unpacker.unpack_command(bytes(raw))
             row = pd.Series({f"A_{k}": v for k, v in cmd.items()})
             self.assertEqual(cbp.pack_row(row)[:4], raw, cmd)
@@ -485,7 +499,8 @@ class ExpCommandTest(unittest.TestCase):
                             ("EXP_TARGET_SPEED", cbp.EXP_TARGET_SPEED),
                             ("EXP_TARGET_ADD", cbp.EXP_TARGET_ADD),
                             ("EXP_TARGET_WHEEL", cbp.EXP_TARGET_WHEEL),
-                            ("EXP_TARGET_ARROWS", cbp.EXP_TARGET_ARROWS)):
+                            ("EXP_TARGET_ARROWS", cbp.EXP_TARGET_ARROWS),
+                            ("EXP_TARGET_LOOP", cbp.EXP_TARGET_LOOP)):
             m = re.search(rf"#define\s+{name}\s+\((0x[0-9A-Fa-f]+|\d+)\)", header)
             self.assertEqual(int(m.group(1), 0), value, name)
 

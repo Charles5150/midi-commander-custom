@@ -400,11 +400,14 @@ COMMAND_SPECS = {
     "Exp": {"fields": [_f(ON, "Pedal", _choice(["1", "2"])), _f(MODE, "To", _choice(EXP_TARGETS)),
                        _f(NUM, "CC#", _int(0, 127), **_when(MODE, "CC")),
                        _f(CH, "Ch", _choice(["Own"] + CHANNELS, blank="Own"), **_when(MODE, "CC")),
+                       _f(NUM, "Length", _choice(LFO_DIVISIONS), default="1/1", **_when(MODE, "Loop")),
                        _toggle()],
             "hint_by": MODE,
             "hints": {"Add": "also sends the CC below: Off at the heel, On at the toe",
                       "Wheel": "scrolls as a mouse wheel, faster towards the toe",
-                      "Arrows": "scrolls with the arrow keys, faster towards the toe"},
+                      "Arrows": "scrolls with the arrow keys, faster towards the toe",
+                      "Loop": "records the pedal from the next beat, then plays it back in time; "
+                              "a toggle stops it when off (firmware 1.55)"},
             "hint": "until the bank changes; a toggle gives it back when off"},
 }
 

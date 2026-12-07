@@ -57,7 +57,11 @@ EXP_TARGET_ADD = 0x83
 # the Down arrow key (firmware 0.95)
 EXP_TARGET_WHEEL = 0x84
 EXP_TARGET_ARROWS = 0x85
-EXP_TARGETS = ["CC", "Off", "Own", "Speed", "Add", "Wheel", "Arrows"]
+# Loop: records how the pedal moves for a stretch from the next beat, byte 3
+# long (an index into LFO_DIVISIONS), then plays it back round and round in
+# time; a toggling one stops when switched off (firmware 1.55)
+EXP_TARGET_LOOP = 0x86
+EXP_TARGETS = ["CC", "Off", "Own", "Speed", "Add", "Wheel", "Arrows", "Loop"]
 # And an LFO: turns the CC command right below it into an LFO locked to the
 # tempo, swinging between its Off and On values. Byte 2 is the cycle length,
 # an index into LFO_DIVISIONS, byte 3 the shape, an index into LFO_SHAPES.
@@ -844,7 +848,9 @@ def cmd_exp(cmd):
     Off silences it; Own gives it back its own target; Speed makes it set how
     fast the LFOs and sequences go; Add makes it also send the CC command right
     below, from its OffValue at the heel to its OnValue at the toe; Wheel and
-    Arrows make it scroll, as a mouse wheel or with the arrow keys.
+    Arrows make it scroll, as a mouse wheel or with the arrow keys; Loop records
+    how it moves for Number_ (a note division, LFO_DIVISIONS, "1/1" when
+    empty) from the next beat and then plays that back in a loop.
     """
     pedal = safe_int(cmd.get("OnValue_(CC/PB)"), 1)
     if pedal not in (1, 2):
@@ -866,9 +872,18 @@ def cmd_exp(cmd):
         cc = EXP_TARGET_WHEEL
     elif target == "ARROWS":
         cc = EXP_TARGET_ARROWS
+    elif target == "LOOP":
+        cc = EXP_TARGET_LOOP
     else:
-        raise ValueError(f"Exp target must be CC, Off, Own, Speed, Add, Wheel or Arrows, not {cmd.get('KeyMode_(Key)')!r}")
+        raise ValueError(f"Exp target must be CC, Off, Own, Speed, Add, Wheel, Arrows or Loop, not {cmd.get('KeyMode_(Key)')!r}")
     channel = 0
+    if cc == EXP_TARGET_LOOP:
+        div = str(cmd.get("Number_(PC/CC/Note)", "")).strip()
+        if div in ("", "nan"):
+            div = "1/1"
+        if div not in LFO_DIVISIONS:
+            raise ValueError(f"Exp loop length must be one of {', '.join(LFO_DIVISIONS)}, not {div!r}")
+        channel = LFO_DIVISIONS.index(div)
     ch = str(cmd.get("Channel_(PC/CC/Note/PB)", "")).strip().upper()
     if cc < 0x80 and ch not in ("", "NAN", "OWN"):
         channel = safe_int(ch, 0)

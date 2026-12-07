@@ -193,6 +193,8 @@ class _Words:
                 return f"gives expression pedal {pedal} back its own CC"
             if mode in ("", "CC"):
                 return f"points expression pedal {pedal} at CC {number}"
+            if mode == "Loop":
+                return f"records expression pedal {pedal} for {number or '1/1'} and loops it"
             return {
                 "Speed": f"makes expression pedal {pedal} set the speed of the LFOs",
                 "Add": f"makes expression pedal {pedal} send CC {number} too",

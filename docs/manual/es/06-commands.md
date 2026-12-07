@@ -477,7 +477,7 @@ Un mismo pedal como wah, luego como volumen, luego como un parámetro. `CommandT
 | Campo | Significado |
 |---|---|
 | `OnValue` | El pedal, 1 o 2 |
-| `KeyMode` | `CC` lo manda al CC de `Number`, por `Channel` o, si lo dejas vacío, por el canal propio del pedal. `Off` lo silencia. `Own` le devuelve lo que envía en este banco. `Speed` hace que marque la [velocidad de los LFO y las secuencias](08-expression.md#velocidad-de-los-lfo-y-las-secuencias) (firmware 0.70). `Add` hace que envíe además [otro CC](#un-pedal-a-varios-cc) (firmware 0.83). `Wheel` y `Arrows` hacen que haga [scroll en el ordenador](08-expression.md#hacer-scroll-en-el-ordenador) (firmware 0.95) |
+| `KeyMode` | `CC` lo manda al CC de `Number`, por `Channel` o, si lo dejas vacío, por el canal propio del pedal. `Off` lo silencia. `Own` le devuelve lo que envía en este banco. `Speed` hace que marque la [velocidad de los LFO y las secuencias](08-expression.md#velocidad-de-los-lfo-y-las-secuencias) (firmware 0.70). `Add` hace que envíe además [otro CC](#un-pedal-a-varios-cc) (firmware 0.83). `Wheel` y `Arrows` hacen que haga [scroll en el ordenador](08-expression.md#hacer-scroll-en-el-ordenador) (firmware 0.95). `Loop` [graba cómo se mueve y lo repite](#repetir-un-movimiento-del-pedal) (firmware 1.55) |
 | `Toggle` | `Y`: solo mientras el botón está encendido |
 
 - Dura hasta otro `Exp` para el mismo pedal, o hasta un cambio de banco.
@@ -489,7 +489,7 @@ Un mismo pedal como wah, luego como volumen, luego como un parámetro. `CommandT
 
 <details><summary>Por dentro</summary>
 
-Como `Wait`, un `Exp` se marca por el nibble bajo del tipo de comando vacío, 5; el byte 1 es el pedal con el bit de toggle, el byte 2 el CC, 0x80 para Off, 0x81 para Own, 0x82 para Speed, 0x83 para Add, 0x84 para Wheel o 0x85 para Arrows, y el byte 3 el canal, 0 para el propio del pedal. El firmware anterior lo ignora.
+Como `Wait`, un `Exp` se marca por el nibble bajo del tipo de comando vacío, 5; el byte 1 es el pedal con el bit de toggle, el byte 2 el CC, 0x80 para Off, 0x81 para Own, 0x82 para Speed, 0x83 para Add, 0x84 para Wheel, 0x85 para Arrows o 0x86 para Loop, y el byte 3 el canal, 0 para el propio del pedal, o en Loop la duración, un índice en las divisiones del LFO. El firmware anterior lo ignora.
 
 </details>
 
@@ -527,6 +527,28 @@ Un fundido cruzado en el pedal 1, en la lista de entrada del banco 2:
 El CC 30 sube de 0 a 127 mientras el CC 31 baja de 127 a 0, y el pedal sigue enviando también su propio CC.
 
 *Firmware 0.83 o posterior.*
+
+#### Repetir un movimiento del pedal
+
+Un wah que no para de mecerse, un filtro que se abre a lo largo de dos compases, un swell de volumen en cada tiempo, con los dos pies libres. Un `Exp` con `KeyMode` `Loop` graba cómo se mueve el pedal y luego lo repite una y otra vez, a tempo:
+
+| Campo | Significado |
+|---|---|
+| `OnValue` | El pedal, 1 o 2 |
+| `Number` | Cuánto dura el bucle, una división de nota como la de un LFO: de `1/16T` a `4/1`, siendo `1/1` un compás de 4/4, `2/1` dos y `4/1` cuatro. Vacío para `1/1` |
+| `Toggle` | `Y`: el bucle suena mientras el botón está encendido, y al apagarlo el pedal vuelve a tu pie |
+
+- La grabación empieza en el siguiente tiempo y dura lo indicado; mientras, mueve el pedal como quieres que vaya. Lo que tocas se oye como siempre mientras graba.
+- Después el pedal lo repite solo, una y otra vez, como si lo hiciera tu pie: con su curva, su destino, los CC de un `Exp` `Add`, sus interruptores de punta y talón y su auto-engage. Mientras, tu pie no cuenta.
+- El bucle sigue el tempo: un nuevo tap o el reloj del ordenador lo aceleran o lo frenan, como a los LFO.
+- Cada pulsación graba de nuevo; como toggle, la pulsación que apaga el botón para el bucle. Un `Panic` también lo para.
+- La pantalla dice `EXP1 REC` al pulsar, `EXP1 LOOP` cuando empieza a repetir y `EXP1 LIVE` cuando para.
+- Sigue tras un cambio de banco, como un LFO. Entrar en un banco, o encender la pedalera, nunca empieza uno: solo graba una pulsación.
+- Un bucle por pedal, de hasta cuatro compases, una lectura cada 24ª parte de un tiempo. No se guarda al apagar.
+
+Puedes probarlo sin un pedal en el jack: el pedal virtual de los configuradores se graba como un pie.
+
+*Firmware 1.55 o posterior*; el firmware anterior lo ignora.
 
 ### Valores y condiciones
 
@@ -770,7 +792,7 @@ La referencia: cada columna de una casilla de comando en el CSV, y qué hace con
 |---|---|---|---|---|---|---|
 | `CommandType` | | | | | | `PC`, `PCInc`, `CC`, `CCInc`, `Note`, `PB`, `Key`, `Media`, `Bank`, `SysEx`, `Tap`, `Start`, `Stop`, `MMC`, `Song`, `Panic`, `Scene`, `Wait`, `Ramp`, `LFO`, `Seq`, `Exp`, `Chan`, `Value`, `If`, `Macro`, `Button`, `Listen`, `NRPN`, `Pressure`, `Setting`, `Cycle` (solo pulsación corta), `Leave` (solo en la lista de entrada de un banco), o vacío para ninguno |
 | `Channel_(PC/CC/Note/PB)` | ✓ | ✓ | ✓ | ✓ | | Canal MIDI 1–16. Exp: vacío para el propio del pedal. Chan: la lista de canales, `1 2 3` o `1-3`. If `Program is`: el canal al que mira |
-| `Number_(PC/CC/Note)` | ✓ | ✓ | ✓ | | ✓ | PC: programa 0–127. CC y CCInc: número de controlador. PCInc: el último programa; 127 si está vacío. Note: número de nota. Key: máscara de modificadores. SysEx: la cadena, 0–15. Exp: el CC que envía el pedal. Value: cuál de los ocho, 1–8. If: el botón al que mira, `1`–`4` o `A`–`D`, o el valor, 1–8. Macro y Button: el botón, `1`–`4` o `A`–`D`. Listen: el CC que escucha. NRPN: el parámetro, 0–16383. Wait `Bar` y `Count`: los tiempos de un compás, 1–32, vacío para 4. Scene `Save`: el botón cuya escena guarda. |
+| `Number_(PC/CC/Note)` | ✓ | ✓ | ✓ | | ✓ | PC: programa 0–127. CC y CCInc: número de controlador. PCInc: el último programa; 127 si está vacío. Note: número de nota. Key: máscara de modificadores. SysEx: la cadena, 0–15. Exp: el CC que envía el pedal, o en `Loop` la duración, de `1/16T` a `4/1`, vacío para `1/1`. Value: cuál de los ocho, 1–8. If: el botón al que mira, `1`–`4` o `A`–`D`, o el valor, 1–8. Macro y Button: el botón, `1`–`4` o `A`–`D`. Listen: el CC que escucha. NRPN: el parámetro, 0–16383. Wait `Bar` y `Count`: los tiempos de un compás, 1–32, vacío para 4. Scene `Save`: el botón cuya escena guarda. |
 | `OnValue_(CC/PB)` | | ✓ | | ✓ | ✓ | CC: valor al pisar (0–127). CCInc: el valor del que parte; 0 si está vacío. PB: −8192..8191. SysEx: el valor donde la cadena tiene `VV`, 0–127. Key: nombre de la tecla. Media: nombre de la tecla multimedia, o un clic de ratón. Cycle: la etiqueta del estado, hasta 4 caracteres. Exp: el pedal, 1 o 2. MMC `Locate`: adónde ir, en segundos. Song: el número de canción 0–127, o la posición en semicorcheas. LFO: la duración de un ciclo, `1/16T` `1/16` `1/8T` `1/8` `1/4T` `1/8.` `1/4` `1/2T` `1/4.` `1/2` `1/2.` `1/1` `2/1` `4/1` (vacío es `1/4`). Seq: sus dos pasos, un valor 0–127 o `-` para uno en silencio, `100 -`. Value: la cantidad. If: con qué se compara el valor, el banco o el programa. Bank: el banco, o cuántos moverse; para `Config`, la ranura 1–4; para `Setlist`, el setlist 1–4 o `Next`. Tap `Set`: los BPM, 30–300; 120 si está vacío. Tap `Out`: los taps; 4 si está vacío. Macro: el banco en el que está el botón. Button: lo mismo, o vacío para el banco que se vea. Listen: el valor que significa encendido; 127 si está vacío. Pressure: el valor al pisar; 127 si está vacío. Setting: `On`, `Off` o `Configured`, o para `LEDs` el porcentaje, 1–100, para `Thru Channel` el canal, 1–16, para `Transpose` y `Transpose By` los semitonos, −48 a 48 |
 | `OffValue_(CC)` | | ✓ | | | | CC: valor al soltar / al apagar el toggle (0–127); vacío, ninguno. CCInc, PCInc y Tap `Up` / `Down`: el paso; 1 si está vacío. Value: hasta dónde llega como máximo; 127 si está vacío. Listen: el valor que significa apagado; 0 si está vacío. Pressure: como un CC |
 | `BankSelect_(PC)` | ✓ | | | | | 0–16383, enviado como CC#32 (LSB) antes del PC |

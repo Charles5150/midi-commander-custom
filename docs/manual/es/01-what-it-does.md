@@ -88,6 +88,7 @@ Todo lo que pueden hacer el firmware y sus herramientas, agrupado igual que el m
 - **Pitch Bend y CC de 14 bits desde un pedal.** Un pedal de expresión puede enviar Pitch Bend, para un whammy, o una pareja de CC de 14 bits, con 16384 pasos en lugar de 128, para barridos sin escalones en los sintes y plugins que los leen.
 - **Un parámetro por SysEx desde un pedal.** Un pedal puede barrer un parámetro que un equipo solo acepta por SysEx, con su posición escrita en un mensaje guardado; mira [Un parámetro por SysEx](08-expression.md#un-parámetro-por-sysex).
 - **Un pedal de expresión como velocidad de los LFO y las secuencias.** En lugar de un CC, un pedal puede marcar lo rápido que van todos los LFO y secuencias por pasos, lento en el talón y rápido en la punta, siempre en una división de nota del tempo: un trémolo que se acelera bajo tu pie sin salirse de tempo.
+- **Un movimiento del pedal en bucle.** Un botón graba cómo se mueve un pedal de expresión durante de un tiempo a cuatro compases y luego lo repite una y otra vez a tempo, con los dos pies libres: un wah que no para de mecerse o un filtro que se abre a lo largo de dos compases, tu propio gesto en lugar de la forma de un LFO; mira [Repetir un movimiento del pedal](06-commands.md#repetir-un-movimiento-del-pedal).
 - **Hacer scroll de letras en el ordenador.** Con `Wheel` o `Arrows`, un pedal hace scroll de letras, una partitura o un teleprompter, más rápido cuanto más lo pisas; mira [Hacer scroll en el ordenador](08-expression.md#hacer-scroll-en-el-ordenador).
 
 ## La pantalla

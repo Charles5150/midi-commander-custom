@@ -81,6 +81,8 @@
 #include "switch_router.h"
 #include "sleep.h"
 #include "usbd_hid_custom.h"
+#include "tempo.h"
+#include <stdio.h>
 
 // --- Configuration ---
 #define ENABLE_EXP_PEDAL_1     (1U)
@@ -227,6 +229,20 @@ static exp_extra_t extras[EXP_PEDAL_COUNT][EXP_EXTRA_CCS];
 static volatile bool virtual_held[EXP_PEDAL_COUNT];
 static volatile uint16_t virtual_pos[EXP_PEDAL_COUNT];
 // The pedal setting the speed of the LFOs and sequences, EXP_PEDAL_COUNT for none
+/*
+ * Loops (1.55): a reading of the pedal for every clock of the stretch, taken
+ * from the beat after the Exp command, then given back in place of the
+ * pedal's own, the clock it is at round the stretch, so the loop keeps time
+ * as the tempo changes. Everything after the reading goes on as if the foot
+ * moved: the curve, the target, the added CCs, the switches.
+ */
+typedef struct {
+  uint32_t start;	// the beat it begins on
+  uint16_t len;		// clocks long, 0 for none
+  uint16_t rec;		// clocks recorded so far, len once it plays
+  uint16_t adc[EXP_LOOP_MAX];
+} exp_loop_t;
+static exp_loop_t loops[EXP_PEDAL_COUNT];
 static uint32_t speed_pedal = EXP_PEDAL_COUNT;
 // The pedal whose pin is settling, and since when; EXP_PEDAL_COUNT for none
 static uint32_t settling = EXP_PEDAL_COUNT;
@@ -617,6 +633,36 @@ void expression_set_virtual(uint8_t pedal, bool hold, uint16_t position)
   virtual_held[pedal] = hold;
 }
 
+static void loop_message(uint32_t pedal, const char *what)
+{
+  char msg[10];
+  snprintf(msg, sizeof(msg), "EXP%u %s", (unsigned)pedal + 1U, what);
+  display_show_message(msg);
+}
+
+void expression_loop(uint8_t pedal, uint16_t len)
+{
+  if (pedal >= EXP_PEDAL_COUNT) return;
+  exp_loop_t *l = &loops[pedal];
+  uint32_t ms;
+  tempo_beat_now(&l->start, &ms);
+  l->start++;
+  l->rec = 0;
+  l->len = (len > EXP_LOOP_MAX) ? EXP_LOOP_MAX : len;
+  loop_message(pedal, len ? "REC" : "LIVE");
+}
+
+// How many clocks into the loop, or -1 before its first beat
+static int32_t loop_clock(const exp_loop_t *l)
+{
+  uint32_t beat, ms;
+  tempo_beat_now(&beat, &ms);
+  int32_t beats = (int32_t)(beat - l->start);
+  if (beats < 0) return -1;
+  uint32_t f = (ms > 60000U ? 60000U : ms) * tempo_get_bpm() / 2500U;	// ms * bpm * 24 / 60000
+  return beats * 24 + (int32_t)(f > 23U ? 23U : f);
+}
+
 void expression_clear_targets(void)
 {
   for (uint32_t i = 0; i < EXP_PEDAL_COUNT; i++) {
@@ -871,6 +917,7 @@ void expression_init(void)
     pedals[i].auto_primed = false;
     pedals[i].bank = 0xFFU;
     pedals[i].pickup = false;
+    loops[i].len = 0;
     set_pin_pulldown(kExpChannels[i]);   // never leave the pin floating
   }
   settling = EXP_PEDAL_COUNT;
@@ -962,6 +1009,21 @@ static void process_pedal(uint32_t i)
   if (virtual_held[i]) {
       // Where a real pedal at that position would read
       raw_avg = travel_to_adc(&p->cal, virtual_pos[i]);
+  }
+  exp_loop_t *l = &loops[i];
+  bool looping = false;
+  if (l->len) {
+      int32_t t = loop_clock(l);
+      if (t >= 0) {
+          if (l->rec < l->len) {
+              while (l->rec < l->len && l->rec <= (uint32_t)t) l->adc[l->rec++] = (uint16_t)raw_avg;
+              if (l->rec == l->len) loop_message(i, "LOOP");
+          }
+          if (l->rec == l->len) {
+              raw_avg = l->adc[(uint32_t)t % l->len];
+              looping = true;
+          }
+      }
   }
 
   if (!p->initialised) {
@@ -1092,7 +1154,7 @@ static void process_pedal(uint32_t i)
           p->last_sent_midi = seven ? (uint8_t)send_value : (uint8_t)(send_value >> 7);
           // Show where it went, when the foot moved it (not on entering a bank)
           uint8_t show = flash_settings_exp_display((uint8_t)i);
-          if (show != EXP_DISPLAY_OFF && enabled && kind != SEND_SCROLL && !forced
+          if (show != EXP_DISPLAY_OFF && enabled && kind != SEND_SCROLL && !forced && !looping
               && was != 0xFFU && was != p->last_sent_midi) {
               display_show_pedal((uint8_t)i, p->last_sent_midi, show,
                                  overrides[i].active ? overrides[i].label : NULL);

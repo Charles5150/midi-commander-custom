@@ -3113,3 +3113,45 @@ test("the Loopy Pro template: a clip recorded on the press and lit by Loopy, sto
   tap(sim, 0);
   assert.deepEqual(usb(), ["USB b0 32 7f", "USB b0 32 00"], "UNDO");
 });
+
+test("an Exp Loop records how the pedal moves and plays it back in time until switched off (1.55)", async () => {
+  // HOME's switch 1 records pedal 1 (CC 11) for half a bar and loops it
+  const sim = simWithDemo(await flashWith(packDemo([
+    "e = d['Expression_Settings']",
+    "e.loc[e.Pedal == '1', ['Min_ADC', 'Max_ADC', 'Curve', 'Toe_Button', 'Auto_Button', 'Takeover']] = ['0', '4000', 'Linear', '', '', 'Jump']",
+    "b = d['Button_Settings']; row = (b.Bank_Number == '0') & (b.Button_Identifier == '1')",
+    "b.loc[row, ['A_CommandType','A_Channel_(PC/CC/Note/PB)','A_Number_(PC/CC/Note)','A_OnValue_(CC/PB)','A_Toggle_(CC/PB/Note)','A_KeyMode_(Key)']] = ['Exp','','1/2','1','Y','Loop']",
+  ].join("\n"))));
+  const pedal = await Pedal.open(sim.access);
+  const bpm = (await running(sim, () => pedal.getState())).tempo || 120;
+  const cycle = Math.round(2 * 60000 / bpm);   // half a bar, in ms
+  const seen = watch(sim);
+  const cc11 = () => seen.splice(0).filter((m) => m.startsWith("USB b0 0b ")).map((m) => parseInt(m.slice(-2), 16));
+  // A sweep heel to toe and back, once every loop, so whichever stretch is
+  // recorded holds all of it
+  const sweep = (ms) => {
+    for (let t = 0; t < ms; t += 20) {
+      const x = (t % cycle) / cycle;
+      sim.pedal(0, Math.round(4000 * (x < 0.5 ? 2 * x : 2 - 2 * x)));
+      sim.run(20);
+    }
+  };
+  sim.pedal(0, 0);
+  sim.run(500);
+  tap(sim, 0);
+  sweep(3 * cycle);
+  sim.pedal(0, 0);  // the foot at the heel from now on
+  sim.run(300);
+  cc11();
+  sim.run(3 * cycle);
+  const played = cc11();
+  assert.ok(Math.max(...played) >= 100 && Math.min(...played) <= 20, `the loop sweeps on its own: ${played}`);
+  const rises = played.slice(1).filter((v, i) => played[i] < 64 && v >= 64).length;
+  assert.ok(rises >= 2 && rises <= 4, `once a loop: ${rises} rises in three`);
+
+  tap(sim, 0);  // off: the pedal is the foot's again
+  sim.run(500);
+  cc11();
+  sim.run(2 * cycle);
+  assert.deepEqual(cc11(), [], "at the heel, nothing more moves");
+});

@@ -477,7 +477,7 @@ One pedal as the wah, then the volume, then a parameter. `CommandType` `Exp` cha
 | Field | Meaning |
 |---|---|
 | `OnValue` | The pedal, 1 or 2 |
-| `KeyMode` | `CC` sends it to the CC in `Number`, on `Channel` or, left empty, on the pedal's own channel. `Off` silences it. `Own` gives it back what it sends in this bank. `Speed` makes it set the [speed of the LFOs and sequences](08-expression.md#speed-of-the-lfos-and-sequences) (firmware 0.70). `Add` makes it send [one more CC](#one-pedal-to-several-ccs) as well (firmware 0.83). `Wheel` and `Arrows` make it [scroll on the computer](08-expression.md#scrolling-on-the-computer) (firmware 0.95) |
+| `KeyMode` | `CC` sends it to the CC in `Number`, on `Channel` or, left empty, on the pedal's own channel. `Off` silences it. `Own` gives it back what it sends in this bank. `Speed` makes it set the [speed of the LFOs and sequences](08-expression.md#speed-of-the-lfos-and-sequences) (firmware 0.70). `Add` makes it send [one more CC](#one-pedal-to-several-ccs) as well (firmware 0.83). `Wheel` and `Arrows` make it [scroll on the computer](08-expression.md#scrolling-on-the-computer) (firmware 0.95). `Loop` [records how it moves and loops it](#looping-a-pedal-movement) (firmware 1.55) |
 | `Toggle` | `Y`: only while the button is on |
 
 - It lasts until another `Exp` for the same pedal, or a bank change.
@@ -489,7 +489,7 @@ One pedal as the wah, then the volume, then a parameter. `CommandType` `Exp` cha
 
 <details><summary>Under the hood</summary>
 
-Like `Wait`, an `Exp` is marked by the low nibble of the empty command type, 5; byte 1 is the pedal with the toggle bit, byte 2 the CC, 0x80 for Off, 0x81 for Own, 0x82 for Speed, 0x83 for Add, 0x84 for Wheel or 0x85 for Arrows, and byte 3 the channel, 0 for the pedal's own. Older firmware ignores it.
+Like `Wait`, an `Exp` is marked by the low nibble of the empty command type, 5; byte 1 is the pedal with the toggle bit, byte 2 the CC, 0x80 for Off, 0x81 for Own, 0x82 for Speed, 0x83 for Add, 0x84 for Wheel, 0x85 for Arrows or 0x86 for Loop, and byte 3 the channel, 0 for the pedal's own, or for Loop the length, an index into the LFO's divisions. Older firmware ignores it.
 
 </details>
 
@@ -527,6 +527,28 @@ A crossfade on pedal 1, in bank 2's enter list:
 CC 30 goes up from 0 to 127 as CC 31 comes down from 127 to 0, and the pedal still sends its own CC too.
 
 *Firmware 0.83 or later.*
+
+#### Looping a pedal movement
+
+A wah that keeps rocking, a filter that opens over two bars, a volume swell on every beat, while both feet are free. An `Exp` with `KeyMode` `Loop` records how the pedal moves and then plays it back round and round, in time:
+
+| Field | Meaning |
+|---|---|
+| `OnValue` | The pedal, 1 or 2 |
+| `Number` | How long the loop is, a note division as an LFO's: `1/16T` to `4/1`, `1/1` being a bar of 4/4, `2/1` two and `4/1` four. Empty for `1/1` |
+| `Toggle` | `Y`: the loop plays while the button is on, and switching it off gives the pedal back to the foot |
+
+- Recording starts on the next beat and lasts the length; move the pedal meanwhile as you want it to go. What you play is heard as usual while it records.
+- Then the pedal plays it back by itself, round and round, as if your foot did it: through its curve, its target, an `Exp` `Add`'s CCs, its toe and heel switches and its auto-engage. Your foot is ignored meanwhile.
+- The loop keeps the beat: a new tap or the computer's clock speeds it up or slows it down, as it does the LFOs.
+- Each press records anew; as a toggle, the press that switches the button off stops the loop instead. A `Panic` stops it too.
+- The display says `EXP1 REC` on the press, `EXP1 LOOP` when it starts playing back, and `EXP1 LIVE` when it stops.
+- It goes on through a bank change, as an LFO does. Entering a bank, or switching the pedal on, never starts one: only a press records.
+- One loop per pedal, up to four bars, a reading every 24th of a beat. Nothing is kept across a power cycle.
+
+You can try it without a pedal on the jack: the configurators' virtual pedal is recorded like a foot.
+
+*Firmware 1.55 or later*; older firmware ignores it.
 
 ### Values and conditions
 
@@ -770,7 +792,7 @@ The reference: every column of a command slot in the CSV, and what each command 
 |---|---|---|---|---|---|---|
 | `CommandType` | | | | | | `PC`, `PCInc`, `CC`, `CCInc`, `Note`, `PB`, `Key`, `Media`, `Bank`, `SysEx`, `Tap`, `Start`, `Stop`, `MMC`, `Song`, `Panic`, `Scene`, `Wait`, `Ramp`, `LFO`, `Seq`, `Exp`, `Chan`, `Value`, `If`, `Macro`, `Button`, `Listen`, `NRPN`, `Pressure`, `Setting`, `Cycle` (short press only), `Leave` (a bank's enter list only), or empty for none |
 | `Channel_(PC/CC/Note/PB)` | ✓ | ✓ | ✓ | ✓ | | MIDI channel 1–16. Exp: empty for the pedal's own. Chan: the list of channels, `1 2 3` or `1-3`. If `Program is`: the channel it looks at |
-| `Number_(PC/CC/Note)` | ✓ | ✓ | ✓ | | ✓ | PC: program 0–127. CC and CCInc: controller number. PCInc: the last program, 127 when empty. Note: note number. Key: modifier mask. SysEx: the string, 0–15. Exp: the CC the pedal sends. Value: which of the eight, 1–8. If: the button it looks at, `1`–`4` or `A`–`D`, or the value, 1–8. Macro and Button: the button, `1`–`4` or `A`–`D`. Listen: the CC it listens on. NRPN: the parameter, 0–16383. Wait `Bar` and `Count`: the beats in a bar, 1–32, empty for 4. Scene `Save`: the button whose scene it stores. |
+| `Number_(PC/CC/Note)` | ✓ | ✓ | ✓ | | ✓ | PC: program 0–127. CC and CCInc: controller number. PCInc: the last program, 127 when empty. Note: note number. Key: modifier mask. SysEx: the string, 0–15. Exp: the CC the pedal sends, or for `Loop` the length, `1/16T` to `4/1`, empty for `1/1`. Value: which of the eight, 1–8. If: the button it looks at, `1`–`4` or `A`–`D`, or the value, 1–8. Macro and Button: the button, `1`–`4` or `A`–`D`. Listen: the CC it listens on. NRPN: the parameter, 0–16383. Wait `Bar` and `Count`: the beats in a bar, 1–32, empty for 4. Scene `Save`: the button whose scene it stores. |
 | `OnValue_(CC/PB)` | | ✓ | | ✓ | ✓ | CC: value on press (0–127). CCInc: the value it starts from, 0 when empty. PB: −8192..8191. SysEx: the value where the string has `VV`, 0–127. Key: key name. Media: media key name, or a mouse click. Cycle: the state's label, up to 4 characters. Exp: the pedal, 1 or 2. MMC `Locate`: where to go, in seconds. Song: the song number 0–127, or the position in sixteenth notes. LFO: the length of a cycle, `1/16T` `1/16` `1/8T` `1/8` `1/4T` `1/8.` `1/4` `1/2T` `1/4.` `1/2` `1/2.` `1/1` `2/1` `4/1` (empty for `1/4`). Seq: its two steps, a value 0–127 or `-` for a silent one, `100 -`. Value: the amount. If: what the value is compared with, the bank, or the program. Bank: the bank, or how many to move; for `Config`, the slot 1–4; for `Setlist`, the setlist 1–4 or `Next`. Tap `Set`: the BPM, 30–300, 120 when empty. Tap `Out`: the taps, 4 when empty. Macro: the bank the button is in. Button: the same, or empty for the bank showing. Listen: the value meaning on, 127 when empty. Pressure: the value on press, 127 when empty. Setting: `On`, `Off` or `Configured`, or for `LEDs` the percent, 1–100, for `Thru Channel` the channel, 1–16, for `Transpose` and `Transpose By` the semitones, −48 to 48 |
 | `OffValue_(CC)` | | ✓ | | | | CC: value on release / toggle off (0–127), empty for none. CCInc, PCInc and Tap `Up` / `Down`: the step, 1 when empty. Value: the highest it goes, 127 when empty. Listen: the value meaning off, 0 when empty. Pressure: as a CC |
 | `BankSelect_(PC)` | ✓ | | | | | 0–16383, sent as CC#32 (LSB) before the PC |

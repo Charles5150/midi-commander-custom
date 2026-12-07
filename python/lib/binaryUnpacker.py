@@ -95,6 +95,7 @@ from lib.cmdBinaryPacker import (
     EXP_TARGET_ADD,
     EXP_TARGET_WHEEL,
     EXP_TARGET_ARROWS,
+    EXP_TARGET_LOOP,
     CYCLE_LABEL_COUNT,
     CYCLE_LABEL_LEN,
     PC_FORCE,
@@ -375,6 +376,9 @@ def unpack_command(raw: bytes, cycle_labels=None) -> dict:
             cmd["KeyMode_(Key)"] = "Wheel"
         elif b2 == EXP_TARGET_ARROWS:
             cmd["KeyMode_(Key)"] = "Arrows"
+        elif b2 == EXP_TARGET_LOOP:
+            cmd["KeyMode_(Key)"] = "Loop"
+            cmd["Number_(PC/CC/Note)"] = LFO_DIVISIONS[min(b3, len(LFO_DIVISIONS) - 1)]
         elif b2 < 0x80:
             cmd["KeyMode_(Key)"] = "CC"
             cmd["Number_(PC/CC/Note)"] = str(b2)

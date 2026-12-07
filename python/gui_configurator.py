@@ -861,6 +861,8 @@ class SlotEditor:
                 self.initial["OffValue_(CC)"] = ""
         if cmd_type == "Setting" and mode != clean(self.initial.get("KeyMode_(Key)")):
             self.initial["OnValue_(CC/PB)"] = ""  # each setting takes values of its own
+        if cmd_type == "Exp" and "Loop" in (mode, clean(self.initial.get("KeyMode_(Key)"))):
+            self.initial["Number_(PC/CC/Note)"] = ""  # a CC or a loop's length
         self.initial = dict(self.initial, **{"KeyMode_(Key)": mode})
         self._rebuild(cmd_type)
 
@@ -1380,8 +1382,15 @@ class SlotEditor:
                            self.initial.get("Channel_(PC/CC/Note/PB)"), width=65)
                 c.pack(side="left")
                 self.widgets["channel"] = c
+            if w.get() == "Loop":
+                self._label("Length")
+                d = clean(self.initial.get("Number_(PC/CC/Note)"))
+                n = Option(self.params, LFO_DIVISIONS, d if d in LFO_DIVISIONS else "1/1", width=65)
+                n.pack(side="left")
+                self.widgets["exploop"] = n
             self._check("toggle", "Toggle", "Toggle_(CC/PB/Note)")
             hint = ("(also sends the CC below: Off at the heel, On at the toe)" if w.get() == "Add"
+                    else "(records the pedal from the next beat, then plays it back in time)" if w.get() == "Loop"
                     else "(scrolls on the computer, faster towards the toe)" if w.get() in ("Wheel", "Arrows")
                     else "(until the bank changes; a toggle gives it back when off)")
             ctk.CTkLabel(
@@ -1473,6 +1482,8 @@ class SlotEditor:
         if cmd_type == "Exp":
             out["OnValue_(CC/PB)"] = w["exppedal"].value()
             out["KeyMode_(Key)"] = w["exptarget"].value()
+            if "exploop" in w:
+                out["Number_(PC/CC/Note)"] = w["exploop"].value()
             if out["Channel_(PC/CC/Note/PB)"] == "Own":
                 out["Channel_(PC/CC/Note/PB)"] = ""
         if cmd_type == "Value":

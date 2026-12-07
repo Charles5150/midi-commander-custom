@@ -88,6 +88,7 @@ Everything the firmware and its tools can do, grouped the way the manual is. Eac
 - **Pitch Bend and 14-bit CC from a pedal.** An expression pedal can send Pitch Bend, for a whammy, or a 14-bit CC pair, with 16384 steps instead of 128, for sweeps without zipper noise on synths and plugins that read them.
 - **A SysEx parameter from a pedal.** A pedal can sweep a parameter that a device only takes by SysEx, its position written into a stored message; see [A SysEx parameter](08-expression.md#a-sysex-parameter).
 - **An expression pedal as the speed of the LFOs and sequences.** Instead of a CC, a pedal can set how fast every LFO and step sequence goes, heel slow and toe fast, always on a note division of the tempo: a tremolo that speeds up under your foot and stays in time.
+- **A pedal movement on a loop.** A button records how an expression pedal moves for a beat up to four bars, then plays it back round and round in time while both feet are free: a wah that keeps rocking or a filter that opens over two bars, your own gesture instead of an LFO's shape; see [Looping a pedal movement](06-commands.md#looping-a-pedal-movement).
 - **Scrolling lyrics on the computer.** With `Wheel` or `Arrows`, a pedal scrolls lyrics, a score or a teleprompter, faster the further you press it; see [Scrolling on the computer](08-expression.md#scrolling-on-the-computer).
 
 ## The display
