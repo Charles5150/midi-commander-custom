@@ -241,12 +241,46 @@ uint8_t midiCmd_outputs_off(void){
 	return outputs_off;
 }
 
+/*
+ * Setting commands (1.52): the USB thru and the outputs changed live, until
+ * another Setting or power off. Never written to flash. An output a Setting
+ * turned off stays off for everything the pedal sends itself, as if every
+ * command had a Chan above it saying so.
+ */
+static uint8_t outputs_muted = 0;	// CHAN_NO_USB | CHAN_NO_DIN
+static uint8_t live_thru = SETTING_CONFIGURED;
+
+static uint8_t outputs_closed(void){
+	return outputs_off | outputs_muted;
+}
+
+bool midiCmd_thru_on(void){
+	uint8_t v = live_thru;
+	if(v == SETTING_CONFIGURED){
+		v = pGlobalSettings[GLOBAL_SETTINGS_USB_THRU];
+		if(v == 0xFF) return false;
+	}
+	return v & USB_THRU_ON;
+}
+
+// What the setting is now, 1 on or 0 off, for the display
+uint8_t midiCmd_setting(uint8_t which, uint8_t value){
+	if(which == SETTING_USB_THRU){
+		live_thru = value;
+		return midiCmd_thru_on();
+	}
+	uint8_t bit = (which == SETTING_DIN_OUT) ? CHAN_NO_DIN : CHAN_NO_USB;
+	if(value == 0) outputs_muted |= bit;
+	else outputs_muted &= (uint8_t)~bit;
+	return !(outputs_muted & bit);
+}
+
 static void usb_tx(uint8_t *msg, uint16_t len){
-	if(!(outputs_off & CHAN_NO_USB)) MIDI_DataTx(msg, len);
+	if(!(outputs_closed() & CHAN_NO_USB)) MIDI_DataTx(msg, len);
 }
 
 static int8_t din_bytes(const uint8_t *data, uint8_t len){
-	if(outputs_off & CHAN_NO_DIN) return 0;
+	if(outputs_closed() & CHAN_NO_DIN) return 0;
 	return din_own(data, len) ? 0 : ERROR_BUFFERS_FULL;
 }
 
@@ -289,7 +323,7 @@ static int8_t send_events(uint8_t *events, uint8_t len){
 // A whole SysEx message, F0 to F7, to the outputs that are on
 void midiCmd_send_sysex(uint8_t *msg, uint8_t len){
 	display_midi_out(msg, 1);
-	if(!(outputs_off & CHAN_NO_USB)) sysex_send_message(msg, len);
+	if(!(outputs_closed() & CHAN_NO_USB)) sysex_send_message(msg, len);
 	din_bytes(msg, len);
 }
 

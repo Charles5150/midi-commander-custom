@@ -1105,5 +1105,42 @@ class ParamTest(unittest.TestCase):
             self.assertRegex(defines, rf"#define\s+{name}\s+\({value}\)")
 
 
+class SettingTest(unittest.TestCase):
+    """A global setting changed live: USB thru, an output, the LEDs (#218, firmware 1.52)."""
+
+    pack = staticmethod(ParamTest.pack)
+
+    def test_encoding(self):
+        """A Bank command of mode 12: byte 1 the setting with the toggle bit,
+        byte 2 1 on, 0 off, the percent, or 0x7F for the configured way."""
+        self.assertEqual(list(self.pack("Setting", mode="USB Thru", on="Off")), [0x4C, 0, 0, 0])
+        self.assertEqual(list(self.pack("setting", mode="din out", on="on", toggle="Y")), [0x4C, 0x81, 1, 0])
+        self.assertEqual(list(self.pack("Setting", mode="USB Out", on="Configured")), [0x4C, 2, 0x7F, 0])
+        self.assertEqual(list(self.pack("Setting", mode="LEDs", on="20", toggle="Y")), [0x4C, 0x83, 20, 0])
+        self.assertEqual(list(self.pack("Setting", mode="LEDs", on="configured")), [0x4C, 3, 0x7F, 0])
+
+    def test_round_trip(self):
+        for mode, on, toggle in (("USB Thru", "On", "N"), ("DIN Out", "Off", "Y"), ("USB Out", "Configured", "N"),
+                                 ("LEDs", "1", "N"), ("LEDs", "100", "Y"), ("LEDs", "Configured", "Y")):
+            d = unpacker.unpack_command(self.pack("Setting", mode=mode, on=on, toggle=toggle))
+            self.assertEqual((d["CommandType"], d["KeyMode_(Key)"], d["OnValue_(CC/PB)"], d["Toggle_(CC/PB/Note)"]),
+                             ("Setting", mode, on, toggle))
+
+    def test_bad_values(self):
+        for cols in ({"mode": "Thru"}, {"mode": ""}, {"mode": "LEDs", "on": "0"}, {"mode": "LEDs", "on": "101"},
+                     {"mode": "LEDs", "on": ""}, {"mode": "DIN Out", "on": "50"}):
+            with self.assertRaises(ValueError):
+                self.pack("Setting", **cols)
+
+    def test_firmware_agrees(self):
+        with open(os.path.join(os.path.dirname(HERE), "..", "firmware", "Core", "Inc", "midi_defines.h")) as f:
+            defines = f.read()
+        self.assertRegex(defines, rf"#define\s+BANK_MODE_SETTING\s+\({cbp.BANK_MODE_SETTING}\)")
+        self.assertRegex(defines, rf"#define\s+SETTING_CONFIGURED\s+\(0x{cbp.SETTING_CONFIGURED:02X}\)")
+        for i, kind in enumerate(cbp.SETTING_KINDS):
+            name = "SETTING_" + kind.upper().replace(" ", "_")
+            self.assertRegex(defines, rf"#define\s+{name}\s+\({i}\)")
+
+
 if __name__ == "__main__":
     unittest.main()

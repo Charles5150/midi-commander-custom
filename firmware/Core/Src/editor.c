@@ -189,7 +189,7 @@ static const char *other_name(const uint8_t *c){
 	case CMD_SCENE_NIBBLE:	return "Scene";
 	case CMD_PB_NIBBLE:		return "Bend";
 	case CMD_KEY_NIBBLE:	return "Key";
-	case CMD_BANK_NIBBLE:	return "Bank";
+	case CMD_BANK_NIBBLE:	return (c[0] & 0x0F) == BANK_MODE_SETTING ? "Setting" : "Bank";
 	case CMD_TAP_NIBBLE:
 		switch(c[0] & 0x0F){
 		case TAP_MODE_OUT:	return "Tap out";

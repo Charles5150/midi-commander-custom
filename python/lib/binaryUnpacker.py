@@ -34,6 +34,11 @@ from lib.flashLayout import (
 from lib.cmdBinaryPacker import (
     CMD_NO_CMD_NIBBLE,
     SETLIST_NEXT,
+    BANK_MODE_SETTING,
+    SETTING_CONFIGURED,
+    SETTING_CONFIGURED_NAME,
+    SETTING_KINDS,
+    SETTING_LEDS,
     CMD_WAIT_MODE,
     CMD_RAMP_MODE,
     CMD_CYCLE_MODE,
@@ -563,6 +568,13 @@ def unpack_command(raw: bytes, cycle_labels=None) -> dict:
             cmd["KeyMode_(Key)"] = "Value"
         elif b2:
             cmd["OnValue_(CC/PB)"] = str(b2 & 0x7F)
+    elif cmd_type == CMD_BANK_NIBBLE and b0 & 0x0F == BANK_MODE_SETTING:
+        cmd["CommandType"] = "Setting"
+        which = b1 & 0x7F
+        cmd["KeyMode_(Key)"] = SETTING_KINDS[which] if which < len(SETTING_KINDS) else SETTING_KINDS[0]
+        cmd["OnValue_(CC/PB)"] = (SETTING_CONFIGURED_NAME if b2 == SETTING_CONFIGURED
+                                  else str(b2) if which == SETTING_LEDS else "On" if b2 else "Off")
+        cmd["Toggle_(CC/PB/Note)"] = "Y" if b1 & 0x80 else "N"
     elif cmd_type == CMD_BANK_NIBBLE:
         cmd["CommandType"] = "Bank"
         mode = b0 & 0x0F

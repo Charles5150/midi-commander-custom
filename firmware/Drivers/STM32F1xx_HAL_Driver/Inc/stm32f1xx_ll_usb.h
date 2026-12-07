@@ -511,6 +511,16 @@ typedef struct
   * @}
   */
 
+/*
+ * MIDI Commander firmware: every endpoint is set up single buffered (see
+ * USBD_LL_Init in usbd_conf.c) and none is isochronous (control, bulk MIDI,
+ * interrupt HID), so the double buffered and isochronous paths of the driver
+ * are compiled out, 2.4 KB of flash. Make these read ep->doublebuffer and
+ * (ep->type == EP_TYPE_ISOC) again before using either.
+ */
+#define USB_EP_IS_DBL_BUF(ep)             (0U)
+#define USB_EP_IS_ISOC(ep)                 (0U)
+
 /** @defgroup USB_LL Device Speed
   * @{
   */

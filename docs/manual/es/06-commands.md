@@ -40,6 +40,7 @@ Un comando se puede guardar sin enviarlo: desmarca **On** junto a su letra, en l
 | `Macro` | Ejecuta la lista de otro botón en su sitio | [Macros](#macros) |
 | `Button` | Pulsa otro botón, o lo enciende o apaga, con su LED | [Pulsar otro botón](#pulsar-otro-botón) |
 | `Listen` | El CC en el que un equipo informa del estado del botón | [Escuchar otro CC](#escuchar-otro-cc) |
+| `Setting` | Apaga o enciende el thru USB o una salida, o baja el brillo de los LEDs, hasta apagar la pedalera | [Cambiar un ajuste en directo](#cambiar-un-ajuste-en-directo) |
 | `Tap` | Tap tempo, el reloj MIDI, fijar, retocar o guardar el tempo, marcar el CC de tap de un aparato, grabar pulsaciones que se repiten en su tiempo | [Tempo](07-tempo.md#tap-tempo), [Grabar una serie de pulsaciones](07-tempo.md#grabar-una-serie-de-pulsaciones) |
 | `LFO` | Hace oscilar a tempo el CC de abajo | [Tempo](07-tempo.md#lfo-sincronizado-al-tempo) |
 | `Seq` | Toca el CC o la nota de abajo como una secuencia por pasos | [Tempo](07-tempo.md#secuenciador-por-pasos) |
@@ -711,23 +712,51 @@ En el configurador, **Learn** en una casilla `Listen` la rellena desde el equipo
 
 *Firmware 0.69 o posterior.*
 
+## Cambiar un ajuste en directo
+
+Un comando `Setting` cambia desde un botón uno de los ajustes globales de la pedalera, en directo: no se escribe nada, y al encenderla vuelve a estar como dice la configuración. `KeyMode` dice qué ajuste, y `OnValue` cómo dejarlo:
+
+| `KeyMode` | `OnValue` | Qué hace |
+|---|---|---|
+| `USB Thru` | `On` u `Off` | Pasa a la salida DIN lo que entra por USB, o deja de pasarlo, como haría `USB_MIDI_Thru` |
+| `DIN Out` | `On` u `Off` | Off silencia todo lo que la pedalera envía por sí misma por la salida DIN |
+| `USB Out` | `On` u `Off` | Lo mismo por USB |
+| `LEDs` | 1–100 | El brillo de un LED encendido, en porcentaje |
+
+`Configured`, en `OnValue`, deja ese ajuste como lo tiene la configuración. Con `Toggle` activado, el botón lo alterna: la primera pulsación lo cambia, la siguiente lo deja como en la configuración, y el LED del botón muestra cuál de los dos está puesto.
+
+- La pantalla dice un momento cómo ha quedado el ajuste: `THRU OFF`, `DIN OFF`, `LEDS 20%`.
+- Una salida apagada es como si cada comando llevara encima un [`Chan`](#usb-din-o-las-dos) que lo enviara solo por la otra: PC, CC, notas, SysEx, Start y Stop, los pedales de expresión, todo lo que la pedalera envía por sí misma. El MIDI que pasa desde USB y el reloj MIDI salen como siempre: el thru tiene su propio `Setting`, y el reloj su `Clock_Output`.
+- También cuenta para los comandos que lo siguen en la misma lista: un `Setting` `DIN Out` `Off` al principio de una lista, y otro con `On` al final, envían solo por USB los comandos que hay entre ellos.
+- Con los LEDs atenuados, los que están encendidos en reposo por `Reverse` y `AlwaysOn` nunca brillan más que uno encendido.
+
+Dos usos: un toggle `LEDs` `20` para un escenario a oscuras, y un toggle `USB Thru` `Off` para que el MIDI que reproduce el DAW no llegue al ampli durante una canción.
+
+<details><summary>Por dentro</summary>
+
+Un comando `Bank` de modo 12 (byte 0 0x4C). El byte 1 es el ajuste, 0 `USB Thru`, 1 `DIN Out`, 2 `USB Out`, 3 `LEDs`, con el toggle en su bit alto; el byte 2 es 1 para encendido, 0 para apagado, el porcentaje, o 0x7F para `Configured`. El firmware anterior no hace nada con él.
+
+</details>
+
+*Firmware 1.52 o posterior.*
+
 ## Campos de un comando
 
 La referencia: cada columna de una casilla de comando en el CSV, y qué hace con ella cada tipo de comando. Un ✓ marca los tipos de comando que dan nombre a la columna.
 
 | Campo | PC | CC | Note | PB | Key | Significado |
 |---|---|---|---|---|---|---|
-| `CommandType` | | | | | | `PC`, `PCInc`, `CC`, `CCInc`, `Note`, `PB`, `Key`, `Media`, `Bank`, `SysEx`, `Tap`, `Start`, `Stop`, `MMC`, `Song`, `Panic`, `Scene`, `Wait`, `Ramp`, `LFO`, `Seq`, `Exp`, `Chan`, `Value`, `If`, `Macro`, `Button`, `Listen`, `NRPN`, `Pressure`, `Cycle` (solo pulsación corta), `Leave` (solo en la lista de entrada de un banco), o vacío para ninguno |
+| `CommandType` | | | | | | `PC`, `PCInc`, `CC`, `CCInc`, `Note`, `PB`, `Key`, `Media`, `Bank`, `SysEx`, `Tap`, `Start`, `Stop`, `MMC`, `Song`, `Panic`, `Scene`, `Wait`, `Ramp`, `LFO`, `Seq`, `Exp`, `Chan`, `Value`, `If`, `Macro`, `Button`, `Listen`, `NRPN`, `Pressure`, `Setting`, `Cycle` (solo pulsación corta), `Leave` (solo en la lista de entrada de un banco), o vacío para ninguno |
 | `Channel_(PC/CC/Note/PB)` | ✓ | ✓ | ✓ | ✓ | | Canal MIDI 1–16. Exp: vacío para el propio del pedal. Chan: la lista de canales, `1 2 3` o `1-3`. If `Program is`: el canal al que mira |
 | `Number_(PC/CC/Note)` | ✓ | ✓ | ✓ | | ✓ | PC: programa 0–127. CC y CCInc: número de controlador. PCInc: el último programa; 127 si está vacío. Note: número de nota. Key: máscara de modificadores. SysEx: la cadena, 0–15. Exp: el CC que envía el pedal. Value: cuál de los ocho, 1–8. If: el botón al que mira, `1`–`4` o `A`–`D`, o el valor, 1–8. Macro y Button: el botón, `1`–`4` o `A`–`D`. Listen: el CC que escucha. NRPN: el parámetro, 0–16383. Wait `Bar` y `Count`: los tiempos de un compás, 1–32, vacío para 4. Scene `Save`: el botón cuya escena guarda. |
-| `OnValue_(CC/PB)` | | ✓ | | ✓ | ✓ | CC: valor al pisar (0–127). CCInc: el valor del que parte; 0 si está vacío. PB: −8192..8191. SysEx: el valor donde la cadena tiene `VV`, 0–127. Key: nombre de la tecla. Media: nombre de la tecla multimedia, o un clic de ratón. Cycle: la etiqueta del estado, hasta 4 caracteres. Exp: el pedal, 1 o 2. MMC `Locate`: adónde ir, en segundos. Song: el número de canción 0–127, o la posición en semicorcheas. LFO: la duración de un ciclo, `1/16T` `1/16` `1/8T` `1/8` `1/4T` `1/8.` `1/4` `1/2T` `1/4.` `1/2` `1/2.` `1/1` `2/1` `4/1` (vacío es `1/4`). Seq: sus dos pasos, un valor 0–127 o `-` para uno en silencio, `100 -`. Value: la cantidad. If: con qué se compara el valor, el banco o el programa. Bank: el banco, o cuántos moverse; para `Config`, la ranura 1–4; para `Setlist`, el setlist 1–4 o `Next`. Tap `Set`: los BPM, 30–300; 120 si está vacío. Tap `Out`: los taps; 4 si está vacío. Macro: el banco en el que está el botón. Button: lo mismo, o vacío para el banco que se vea. Listen: el valor que significa encendido; 127 si está vacío. Pressure: el valor al pisar; 127 si está vacío |
+| `OnValue_(CC/PB)` | | ✓ | | ✓ | ✓ | CC: valor al pisar (0–127). CCInc: el valor del que parte; 0 si está vacío. PB: −8192..8191. SysEx: el valor donde la cadena tiene `VV`, 0–127. Key: nombre de la tecla. Media: nombre de la tecla multimedia, o un clic de ratón. Cycle: la etiqueta del estado, hasta 4 caracteres. Exp: el pedal, 1 o 2. MMC `Locate`: adónde ir, en segundos. Song: el número de canción 0–127, o la posición en semicorcheas. LFO: la duración de un ciclo, `1/16T` `1/16` `1/8T` `1/8` `1/4T` `1/8.` `1/4` `1/2T` `1/4.` `1/2` `1/2.` `1/1` `2/1` `4/1` (vacío es `1/4`). Seq: sus dos pasos, un valor 0–127 o `-` para uno en silencio, `100 -`. Value: la cantidad. If: con qué se compara el valor, el banco o el programa. Bank: el banco, o cuántos moverse; para `Config`, la ranura 1–4; para `Setlist`, el setlist 1–4 o `Next`. Tap `Set`: los BPM, 30–300; 120 si está vacío. Tap `Out`: los taps; 4 si está vacío. Macro: el banco en el que está el botón. Button: lo mismo, o vacío para el banco que se vea. Listen: el valor que significa encendido; 127 si está vacío. Pressure: el valor al pisar; 127 si está vacío. Setting: `On`, `Off` o `Configured`, o para `LEDs` el porcentaje, 1–100 |
 | `OffValue_(CC)` | | ✓ | | | | CC: valor al soltar / al apagar el toggle (0–127); vacío, ninguno. CCInc, PCInc y Tap `Up` / `Down`: el paso; 1 si está vacío. Value: hasta dónde llega como máximo; 127 si está vacío. Listen: el valor que significa apagado; 0 si está vacío. Pressure: como un CC |
 | `BankSelect_(PC)` | ✓ | | | | | 0–16383, enviado como CC#32 (LSB) antes del PC |
 | `BankSelectHighByte_(PC)` | ✓ | | | | | Y: envía también CC#0 (MSB) |
-| `Toggle_(CC/PB/Note)` | | ✓ | ✓ | ✓ | ✓ | Y: alterna on / off en pulsaciones sucesivas. Key / Media: mantener hasta la siguiente pulsación |
+| `Toggle_(CC/PB/Note)` | | ✓ | ✓ | ✓ | ✓ | Y: alterna on / off en pulsaciones sucesivas. Key / Media: mantener hasta la siguiente pulsación. Setting: la siguiente pulsación lo deja como en la configuración |
 | `Velocity_(Note)` | | | ✓ | | | 0–127 |
 | `Duration_(Note/PB)` | | | ✓ | ✓ | ✓ | En pasos de 10 ms, 0–127 (máx. 1,27 s). Media: igual que Key. Wait: la pausa en milisegundos, hasta 2550. Ramp: su tiempo en milisegundos, hasta 655350 |
-| `KeyMode_(Key)` | | | | | ✓ | Normal / Down / Up. PC: `Y` para Force, enviado aunque `Skip_Same_PC` esté activado. CCInc: Up / Down / Up Repeat / Down Repeat. PCInc: lo mismo, o Back. SysEx: Send / Value (vacío es Send). Tap: Tap / Clock / Set / Up / Down / Up Repeat / Down Repeat / Record / Playback / Erase / Out / Save. Listen: Steady / Slow / Fast / Dim. Exp: CC / Off / Own / Speed / Add / Wheel / Arrows. LFO: Sine / Triangle / SawUp / SawDown / Square / Random / Smooth (vacío es Sine). Seq: cuánto dura un paso, las mismas divisiones que el LFO (vacío es `1/8`), leído del primer comando de la serie. MMC: Play / Stop / Record / RecordExit / Pause / FastForward / Rewind / Locate / DeferredPlay / Chase / Eject / Reset (vacío es Play). Song: Select / Position. Value: Set / Add / Sub (vacío es Set). If: Button on / Button off / Value = / Value <> / Value < / Value >= / Bank is / Bank is not / Program is / Program is not. Bank: GoTo / Up / Down / Back / Page / PageHold / Config / NextConfig / Reveal / Direct / Lock / GigView / Setlist. Macro: Short / Long / Double. Button: Press / On / Off / Set On / Set Off, y detrás Long o Double para esas listas, o Back / Go To / Set To / Reset para un botón de ciclo (`OffValue` es el estado para Go To y Set To). Wait: Time / Beat / Bar / Count (vacío para Time). NRPN: NRPN / RPN / NRPN 14-bit / RPN 14-bit (vacío para NRPN). Chan: Both / USB / DIN (vacío para Both). Scene: `Recall` (o vacío) o `Save`, `Save Long`, `Save Double`. |
+| `KeyMode_(Key)` | | | | | ✓ | Normal / Down / Up. PC: `Y` para Force, enviado aunque `Skip_Same_PC` esté activado. CCInc: Up / Down / Up Repeat / Down Repeat. PCInc: lo mismo, o Back. SysEx: Send / Value (vacío es Send). Tap: Tap / Clock / Set / Up / Down / Up Repeat / Down Repeat / Record / Playback / Erase / Out / Save. Listen: Steady / Slow / Fast / Dim. Exp: CC / Off / Own / Speed / Add / Wheel / Arrows. LFO: Sine / Triangle / SawUp / SawDown / Square / Random / Smooth (vacío es Sine). Seq: cuánto dura un paso, las mismas divisiones que el LFO (vacío es `1/8`), leído del primer comando de la serie. MMC: Play / Stop / Record / RecordExit / Pause / FastForward / Rewind / Locate / DeferredPlay / Chase / Eject / Reset (vacío es Play). Song: Select / Position. Value: Set / Add / Sub (vacío es Set). If: Button on / Button off / Value = / Value <> / Value < / Value >= / Bank is / Bank is not / Program is / Program is not. Bank: GoTo / Up / Down / Back / Page / PageHold / Config / NextConfig / Reveal / Direct / Lock / GigView / Setlist. Macro: Short / Long / Double. Button: Press / On / Off / Set On / Set Off, y detrás Long o Double para esas listas, o Back / Go To / Set To / Reset para un botón de ciclo (`OffValue` es el estado para Go To y Set To). Wait: Time / Beat / Bar / Count (vacío para Time). NRPN: NRPN / RPN / NRPN 14-bit / RPN 14-bit (vacío para NRPN). Chan: Both / USB / DIN (vacío para Both). Scene: `Recall` (o vacío) o `Save`, `Save Long`, `Save Double`. Setting: USB Thru / DIN Out / USB Out / LEDs. |
 | `Off` | | | | | | Y: el comando está [apagado](#apagar-un-comando), se guarda aquí y se envía como nada. Vacío, o sin la columna, está encendido |
 
 ---

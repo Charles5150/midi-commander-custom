@@ -9,6 +9,7 @@
 #define INC_MIDI_CMDS_H_
 
 #include <stdint.h>
+#include <stdbool.h>
 
 #define ERROR_BUFFERS_FULL (-1)
 
@@ -39,6 +40,8 @@ void midiCmd_force_channel(uint8_t channel);	// 1-16 while a Chan command sends,
 uint8_t midiCmd_forced_channel(void);	// the channel being forced, 0 for none
 void midiCmd_limit_outputs(uint8_t off);	// CHAN_NO_USB | CHAN_NO_DIN while a Chan command sends, 0 after
 uint8_t midiCmd_outputs_off(void);	// the outputs a Chan command turned off
+bool midiCmd_thru_on(void);	// USB to DIN thru, as configured or as a Setting command left it
+uint8_t midiCmd_setting(uint8_t which, uint8_t value);	// SETTING_USB_THRU, _DIN_OUT or _USB_OUT; 1 if on after
 uint8_t midiCmd_channel(uint8_t stored);	// the channel a command really goes out on
 uint8_t midiCmd_cc_sent(uint8_t channel, uint8_t cc);	// the last value sent on CC cc, channel 0-15; 0xFF none yet
 uint8_t midiCmd_get_cmd_toggle(uint8_t *pRom);

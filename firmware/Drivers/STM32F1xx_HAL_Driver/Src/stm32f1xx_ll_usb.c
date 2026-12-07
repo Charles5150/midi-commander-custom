@@ -657,7 +657,7 @@ HAL_StatusTypeDef USB_EPStartXfer(USB_OTG_GlobalTypeDef *USBx, USB_OTG_EPTypeDef
 
       USBx_INEP(epnum)->DIEPTSIZ |= (USB_OTG_DIEPTSIZ_XFRSIZ & ep->xfer_len);
 
-      if (ep->type == EP_TYPE_ISOC)
+      if (USB_EP_IS_ISOC(ep))
       {
         USBx_INEP(epnum)->DIEPTSIZ &= ~(USB_OTG_DIEPTSIZ_MULCNT);
         USBx_INEP(epnum)->DIEPTSIZ |= (USB_OTG_DIEPTSIZ_MULCNT & (1U << 29));
@@ -666,7 +666,7 @@ HAL_StatusTypeDef USB_EPStartXfer(USB_OTG_GlobalTypeDef *USBx, USB_OTG_EPTypeDef
     /* EP enable, IN data in FIFO */
     USBx_INEP(epnum)->DIEPCTL |= (USB_OTG_DIEPCTL_CNAK | USB_OTG_DIEPCTL_EPENA);
 
-    if (ep->type != EP_TYPE_ISOC)
+    if (!USB_EP_IS_ISOC(ep))
     {
       /* Enable the Tx FIFO Empty Interrupt for this EP */
       if (ep->xfer_len > 0U)
@@ -709,7 +709,7 @@ HAL_StatusTypeDef USB_EPStartXfer(USB_OTG_GlobalTypeDef *USBx, USB_OTG_EPTypeDef
       USBx_OUTEP(epnum)->DOEPTSIZ |= USB_OTG_DOEPTSIZ_XFRSIZ & (ep->maxpacket * pktcnt);
     }
 
-    if (ep->type == EP_TYPE_ISOC)
+    if (USB_EP_IS_ISOC(ep))
     {
       if ((USBx_DEVICE->DSTS & (1U << 8)) == 0U)
       {
@@ -2021,7 +2021,7 @@ HAL_StatusTypeDef USB_ActivateEndpoint(USB_TypeDef *USBx, USB_EPTypeDef *ep)
 
   PCD_SET_EP_ADDRESS(USBx, ep->num, ep->num);
 
-  if (ep->doublebuffer == 0U)
+  if (USB_EP_IS_DBL_BUF(ep) == 0U)
   {
     if (ep->is_in != 0U)
     {
@@ -2029,7 +2029,7 @@ HAL_StatusTypeDef USB_ActivateEndpoint(USB_TypeDef *USBx, USB_EPTypeDef *ep)
       PCD_SET_EP_TX_ADDRESS(USBx, ep->num, ep->pmaadress);
       PCD_CLEAR_TX_DTOG(USBx, ep->num);
 
-      if (ep->type != EP_TYPE_ISOC)
+      if (!USB_EP_IS_ISOC(ep))
       {
         /* Configure NAK status for the Endpoint */
         PCD_SET_EP_TX_STATUS(USBx, ep->num, USB_EP_TX_NAK);
@@ -2077,7 +2077,7 @@ HAL_StatusTypeDef USB_ActivateEndpoint(USB_TypeDef *USBx, USB_EPTypeDef *ep)
       PCD_CLEAR_RX_DTOG(USBx, ep->num);
       PCD_CLEAR_TX_DTOG(USBx, ep->num);
 
-      if (ep->type != EP_TYPE_ISOC)
+      if (!USB_EP_IS_ISOC(ep))
       {
         /* Configure NAK status for the Endpoint */
         PCD_SET_EP_TX_STATUS(USBx, ep->num, USB_EP_TX_NAK);
@@ -2103,7 +2103,7 @@ HAL_StatusTypeDef USB_ActivateEndpoint(USB_TypeDef *USBx, USB_EPTypeDef *ep)
   */
 HAL_StatusTypeDef USB_DeactivateEndpoint(USB_TypeDef *USBx, USB_EPTypeDef *ep)
 {
-  if (ep->doublebuffer == 0U)
+  if (USB_EP_IS_DBL_BUF(ep) == 0U)
   {
     if (ep->is_in != 0U)
     {
@@ -2177,7 +2177,7 @@ HAL_StatusTypeDef USB_EPStartXfer(USB_TypeDef *USBx, USB_EPTypeDef *ep)
     }
 
     /* configure and validate Tx endpoint */
-    if (ep->doublebuffer == 0U)
+    if (USB_EP_IS_DBL_BUF(ep) == 0U)
     {
       USB_WritePMA(USBx, ep->xfer_buff, ep->pmaadress, (uint16_t)len);
       PCD_SET_EP_TX_CNT(USBx, ep->num, len);
@@ -2345,7 +2345,7 @@ HAL_StatusTypeDef USB_EPStartXfer(USB_TypeDef *USBx, USB_EPTypeDef *ep)
   }
   else /* OUT endpoint */
   {
-    if (ep->doublebuffer == 0U)
+    if (USB_EP_IS_DBL_BUF(ep) == 0U)
     {
       /* Multi packet transfer */
       if (ep->xfer_len > ep->maxpacket)
@@ -2384,7 +2384,7 @@ HAL_StatusTypeDef USB_EPStartXfer(USB_TypeDef *USBx, USB_EPTypeDef *ep)
         }
       }
       /* iso out double */
-      else if (ep->type == EP_TYPE_ISOC)
+      else if (USB_EP_IS_ISOC(ep))
       {
         /* Multi packet transfer */
         if (ep->xfer_len > ep->maxpacket)
@@ -2440,13 +2440,13 @@ HAL_StatusTypeDef USB_EPSetStall(USB_TypeDef *USBx, USB_EPTypeDef *ep)
   */
 HAL_StatusTypeDef USB_EPClearStall(USB_TypeDef *USBx, USB_EPTypeDef *ep)
 {
-  if (ep->doublebuffer == 0U)
+  if (USB_EP_IS_DBL_BUF(ep) == 0U)
   {
     if (ep->is_in != 0U)
     {
       PCD_CLEAR_TX_DTOG(USBx, ep->num);
 
-      if (ep->type != EP_TYPE_ISOC)
+      if (!USB_EP_IS_ISOC(ep))
       {
         /* Configure NAK status for the Endpoint */
         PCD_SET_EP_TX_STATUS(USBx, ep->num, USB_EP_TX_NAK);

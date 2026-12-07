@@ -707,8 +707,7 @@ static void sysex_use_cable(uint8_t cable){
 }
 
 static inline uint8_t usb_thru_enabled(void){
-	uint8_t v = pGlobalSettings[GLOBAL_SETTINGS_USB_THRU];
-	return v != 0xFF && (v & USB_THRU_ON);
+	return midiCmd_thru_on();	// a Setting command can change it live
 }
 
 /*

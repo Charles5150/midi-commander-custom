@@ -30,6 +30,7 @@ from lib.cmdBinaryPacker import (  # noqa: E402
     EXP_TARGETS, LFO_DIVISIONS, LFO_SHAPES, MEDIA_KEYS, RAMP_MAX_MS,
     MMC_COMMANDS, MMC_LOCATE_MAX, SONG_MODES, SONG_POSITION_MAX,
     VAR_MODES, VAR_COUNT, VAR_DEFAULT_TOP, IF_BUTTONS, IF_PROGRAM_NAMES, IF_TESTS, IF_BUTTON_TESTS, IF_VALUE_TESTS, IF_BANK_TESTS,
+    SETTING_CONFIGURED_NAME, SETTING_KINDS, SETTING_STATES,
     SCENE_BUTTONS, SCENE_MODES, MACRO_LISTS, LISTEN_LOOKS, BUTTON_ACTIONS, BUTTON_STATE_ACTIONS, BUTTON_STATE_MAX, CHAN_OUTPUTS, WAIT_BAR_MAX, NRPN_KINDS, NRPN_MAX, SYSEX_MODES, button_mode, command_type,
 )
 from lib.cheatSheet import cheat_sheet  # noqa: E402
@@ -1317,6 +1318,28 @@ class SlotEditor:
                 text="(the CC the device reports on; empty: 127/0. LED: how On shows)",
                 text_color=MUTED,
             ).pack(side="left", padx=8)
+        elif cmd_type == "Setting":
+            self._label("Change")
+            w = Option(self.params, SETTING_KINDS, self.initial.get("KeyMode_(Key)"), width=85,
+                       command=lambda v: self._remode("Setting", v))
+            w.pack(side="left")
+            self.widgets["settingkind"] = w
+            value = clean(self.initial.get("OnValue_(CC/PB)"))
+            if w.get() == SETTING_KINDS[-1]:
+                self._label("%")
+                v = Combo(self.params, ["10", "25", "50", "100", SETTING_CONFIGURED_NAME],
+                          value if value and value not in SETTING_STATES[:2] else "25", width=110)
+            else:
+                self._label("To")
+                v = Option(self.params, SETTING_STATES, value if value in SETTING_STATES else "On", width=100)
+            v.pack(side="left")
+            self.widgets["settingvalue"] = v
+            self._check("toggle", "Toggle", "Toggle_(CC/PB/Note)")
+            ctk.CTkLabel(
+                self.params,
+                text="(live, until power off; a toggle puts the configured way back when off)",
+                text_color=MUTED,
+            ).pack(side="left", padx=8)
         elif cmd_type == "Exp":
             self._label("Pedal")
             w = Option(self.params, ["1", "2"], self.initial.get("OnValue_(CC/PB)"), width=50)
@@ -1421,6 +1444,9 @@ class SlotEditor:
         if cmd_type == "Seq":
             out["OnValue_(CC/PB)"] = w["seqsteps"].value().strip()
             out["KeyMode_(Key)"] = w["seqdiv"].value()
+        if cmd_type == "Setting":
+            out["KeyMode_(Key)"] = w["settingkind"].value()
+            out["OnValue_(CC/PB)"] = w["settingvalue"].value()
         if cmd_type == "Exp":
             out["OnValue_(CC/PB)"] = w["exppedal"].value()
             out["KeyMode_(Key)"] = w["exptarget"].value()

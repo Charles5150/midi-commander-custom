@@ -20,6 +20,7 @@ from lib.cmdBinaryPacker import (
     BUTTON_ACTIONS, BUTTON_STATE_ACTIONS, BUTTON_STATE_MAX, CHAN_OUTPUTS, EXP_TARGETS, HID_SPECIAL_KEYS, IF_BUTTONS, IF_BANK_TESTS, IF_BUTTON_TESTS,
     IF_PROGRAM_NAMES, IF_TESTS, IF_VALUE_TESTS, LFO_DIVISIONS, LFO_SHAPES, LISTEN_LOOKS, MACRO_LISTS, MEDIA_KEYS,
     MMC_COMMANDS, MMC_LOCATE_MAX, NRPN_KINDS, NRPN_MAX, OFF_FIELD, RAMP_MAX_MS, SCENE_BUTTONS, SCENE_MODES,
+    SETTING_CONFIGURED_NAME, SETTING_KINDS, SETTING_STATES,
     SONG_MODES, SONG_POSITION_MAX, SYSEX_MODES, VAR_COUNT, VAR_DEFAULT_TOP, VAR_MODES, WAIT_BAR_MAX,
 )
 from lib.configPacker import (
@@ -38,7 +39,7 @@ THIS_BANK = "This bank"
 COMMAND_TYPES = [NO_COMMAND, "PC", "PCInc", "CC", "Note", "PB", "CCInc", "Key", "Media", "Bank",
                  "SysEx", "Tap", "Start", "Stop", "MMC", "Song", "Panic", "Scene", "Wait", "Ramp",
                  "LFO", "Seq", "Exp", "Chan", "Value", "If", "Macro", "Button", "Listen", "NRPN",
-                 "Pressure"]
+                 "Pressure", "Setting"]
 # Cycle splits a button's short press list into states, so only that list offers it
 SHORT_COMMAND_TYPES = COMMAND_TYPES + ["Cycle"]
 # Leave splits a bank's enter list into the commands on entering and on leaving
@@ -373,6 +374,13 @@ COMMAND_SPECS = {
                           _f(OFF, "Off", _int(0, 127)),
                           _f(MODE, "LED", _choice(LISTEN_LOOKS, blank=LISTEN_LOOKS[0]))],
                "hint": "the CC the device reports on; empty: 127/0. LED: how On shows"},
+    "Setting": {"fields": [_f(MODE, "Change", _choice(SETTING_KINDS)),
+                           _f(ON, "To", _choice(SETTING_STATES), **_when(MODE, *SETTING_KINDS[:3])),
+                           _f(ON, "%", {"kind": "combo", "options": ["10", "25", "50", "100", SETTING_CONFIGURED_NAME]},
+                              default="25", **_when(MODE, SETTING_KINDS[3])),
+                           _toggle()],
+                "hint": "live, until power off; Out Off mutes what the pedal sends there. "
+                        "A toggle puts the configured way back when off (firmware 1.52)"},
     "Exp": {"fields": [_f(ON, "Pedal", _choice(["1", "2"])), _f(MODE, "To", _choice(EXP_TARGETS)),
                        _f(NUM, "CC#", _int(0, 127), **_when(MODE, "CC")),
                        _f(CH, "Ch", _choice(["Own"] + CHANNELS, blank="Own"), **_when(MODE, "CC")),

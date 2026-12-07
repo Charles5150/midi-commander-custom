@@ -37,6 +37,7 @@ void leds_set_flash(uint16_t mask);
 #define LEDS_ONLY			(0x8000U)
 void leds_set_only(uint16_t mask);
 
+uint8_t leds_set_brightness(uint8_t percent);	// a Setting command's, SETTING_CONFIGURED back; the percent in use
 uint8_t leds_level_active(void);			// configured "on" level
 uint8_t leds_level_rest(void);				// configured "lit at rest" level
 

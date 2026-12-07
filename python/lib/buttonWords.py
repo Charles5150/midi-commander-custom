@@ -199,6 +199,14 @@ class _Words:
                 "Wheel": f"makes expression pedal {pedal} scroll the computer",
                 "Arrows": f"makes expression pedal {pedal} press the arrow keys",
             }.get(mode, f"changes what expression pedal {pedal} sends")
+        if kind == "Setting":
+            what = mode or "USB Thru"
+            if on.lower() == "configured":
+                return f"puts {what} back as configured"
+            if what == "LEDs":
+                return f"sets the LEDs to {on or '?'} %"
+            name = {"USB Thru": "the USB thru", "DIN Out": "the DIN output", "USB Out": "the USB output"}.get(what, what)
+            return f"turns {name} {(on or 'On').lower()}"
         if kind == "Seq":
             return f"plays the steps {on}" + (f", every {mode}" if mode else "")
         if kind == "Scene":

@@ -825,6 +825,51 @@ test("Button's cycle actions: Back and Go To send a cycle button's state, Set To
   assert.deepEqual(await step(7), ["00", "CH A"], "so D starts again at state 1");
 });
 
+test("Setting commands change the USB thru, mute an output and dim the LEDs live (before 1.52, there were none)", async () => {
+  // HOME: 1 mutes the DIN output as a toggle, 2 sends a CC, 3 turns the thru
+  // off and 4 puts it back as configured, A dims the LEDs to 25 % as a toggle
+  const sim = simWithDemo(await flashWith(packDemo([
+    "d.pop('LongPress_Settings')",
+    "g = d['Global_Settings']",
+    "g.loc[g.Label == 'USB_MIDI_Thru', 'Value'] = 'Y'",
+    "g.loc[g.Label == 'LED_Brightness', 'Value'] = '100'",
+    "b = d['Button_Settings']",
+    "cols = [c for c in b.columns if c[:2] in [x + '_' for x in 'ABCDEFGHIJ']]",
+    "for sw, cmd in (('1', ['Setting', 'DIN Out', 'Off', 'Y', '', '']), ('2', ['CC', '', '127', 'N', '20', '1']),",
+    "                ('3', ['Setting', 'USB Thru', 'Off', 'N', '', '']), ('4', ['Setting', 'USB Thru', 'Configured', 'N', '', '']),",
+    "                ('A', ['Setting', 'LEDs', '25', 'Y', '', ''])):",
+    "    row = (b.Bank_Number == '0') & (b.Button_Identifier == sw)",
+    "    for c in cols: b.loc[row, c] = ''",
+    "    b.loc[row, ['A_CommandType', 'A_KeyMode_(Key)', 'A_OnValue_(CC/PB)', 'A_Toggle_(CC/PB/Note)',",
+    "                'A_Number_(PC/CC/Note)', 'A_Channel_(PC/CC/Note/PB)']] = cmd",
+  ].join("\n"))));
+  const seen = watch(sim);
+  const press = (id) => { seen.length = 0; tap(sim, id); return seen.slice(); };
+  const thru = () => { seen.length = 0; sim.usbIn([0xb0, 30, 5]); sim.run(50); return seen.slice(); };
+  const level = (i) => { let lit = 0; for (let n = 0; n < 40; n++) { sim.run(25); lit = Math.max(lit, sim.leds()[i]); } return lit; };
+
+  assert.deepEqual(press(1), ["USB b0 14 7f", "DIN b0 14 7f"]);
+  assert.deepEqual(press(0), [], "a Setting sends nothing");
+  assert.deepEqual(press(1), ["USB b0 14 7f"], "the DIN output muted");
+  assert.deepEqual(thru(), ["DIN b0 1e 05"], "but not the thru");
+  assert.deepEqual(press(0), []);
+  assert.deepEqual(press(1), ["USB b0 14 7f", "DIN b0 14 7f"], "switched off: as configured again");
+
+  press(2);
+  assert.deepEqual(thru(), [], "the thru off");
+  press(3);
+  assert.deepEqual(thru(), ["DIN b0 1e 05"], "and back as configured");
+
+  assert.equal(level(0), 0);
+  press(0);
+  assert.equal(level(0), 16, "a lit LED at full brightness");
+  press(4);
+  assert.equal(level(4), 4, "25 %");
+  assert.equal(level(0), 4, "every lit LED");
+  press(4);
+  assert.equal(level(0), 16, "switched off: the configured brightness");
+});
+
 test("held, a Bank Direct button chooses any bank with two presses", async () => {
   const sim = simWithDemo();
   const pedal = await Pedal.open(sim.access);

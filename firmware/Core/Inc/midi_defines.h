@@ -366,6 +366,19 @@
 #define BANK_MODE_GIG		(10)	// Bank command low nibble: the gig view on the display, on or off (1.32)
 #define BANK_MODE_SETLIST	(11)	// Bank command low nibble: setlist byte 1 (0-3) or SETLIST_NEXT, from its first song (1.33)
 #define SETLIST_NEXT		(0x7F)
+// Setting (1.52): a global setting changed live, never written to flash, until
+// another Setting or power off. Byte 1 holds the setting, with the top bit
+// marking a toggling command, which puts the configured way back when switched
+// off. Byte 2 is the value: 1 on, 0 off, the percent for the LEDs, or
+// SETTING_CONFIGURED for the configured way back. DIN and USB Out off mute
+// what the pedal sends on that output itself; the thru and the clock go out as
+// ever.
+#define BANK_MODE_SETTING	(12)
+#define SETTING_USB_THRU	(0)
+#define SETTING_DIN_OUT		(1)
+#define SETTING_USB_OUT		(2)
+#define SETTING_LEDS		(3)
+#define SETTING_CONFIGURED	(0x7F)
 #define CONFIG_NEXT		(0x80)
 #define CMD_SCENE_NIBBLE	(0xA0)	// Scene: byte1 = buttons affected (bit 0 = button 1 .. bit 7 = D), byte2 = wanted states
 #define SCENE_SAVE		(1)	// Scene low nibble: store the toggles now into the first scene of byte 2's button (bits 0-2) and list (bits 4-5)

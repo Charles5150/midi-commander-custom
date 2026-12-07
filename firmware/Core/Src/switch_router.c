@@ -868,6 +868,25 @@ static const uint8_t *exp_label(const uint8_t *cmd){
 	return pButtonLabels + button * BUTTON_LABEL_LEN;
 }
 
+/*
+ * Setting (1.52): the USB thru, an output or the LEDs' brightness changed live,
+ * and the display says how it is now, "DIN OFF". A toggling one puts the
+ * configured way back when switched off.
+ */
+static void run_setting(const uint8_t *pRom, uint8_t toggleState){
+	static const char names[3][5] = {"THRU", "DIN", "USB"};
+	uint8_t which = pRom[1] & 0x7F;
+	uint8_t value = ((pRom[1] & 0x80) && !toggleState) ? SETTING_CONFIGURED : pRom[2];
+	char msg[10];
+	if(which == SETTING_LEDS){
+		snprintf(msg, sizeof(msg), "LEDS %u%%", leds_set_brightness(value));
+		update_leds_on_bank_change();	// the levels of the LEDs lit already
+	}
+	else if(which < SETTING_LEDS) snprintf(msg, sizeof(msg), "%s %s", names[which], midiCmd_setting(which, value) ? "ON" : "OFF");
+	else return;
+	display_show_message(msg);
+}
+
 static void send_exp(const uint8_t *pRom, uint8_t toggleState){
 	uint8_t pedal = pRom[1] & 0x7F;
 	if((pRom[1] & 0x80) && !toggleState){
@@ -1609,6 +1628,7 @@ void handle_cmd_sw_down(uint8_t *pRom, uint8_t toggleState){
 		case BANK_MODE_LOCK:        set_locked(!locked); break;
 		case BANK_MODE_GIG:         display_gig_toggle(); break;
 		case BANK_MODE_SETLIST:     setlist_select(pRom[1]); break;
+		case BANK_MODE_SETTING:     run_setting(pRom, toggleState); break;
 		default: pending_bank = (pRom[1] < MIDI_NUM_BANKS) ? pRom[1] : 0xFF; break;
 		}
 		break;

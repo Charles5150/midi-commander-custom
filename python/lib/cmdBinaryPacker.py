@@ -213,6 +213,15 @@ BANK_MODES = {"GOTO": 0, "UP": 1, "DOWN": 2}
 # byte 1 is one of them, 0-3, or SETLIST_NEXT
 SETLIST_COUNT = 4
 SETLIST_NEXT = 0x7F
+# Setting (firmware 1.52): a global setting changed live, a Bank command of its
+# own mode. Byte 1 is the setting, in SETTING_KINDS order, with the toggle bit;
+# byte 2 is 1 on, 0 off, the LEDs' percent, or SETTING_CONFIGURED
+BANK_MODE_SETTING = 12
+SETTING_KINDS = ["USB Thru", "DIN Out", "USB Out", "LEDs"]
+SETTING_LEDS = 3
+SETTING_CONFIGURED = 0x7F
+SETTING_CONFIGURED_NAME = "Configured"
+SETTING_STATES = ["On", "Off", SETTING_CONFIGURED_NAME]
 
 # USB HID Consumer Control usage IDs (usage page 0x0C) for media keys
 MEDIA_KEYS = {
@@ -671,6 +680,34 @@ def cmd_bank(cmd):
     else:
         value = max(1, min(31, value or 1))  # relative step
     return [CMD_BANK_NIBBLE | mode, value, 0, 0]
+
+
+def cmd_setting(cmd):
+    """Change a global setting live, never written to flash (firmware 1.52).
+
+    KeyMode is the setting: USB Thru, DIN Out (what the pedal sends on the DIN
+    output), USB Out (on USB), or LEDs (the brightness of a lit LED). OnValue is
+    On or Off, the LEDs' percent 1-100, or Configured to put the configured way
+    back. As a toggle, switching it off puts the configured way back.
+    """
+    names = {k.upper().replace(" ", ""): i for i, k in enumerate(SETTING_KINDS)}
+    kind = cell_text(cmd.get("KeyMode_(Key)")).upper().replace(" ", "")
+    if kind not in names:
+        raise ValueError(f"Setting must be one of {', '.join(SETTING_KINDS)}, "
+                         f"not {cmd.get('KeyMode_(Key)')!r}")
+    which = names[kind]
+    text = cell_text(cmd.get("OnValue_(CC/PB)"))
+    if text.lower() == SETTING_CONFIGURED_NAME.lower():
+        value = SETTING_CONFIGURED
+    elif which == SETTING_LEDS:
+        value = ranged_int(text, 1, 100, "Setting LEDs percent")
+    elif text.lower() in ("on", "off", ""):
+        value = 0 if text.lower() == "off" else 1
+    else:
+        raise ValueError(f"Setting {SETTING_KINDS[which]} must be On, Off or "
+                         f"{SETTING_CONFIGURED_NAME}, not {text!r}")
+    toggle = get_toggle_bit(str(cmd.get("Toggle_(CC/PB/Note)", "")))
+    return [CMD_BANK_NIBBLE | BANK_MODE_SETTING, toggle | which, value, 0]
 
 
 def cmd_stop(cmd):
@@ -1224,6 +1261,7 @@ cmd_route_table = {
     "Listen": cmd_listen,
     "NRPN": cmd_nrpn,
     "Pressure": cmd_pressure,
+    "Setting": cmd_setting,
 }
 
 

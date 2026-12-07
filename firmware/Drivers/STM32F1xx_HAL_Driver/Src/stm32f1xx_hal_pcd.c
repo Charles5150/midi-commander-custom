@@ -2196,7 +2196,7 @@ static HAL_StatusTypeDef PCD_EP_ISR_Handler(PCD_HandleTypeDef *hpcd)
         ep = &hpcd->OUT_ep[epindex];
 
         /* OUT Single Buffering */
-        if (ep->doublebuffer == 0U)
+        if (USB_EP_IS_DBL_BUF(ep) == 0U)
         {
           count = (uint16_t)PCD_GET_EP_RX_CNT(hpcd->Instance, ep->num);
 

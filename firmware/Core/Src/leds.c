@@ -48,6 +48,21 @@ static uint8_t percent_to_level(uint8_t percent){
 	return level ? level : 1;	// 1 % still gives a faintly lit LED
 }
 
+/*
+ * A Setting command's brightness for a lit LED, SETTING_CONFIGURED for the
+ * configured one (1.52). LEDs lit at rest then never come out brighter.
+ * Returns the percent now in use.
+ */
+uint8_t leds_set_brightness(uint8_t percent){
+	level_rest = percent_to_level(pGlobalSettings[GLOBAL_SETTINGS_LED_REST_BRIGHTNESS]);
+	bool own = (percent != SETTING_CONFIGURED);
+	if(!own) percent = pGlobalSettings[GLOBAL_SETTINGS_LED_BRIGHTNESS];
+	if(percent == 0 || percent > 100) percent = DEFAULT_PERCENT;
+	level_active = percent_to_level(percent);
+	if(own && level_rest > level_active) level_rest = level_active;
+	return percent;
+}
+
 uint8_t leds_level_active(void){ return level_active; }
 uint8_t leds_level_rest(void){ return level_rest; }
 
