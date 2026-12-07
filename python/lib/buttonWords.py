@@ -84,6 +84,9 @@ class _Words:
             on = on or "127"
             if (_int(off) or 0) > 127:     # 128: no off at all
                 off = ""
+            if mode.upper() in ("Y", "YES", "RANDOM"):
+                on, named = f"a random value from {off or '0'} to {on}", ""
+                where = f"CC {number} (channel {ch})"
             if named and toggle:
                 return f"switches {where} on, and off on the next press"
             if named:
@@ -232,6 +235,8 @@ class _Words:
                 sum_ = f"value {number or 1}" + (f" {'+' if plus > 0 else '-'} {abs(plus)}" if plus else "")
                 field = {"value": "value", "off": "Off value"}.get(off.lower(), "number")
                 return f"puts {sum_} into the next command's {field}"
+            if mode.lower() == "random":
+                return f"sets value {number or 1} to a random one from {on or '0'} to {off or '127'}"
             return f"changes value {number}"
         return f"sends {kind}"
 

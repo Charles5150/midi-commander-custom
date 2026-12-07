@@ -406,7 +406,7 @@ def unpack_command(raw: bytes, cycle_labels=None) -> dict:
     elif cmd_type == CMD_NO_CMD_NIBBLE and (b0 & 0x0F) == CMD_VAR_MODE:
         cmd["CommandType"] = "Value"
         cmd["Number_(PC/CC/Note)"] = str((b1 & 0x07) + 1)
-        mode = (b1 >> 4) & 0x03
+        mode = (b1 >> 4) & 0x07  # bit 6 set on a Set is Random (1.56)
         cmd["KeyMode_(Key)"] = VAR_MODES[mode] if mode < len(VAR_MODES) else VAR_MODES[0]
         if mode == VAR_USE:
             cmd["OnValue_(CC/PB)"] = str((b2 & 0x7F) - VAR_USE_ZERO)
@@ -519,6 +519,8 @@ def unpack_command(raw: bytes, cycle_labels=None) -> dict:
         cmd["Channel_(PC/CC/Note/PB)"] = channel
         cmd["Number_(PC/CC/Note)"] = str(b1 & 0x7F)
         cmd["OnValue_(CC/PB)"] = str(b2 & 0x7F)
+        if b2 & 0x80:
+            cmd["KeyMode_(Key)"] = "Y"  # Random (1.56)
         # Above 0x7F the CC has no off message: an empty cell, as it is written
         cmd["OffValue_(CC)"] = str(b3) if b3 <= 0x7F else ""
         cmd["Toggle_(CC/PB/Note)"] = toggle

@@ -29,7 +29,7 @@ sys.path.insert(0, HERE)
 from lib.cmdBinaryPacker import (  # noqa: E402
     EXP_TARGETS, LFO_DIVISIONS, LFO_SHAPES, MEDIA_KEYS, RAMP_MAX_MS,
     MMC_COMMANDS, MMC_LOCATE_MAX, SONG_MODES, SONG_POSITION_MAX,
-    VAR_MODES, VAR_USE, VAR_USE_INTO, VAR_USE_ZERO, VAR_COUNT, VAR_DEFAULT_TOP, IF_BUTTONS, IF_PROGRAM_NAMES, IF_TESTS, IF_BUTTON_TESTS, IF_VALUE_TESTS, IF_BANK_TESTS,
+    VAR_MODES, VAR_RANDOM, VAR_USE, VAR_USE_INTO, VAR_USE_ZERO, VAR_COUNT, VAR_DEFAULT_TOP, IF_BUTTONS, IF_PROGRAM_NAMES, IF_TESTS, IF_BUTTON_TESTS, IF_VALUE_TESTS, IF_BANK_TESTS,
     SETTING_CONFIGURED_NAME, SETTING_KINDS, SETTING_LEDS, SETTING_STATES, SETTING_THRU_CHANNEL, SETTING_TRANSPOSE,
     SCENE_BUTTONS, SCENE_MODES, MACRO_LISTS, LISTEN_LOOKS, BUTTON_ACTIONS, BUTTON_STATE_ACTIONS, BUTTON_STATE_MAX, CHAN_OUTPUTS, WAIT_BAR_MAX, NRPN_KINDS, NRPN_MAX, SYSEX_MODES, button_mode, command_type,
 )
@@ -910,6 +910,12 @@ class SlotEditor:
                 self.initial = dict(self.initial, **{"OffValue_(CC)": ""})
             self._int("off", "Off", "OffValue_(CC)", 0, 127)
             self._check("toggle", "Toggle", "Toggle_(CC/PB/Note)")
+            random = clean(self.initial.get("KeyMode_(Key)")).upper() in ("Y", "YES", "RANDOM")
+            w = Check(self.params, text="Random", checked=random, width=20)
+            w.pack(side="left", padx=(10, 0))
+            self.widgets["ccrandom"] = w
+            ctk.CTkLabel(self.params, text="(Random: from Off to On; firmware 1.56)",
+                         text_color=MUTED).pack(side="left", padx=8)
         elif cmd_type == "Pressure":
             self._channel()
             self._int("on", "On", "OnValue_(CC/PB)", 0, 127)
@@ -1232,6 +1238,12 @@ class SlotEditor:
                 w = Option(self.params, VAR_USE_INTO, into if into in VAR_USE_INTO else VAR_USE_INTO[0], width=80)
                 hint = ("(into the command right below: Number is the program, CC or note, "
                         "Value the On value, velocity or SysEx VV; firmware 1.53)")
+            elif w.get() == VAR_MODES[VAR_RANDOM]:
+                self._int("varamount", "From", "OnValue_(CC/PB)", 0, 127)
+                self._label("To")
+                w = IntEntry(self.params, 0, 127,
+                             clean(self.initial.get("OffValue_(CC)")) or str(VAR_DEFAULT_TOP), width=55)
+                hint = "(a random value, from and to both included; firmware 1.56)"
             else:
                 self._int("varamount", "By", "OnValue_(CC/PB)", 0, 127)
                 self._label("Top")
@@ -1423,6 +1435,8 @@ class SlotEditor:
             out["BankSelectHighByte_(PC)"] = w["bank_msb"].value()
         if "force" in w:
             out["KeyMode_(Key)"] = w["force"].value()
+        if "ccrandom" in w:
+            out["KeyMode_(Key)"] = "Y" if w["ccrandom"].get() == 1 else ""
         if "velocity" in w:
             out["Velocity_(Note)"] = w["velocity"].value()
         if "duration" in w:

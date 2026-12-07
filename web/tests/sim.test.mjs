@@ -952,6 +952,67 @@ test("a Value in Use puts a stored value into the program, note or velocity belo
   assert.deepEqual(press(1), ["USB c0 0a"], "back round to 0");
 });
 
+test("a Random CC goes to a random value from Off to On, under a Ramp glides there and back; a Value set at random (1.56)", async () => {
+  // HOME: 1 a momentary Random CC 20, 20 to 100; 2 the same under a Ramp of
+  // 300 ms, 0 to 127; 3 sets value 1 at random, 10 to 12, and sends PC 0 + it
+  const sim = simWithDemo(await flashWith(packDemo([
+    "d.pop('LongPress_Settings')",
+    "b = d['Button_Settings']",
+    "cols = [c for c in b.columns if c[:2] in [x + '_' for x in 'ABCDEFGHIJ']]",
+    "F = ['CommandType', 'KeyMode_(Key)', 'Number_(PC/CC/Note)', 'OnValue_(CC/PB)', 'OffValue_(CC)', 'Channel_(PC/CC/Note/PB)', 'Duration_(Note/PB)', 'Toggle_(CC/PB/Note)']",
+    "for sw, cmds in (('1', [['CC', 'Y', '20', '100', '20', '1', '', 'N']]),",
+    "                 ('2', [['Ramp', '', '', '', '', '', '300', ''], ['CC', 'Y', '21', '127', '0', '1', '', 'N']]),",
+    "                 ('3', [['Value', 'Random', '1', '10', '12', '', '', ''], ['Value', 'Use', '1', '0', 'Number', '', '', ''],",
+    "                        ['PC', '', '0', '', '', '1', '', '']])):",
+    "    row = (b.Bank_Number == '0') & (b.Button_Identifier == sw)",
+    "    for c in cols: b.loc[row, c] = ''",
+    "    for slot, cmd in zip('ABC', cmds):",
+    "        b.loc[row, [slot + '_' + f for f in F]] = cmd",
+  ].join("\n"))));
+  const seen = watch(sim);
+  const usb = () => seen.filter((m) => m.startsWith("USB")).map((m) => m.split(" ").slice(1).map((x) => parseInt(x, 16)));
+
+  const ons = new Set();
+  for (let i = 0; i < 40; i++) {
+    seen.length = 0;
+    tap(sim, 0);
+    const sent = usb();
+    assert.equal(sent.length, 2, "one value on the press, Off on the release");
+    assert.deepEqual(sent[0].slice(0, 2), [0xb0, 20]);
+    assert.ok(sent[0][2] >= 20 && sent[0][2] <= 100, `${sent[0][2]} within 20 to 100`);
+    assert.deepEqual(sent[1], [0xb0, 20, 20], "back to Off");
+    ons.add(sent[0][2]);
+  }
+  assert.ok(ons.size >= 10, `a different value most presses, ${ons.size} of 40`);
+
+  for (let i = 0; i < 5; i++) {
+    seen.length = 0;
+    sim.footswitch(1, true);
+    sim.run(600);
+    const up = usb().filter((m) => m[1] === 21).map((m) => m[2]);
+    const top = up[up.length - 1];
+    assert.equal(up[0], 0, "from Off");
+    for (let k = 1; k < up.length; k++) assert.ok(up[k] >= up[k - 1], "climbing, never jumping back");
+    seen.length = 0;
+    sim.footswitch(1, false);
+    sim.run(600);
+    const down = usb().filter((m) => m[1] === 21).map((m) => m[2]);
+    if (top === 0) { assert.deepEqual(down, []); continue; }
+    assert.ok(down[0] <= top && top - down[0] <= 10, `back from ${top}, not from On: ${down[0]}`);
+    for (let k = 1; k < down.length; k++) assert.ok(down[k] <= down[k - 1], "gliding down");
+    assert.equal(down[down.length - 1], 0, "to Off");
+  }
+
+  const programs = new Set();
+  for (let i = 0; i < 30; i++) {
+    seen.length = 0;
+    tap(sim, 2);
+    const pc = usb().filter((m) => m[0] === 0xc0).map((m) => m[1]);
+    if (pc.length) programs.add(pc[0]);
+  }
+  assert.deepEqual([...programs].sort(), [10, 11, 12], "every value from 10 to 12, nothing else");
+});
+
 test("held, a Bank Direct button chooses any bank with two presses", async () => {
   const sim = simWithDemo();
   const pedal = await Pedal.open(sim.access);

@@ -2119,12 +2119,14 @@ static void ramp_cc(const uint8_t *pRom, uint8_t on, uint32_t ms){
 	ramp_t *r = NULL;
 	bool running = false;
 	for(uint8_t i=0; i<RAMP_SLOTS; i++){
-		if(ramps[i].active && ramps[i].channel == channel && ramps[i].cc == cc){
+		if(ramps[i].channel != channel || ramps[i].cc != cc) continue;
+		if(ramps[i].active){
 			r = &ramps[i];
 			running = true;
 			from = r->value;	// carry on from where it got to
 			break;
 		}
+		if(!on && (pRom[2] & CC_RANDOM)) from = ramps[i].value;	// back from the random value it reached
 	}
 	for(uint8_t i=0; r == NULL && i<RAMP_SLOTS; i++){
 		if(!ramps[i].active) r = &ramps[i];
@@ -2132,7 +2134,12 @@ static void ramp_cc(const uint8_t *pRom, uint8_t on, uint32_t ms){
 
 	if(r == NULL || ms == 0 || from == to){
 		// No time, nowhere to go or every slot busy: straight to the value
-		if(r != NULL && running) r->active = false;
+		if(r != NULL){
+			r->active = false;
+			r->channel = channel;	// so a Random CC knows where it went
+			r->cc = cc;
+			r->value = to;
+		}
 		midiCmd_send_cc(channel, cc, to);
 		return;
 	}
@@ -2251,12 +2258,30 @@ static const uint16_t lfo_sine[33] = {
 	500, 549, 598, 645, 691, 736, 778, 817, 854, 887, 916, 941, 962, 978, 990, 998, 1000
 };
 
-static uint16_t lfo_rand(void){
+static uint32_t rand_next(void){
 	static uint32_t x = 2463534242UL;
 	x ^= x << 13;
 	x ^= x >> 17;
 	x ^= x << 5;
-	return (uint16_t)(x % (LFO_SHAPE_MAX + 1));
+	return x;
+}
+
+static uint16_t lfo_rand(void){
+	return (uint16_t)(rand_next() % (LFO_SHAPE_MAX + 1));
+}
+
+// A value from lo to hi, both included, whichever way round they come (1.56)
+static uint8_t rand_between(uint8_t lo, uint8_t hi){
+	if(lo > hi){ uint8_t t = lo; lo = hi; hi = t; }
+	return (uint8_t)(lo + rand_next() % (uint32_t)(hi - lo + 1));
+}
+
+// A Random CC (1.56) going on: a copy of it whose On value is a random one
+// between its Off (0 when it has none) and On values
+static uint8_t *cc_random(const uint8_t *pRom, uint8_t *buf){
+	for(uint8_t i=0; i<MIDI_ROM_CMD_SIZE; i++) buf[i] = pRom[i];
+	buf[2] = rand_between(pRom[3] <= 0x7F ? pRom[3] : 0, pRom[2] & 0x7F);
+	return buf;
 }
 
 static inline bool cmd_is_lfo(const uint8_t *pRom){
@@ -2738,6 +2763,7 @@ static void run_var(const uint8_t *pRom){
 	case VAR_SUB:	now = (uint16_t)((now + span - (amount % span)) % span); break;
 	default:	now = (amount < span) ? amount : (uint16_t)(span - 1); break;
 	}
+	if(mode == VAR_SET && (pRom[1] & VAR_RANDOM)) now = rand_between((uint8_t)amount, (uint8_t)(span - 1));
 	var_value[which] = (uint8_t)now;
 }
 
@@ -2983,6 +3009,10 @@ static bool run_list_stack(frame_t *st, uint8_t depth, uint8_t toggle,
 		}
 		if(key_ms) key_waited = false;
 		if((flags & LIST_SKIP_PLAIN_CC_ON) && (*pRom & 0xF0) == CMD_CC_NIBBLE && !midiCmd_get_cmd_toggle(pRom)) continue;
+		uint8_t rnd_buf[MIDI_ROM_CMD_SIZE];
+		if((*pRom & 0xF0) == CMD_CC_NIBBLE && (pRom[2] & CC_RANDOM) && (!midiCmd_get_cmd_toggle(pRom) || toggle)){
+			pRom = cc_random(pRom, rnd_buf);	// switched off it goes back to Off as ever
+		}
 		if(add_cmd && (*pRom & 0xF0) == CMD_CC_NIBBLE){
 			exp_add(add_cmd, pRom, toggle);	// the pedal sends it, not the press
 			continue;

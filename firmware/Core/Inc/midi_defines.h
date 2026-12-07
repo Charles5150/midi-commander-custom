@@ -211,6 +211,9 @@
 #define VAR_USE			(3)
 #define VAR_USE_ZERO		(64)
 #define VAR_MODE_COUNT		(4)
+// Random (1.56): a Set with this bit of byte 1 set picks a random value
+// between byte 2 and the top (byte 3) instead, both included.
+#define VAR_RANDOM		(0x40)
 #define VAR_COUNT		(8)
 // If: same empty command type, low nibble 12. The command right below it, with
 // whatever Chan, Ramp, LFO or Seq commands belong to that one, only goes out
@@ -322,6 +325,10 @@
 // A PC with no Bank Select MSB that goes out even when Skip_Same_PC would drop it
 #define PC_FORCE			(0x85)
 #define CMD_CC_NIBBLE		(0xB0)
+// Random CC (1.56): the top bit of a CC's On value byte. Going on it sends a
+// random value between its Off value (0 when it has none) and its On value
+// instead; under a Ramp it glides there, and back to Off on the way off.
+#define CC_RANDOM			(0x80)
 #define CMD_PB_NIBBLE		(0xE0)
 #define CMD_NOTE_NIBBLE		(0x90)
 #define CMD_KEY_NIBBLE		(0xD0)

@@ -21,7 +21,7 @@ from lib.cmdBinaryPacker import (
     IF_PROGRAM_NAMES, IF_TESTS, IF_VALUE_TESTS, LFO_DIVISIONS, LFO_SHAPES, LISTEN_LOOKS, MACRO_LISTS, MEDIA_KEYS,
     MMC_COMMANDS, MMC_LOCATE_MAX, NRPN_KINDS, NRPN_MAX, OFF_FIELD, RAMP_MAX_MS, SCENE_BUTTONS, SCENE_MODES,
     SETTING_CONFIGURED_NAME, SETTING_KINDS, SETTING_STATES,
-    SONG_MODES, SONG_POSITION_MAX, SYSEX_MODES, VAR_COUNT, VAR_DEFAULT_TOP, VAR_MODES, VAR_USE, VAR_USE_INTO, VAR_USE_ZERO, WAIT_BAR_MAX,
+    SONG_MODES, SONG_POSITION_MAX, SYSEX_MODES, VAR_COUNT, VAR_DEFAULT_TOP, VAR_MODES, VAR_RANDOM, VAR_USE, VAR_USE_INTO, VAR_USE_ZERO, WAIT_BAR_MAX,
 )
 from lib.configPacker import (
     BUTTON_IDS, COMBO_COLUMNS, COMBO_COUNT, MIDI_MAP_COLUMNS, MIDI_MAP_COUNT, MIDI_MAP_OUT_TYPES,
@@ -242,7 +242,8 @@ COMMAND_SPECS = {
                       _f(MODE, "Force", CHECK)],
            "hint": "Force: sent even when Skip_Same_PC would drop it, to reload the preset"},
     "CC": {"fields": [_channel(), _f(NUM, "CC#", _int(0, 127)), _f(ON, "On", _int(0, 127)),
-                      _f(OFF, "Off", _int(0, 127)), _toggle()]},
+                      _f(OFF, "Off", _int(0, 127)), _toggle(), _f(MODE, "Random", CHECK, off="")],
+           "hint": "Random: a value from Off (0 when empty) to On each time it goes on (firmware 1.56)"},
     "Pressure": {"fields": [_channel(), _f(ON, "On", _int(0, 127)), _f(OFF, "Off", _int(0, 127)),
                             _toggle()],
                  "hint": "Channel Pressure"},
@@ -353,11 +354,16 @@ COMMAND_SPECS = {
                          _f(ON, "Plus", _int(-VAR_USE_ZERO, VAR_USE_ZERO - 1), default="0",
                             **_when(MODE, VAR_MODES[VAR_USE])),
                          _f(OFF, "Into", _choice(VAR_USE_INTO), default=VAR_USE_INTO[0],
-                            **_when(MODE, VAR_MODES[VAR_USE]))],
+                            **_when(MODE, VAR_MODES[VAR_USE])),
+                         _f(ON, "From", _int(0, 127), default="0", **_when(MODE, VAR_MODES[VAR_RANDOM])),
+                         _f(OFF, "To", _int(0, 127), default=str(VAR_DEFAULT_TOP),
+                            **_when(MODE, VAR_MODES[VAR_RANDOM]))],
               "hint_by": MODE,
               "hints": {VAR_MODES[VAR_USE]: "puts the value, plus this, into the command right below: "
                                             "Number is the program, CC or note, Value the On value, "
-                                            "velocity or SysEx VV, Off the CC's Off (firmware 1.53)"},
+                                            "velocity or SysEx VV, Off the CC's Off (firmware 1.53)",
+                        VAR_MODES[VAR_RANDOM]: "sets the value to a random one, from and to both included "
+                                               "(firmware 1.56)"},
               "hint": "the pedal's own values, all zero at power on; past the top it starts again"},
     "If": {"fields": [_f(MODE, "Only if", _choice(IF_TESTS)),
                       _f(NUM, "Button", _choice(IF_BUTTONS), default="1",

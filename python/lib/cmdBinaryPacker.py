@@ -122,11 +122,12 @@ SEQ_DEFAULT_DIV = "1/8"
 # and all zero when it powers on. Byte 1 is the value 0-7 with the mode in bits
 # 4-5, byte 2 the amount and byte 3 the highest it goes, 0 standing for 127.
 CMD_VAR_MODE = 11
-VAR_MODES = ["Set", "Add", "Sub", "Use"]
+VAR_MODES = ["Set", "Add", "Sub", "Use", "Random"]
 # Use (firmware 1.53) changes no value but puts one into the command right
 # below: byte 2 is what to add, VAR_USE_ZERO standing for nothing, and byte 3
 # which of that command's bytes takes it, an index + 1 into VAR_USE_INTO.
 VAR_USE = 3
+VAR_RANDOM = 4         # Random: a Set with bit 6 of byte 1 (1.56)
 VAR_USE_ZERO = 64
 VAR_USE_INTO = ["Number", "Value", "Off"]
 VAR_COUNT = 8
@@ -451,13 +452,22 @@ def cc_off_value(val) -> int:
     return int(number)
 
 
+CC_RANDOM = 0x80       # top bit of a CC's On value byte: a random value from Off to On (1.56)
+
+
+def cc_is_random(cmd) -> bool:
+    """KeyMode Y or Random on a CC: it goes on at a random value between its
+    Off value (0 when it has none) and its On value."""
+    return cell_text(cmd.get("KeyMode_(Key)", "")).upper() in ("Y", "YES", "RANDOM")
+
+
 def cmd_cc(cmd):
     cmd_bytes = [
         CMD_CC_NIBBLE
         | channel_nibble(cmd["Channel_(PC/CC/Note/PB)"]),  # Command and channel
         safe_int(cmd["Number_(PC/CC/Note)"]) & 0x7F
         | get_toggle_bit(str(cmd["Toggle_(CC/PB/Note)"])),  # command number & toggle
-        safe_int(cmd["OnValue_(CC/PB)"]) & 0x7F,
+        safe_int(cmd["OnValue_(CC/PB)"]) & 0x7F | (CC_RANDOM if cc_is_random(cmd) else 0),
         cc_off_value(cmd["OffValue_(CC)"]),
     ]
     return cmd_bytes
@@ -1077,6 +1087,8 @@ def cmd_var(cmd):
     empty), OnValue the amount, and OffValue the highest it goes, 127 when
     empty: adding past it starts again at zero, taking away past zero starts
     again at it. The values start at zero when the pedal powers on.
+    Random (1.56) sets it to a random value from OnValue to OffValue: a Set
+    with bit 6 of byte 1, which is the Random mode's index shifted in place.
     """
     which = max(1, min(VAR_COUNT, safe_int(cmd.get("Number_(PC/CC/Note)", 1) or 1))) - 1
     mode_text = str(cmd.get("KeyMode_(Key)", "")).strip()

@@ -138,7 +138,7 @@ class ValuesAndConditionsTest(unittest.TestCase):
 
         for i, name in enumerate(("VAR_SET", "VAR_ADD", "VAR_SUB")):
             self.assertEqual(value(name), i, name)
-        self.assertEqual(value("VAR_MODE_COUNT"), len(cbp.VAR_MODES))
+        self.assertEqual(value("VAR_MODE_COUNT"), cbp.VAR_RANDOM)  # Random is a Set with bit 6
         self.assertEqual(value("VAR_COUNT"), cbp.VAR_COUNT)
         tests = ("IF_BUTTON_ON", "IF_BUTTON_OFF", "IF_VALUE_EQ", "IF_VALUE_NE",
                  "IF_VALUE_LT", "IF_VALUE_GE", "IF_BANK", "IF_NOT_BANK",

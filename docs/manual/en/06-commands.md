@@ -88,6 +88,20 @@ Needs firmware 1.27. `Skip_Same_PC` is bit 2 of global byte 6, beside `USB_MIDI_
 
 `Channel` is the channel, `Number` the controller, `OnValue` the value sent on the press, 0–127, and `OffValue` the value sent on the release, or when a toggle is switched off. With `Toggle` set to `Y` the button alternates between the two on successive presses, and its LED shows which. A CC ignores `Duration`. Leave `OffValue` empty for a CC that has no off value and only ever sends `OnValue`.
 
+#### A random value
+
+A delay mix or a filter that lands somewhere new on every press. Tick **Random** on a `CC` (`KeyMode` `Y`): going on, it sends a random value from its `OffValue` to its `OnValue`, both included, a new one each time; going off, on the release or when a toggle is switched off, it sends `OffValue` as ever. With no `OffValue` the range starts at 0 and nothing goes out on the release, so the value stays where it landed.
+
+Under a [`Ramp`](#cc-ramps) it glides to the random value instead, and on the way off glides back to `OffValue` from wherever it got to: hold the button and the sound wanders off, let go and it slowly comes back. A [`Value`](#values-and-conditions) can be set at random too.
+
+<details><summary>Under the hood</summary>
+
+Random is the top bit of the CC's `OnValue` byte, which a CC's value never uses. Older firmware does not know it and sends that byte as it is, out of range: update the pedal before using it.
+
+</details>
+
+*Firmware 1.56 or later.*
+
 ### Notes
 
 `Channel` is the channel, `Number` the note and `Velocity` its velocity, 0–127. The note is let go with a Note Off on the release, after `Duration` if one is set, in steps of 10 ms up to 1.27 s even if the button is still held, or on the next press with `Toggle`.
@@ -460,6 +474,7 @@ A volume swell or a slow filter sweep from a single press. `CommandType` `Ramp` 
 - It always ends on the exact value.
 - Eight ramps can run at once; beyond that a CC goes straight to its value.
 - `Panic` stops every ramp.
+- A [Random](#a-random-value) CC glides to its random value, and back from where it got to.
 - A `Ramp` above anything but a CC is ignored.
 
 <details><summary>Under the hood</summary>
@@ -563,7 +578,7 @@ One button that does different things depending on another — a shift layer wit
 | `OnValue` | The amount |
 | `OffValue` | The highest it goes, 127 when empty. Adding past it starts again at zero; taking away past zero starts again at it |
 
-So `Add 1` with a top of 2 counts 0, 1, 2, 0, 1… on successive presses. The values are not part of the configuration and are not saved: they are what a button remembers within a gig, and the tools report them with the rest of the pedal's state.
+So `Add 1` with a top of 2 counts 0, 1, 2, 0, 1… on successive presses. `KeyMode` `Random` sets it to a random value from `OnValue` to `OffValue` (127 when empty), both included: `Random` 0 to 3 above a `Use` and a `PC` loads one of four patches at random (firmware 1.56; older firmware takes it as `Set`). The values are not part of the configuration and are not saved: they are what a button remembers within a gig, and the tools report them with the rest of the pedal's state.
 
 **Using a value.** With `KeyMode` `Use`, a `Value` command changes nothing, but puts its value into the command right below it, as that command goes out:
 
@@ -800,7 +815,7 @@ The reference: every column of a command slot in the CSV, and what each command 
 | `Toggle_(CC/PB/Note)` | | ✓ | ✓ | ✓ | ✓ | Y: alternate on / off on successive presses. Key / Media: hold until the next press. Setting: the next press puts it back as configured |
 | `Velocity_(Note)` | | | ✓ | | | 0–127 |
 | `Duration_(Note/PB)` | | | ✓ | ✓ | ✓ | In 10 ms steps, 0–127 (max 1.27 s). Media: same as Key. Wait: the pause in milliseconds, up to 2550. Ramp: its time in milliseconds, up to 655350 |
-| `KeyMode_(Key)` | | | | | ✓ | Normal / Down / Up. PC: `Y` for Force, sent even with `Skip_Same_PC` on. CCInc: Up / Down / Up Repeat / Down Repeat. PCInc: the same, or Back. SysEx: Send / Value (empty for Send). Tap: Tap / Clock / Set / Up / Down / Up Repeat / Down Repeat / Record / Playback / Erase / Out / Save. Listen: Steady / Slow / Fast / Dim. Exp: CC / Off / Own / Speed / Add / Wheel / Arrows. LFO: Sine / Triangle / SawUp / SawDown / Square / Random / Smooth (empty for Sine). Seq: how long a step lasts, the same note divisions as the LFO (empty for `1/8`), read from the first command of the run. MMC: Play / Stop / Record / RecordExit / Pause / FastForward / Rewind / Locate / DeferredPlay / Chase / Eject / Reset (empty for Play). Song: Select / Position. Value: Set / Add / Sub (empty for Set). If: Button on / Button off / Value = / Value <> / Value < / Value >= / Bank is / Bank is not / Program is / Program is not. Bank: GoTo / Up / Down / Back / Page / PageHold / Config / NextConfig / Reveal / Direct / Lock / GigView / Setlist. Macro: Short / Long / Double. Button: Press / On / Off / Set On / Set Off, then Long or Double for those lists, or Back / Go To / Set To / Reset for a cycle button (`OffValue` the state for Go To and Set To). Wait: Time / Beat / Bar / Count (empty for Time). NRPN: NRPN / RPN / NRPN 14-bit / RPN 14-bit (empty for NRPN). Chan: Both / USB / DIN (empty for Both). Scene: `Recall` (or empty) or `Save`, `Save Long`, `Save Double`. Setting: USB Thru / DIN Out / USB Out / LEDs / Thru Channel / Transpose / Transpose By. |
+| `KeyMode_(Key)` | | | | | ✓ | Normal / Down / Up. PC: `Y` for Force, sent even with `Skip_Same_PC` on. CC: `Y` for Random. CCInc: Up / Down / Up Repeat / Down Repeat. PCInc: the same, or Back. SysEx: Send / Value (empty for Send). Tap: Tap / Clock / Set / Up / Down / Up Repeat / Down Repeat / Record / Playback / Erase / Out / Save. Listen: Steady / Slow / Fast / Dim. Exp: CC / Off / Own / Speed / Add / Wheel / Arrows. LFO: Sine / Triangle / SawUp / SawDown / Square / Random / Smooth (empty for Sine). Seq: how long a step lasts, the same note divisions as the LFO (empty for `1/8`), read from the first command of the run. MMC: Play / Stop / Record / RecordExit / Pause / FastForward / Rewind / Locate / DeferredPlay / Chase / Eject / Reset (empty for Play). Song: Select / Position. Value: Set / Add / Sub / Use / Random (empty for Set). If: Button on / Button off / Value = / Value <> / Value < / Value >= / Bank is / Bank is not / Program is / Program is not. Bank: GoTo / Up / Down / Back / Page / PageHold / Config / NextConfig / Reveal / Direct / Lock / GigView / Setlist. Macro: Short / Long / Double. Button: Press / On / Off / Set On / Set Off, then Long or Double for those lists, or Back / Go To / Set To / Reset for a cycle button (`OffValue` the state for Go To and Set To). Wait: Time / Beat / Bar / Count (empty for Time). NRPN: NRPN / RPN / NRPN 14-bit / RPN 14-bit (empty for NRPN). Chan: Both / USB / DIN (empty for Both). Scene: `Recall` (or empty) or `Save`, `Save Long`, `Save Double`. Setting: USB Thru / DIN Out / USB Out / LEDs / Thru Channel / Transpose / Transpose By. |
 | `Off` | | | | | | Y: the command is [turned off](#turning-a-command-off), kept here and sent as nothing. Empty, or no column at all, is on |
 
 ---

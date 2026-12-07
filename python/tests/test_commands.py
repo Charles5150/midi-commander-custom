@@ -1209,7 +1209,55 @@ class ValueUseTest(unittest.TestCase):
             defines = f.read()
         self.assertRegex(defines, rf"#define\s+VAR_USE\s+\({cbp.VAR_USE}\)")
         self.assertRegex(defines, rf"#define\s+VAR_USE_ZERO\s+\({cbp.VAR_USE_ZERO}\)")
-        self.assertRegex(defines, rf"#define\s+VAR_MODE_COUNT\s+\({len(cbp.VAR_MODES)}\)")
+        # Random is no mode of its own in bits 4-5 but a Set with bit 6: its index shifted
+        self.assertRegex(defines, rf"#define\s+VAR_MODE_COUNT\s+\({cbp.VAR_RANDOM}\)")
+        self.assertRegex(defines, rf"#define\s+VAR_RANDOM\s+\(0x{cbp.VAR_RANDOM << 4:02X}\)")
+
+
+class RandomTest(unittest.TestCase):
+    """A CC at a random value from Off to On, and a stored value set at random (#225, firmware 1.56)."""
+    pack = staticmethod(ParamTest.pack)
+
+    def test_cc_encoding(self):
+        """The top bit of the On value byte, which a CC's value never uses."""
+        self.assertEqual(list(self.pack("CC", channel="2", number="11", on="100", off="20", mode="Y")),
+                         [0xB1, 11, 0x80 | 100, 20])
+        self.assertEqual(list(self.pack("CC", number="11", on="100", off="", mode="Random", toggle="Y")),
+                         [0xB0, 0x80 | 11, 0x80 | 100, 0x80])
+        # Without it the CC is as it was
+        self.assertEqual(list(self.pack("CC", number="11", on="100", off="20")), [0xB0, 11, 100, 20])
+        self.assertEqual(list(self.pack("CC", number="11", on="100", off="20", mode="N")), [0xB0, 11, 100, 20])
+
+    def test_value_encoding(self):
+        """Random is a Set with bit 6 of byte 1, from in byte 2 and to in byte 3."""
+        self.assertEqual(list(self.pack("Value", number="3", mode="Random", on="10", off="90")), [0x0B, 0x42, 10, 90])
+        self.assertEqual(list(self.pack("Value", number="1", mode="random")), [0x0B, 0x40, 0, 127])
+
+    def test_round_trip(self):
+        for cols in ({"number": "11", "on": "100", "off": "20", "mode": "Y"},
+                     {"number": "7", "on": "64", "off": "", "mode": "Y", "toggle": "Y"},
+                     {"number": "7", "on": "64", "off": "0", "mode": ""}):
+            d = unpacker.unpack_command(self.pack("CC", **cols))
+            self.assertEqual((d["Number_(PC/CC/Note)"], d["OnValue_(CC/PB)"], d["OffValue_(CC)"], d["KeyMode_(Key)"] or ""),
+                             (cols["number"], cols["on"], cols["off"], cols["mode"]))
+        d = unpacker.unpack_command(self.pack("Value", number="5", mode="Random", on="3", off="40"))
+        self.assertEqual((d["CommandType"], d["Number_(PC/CC/Note)"], d["KeyMode_(Key)"],
+                          d["OnValue_(CC/PB)"], d["OffValue_(CC)"]), ("Value", "5", "Random", "3", "40"))
+
+    def test_sentences(self):
+        from lib.buttonWords import describe
+        row = {"A_CommandType": "CC", "A_Number_(PC/CC/Note)": "11", "A_OnValue_(CC/PB)": "100",
+               "A_OffValue_(CC)": "20", "A_KeyMode_(Key)": "Y"}
+        self.assertIn("sends a random value from 20 to 100 on CC 11 (channel 1) while held, and 20 on release",
+                      describe(row))
+        row = {"A_CommandType": "Value", "A_Number_(PC/CC/Note)": "2", "A_KeyMode_(Key)": "Random",
+               "A_OnValue_(CC/PB)": "10", "A_OffValue_(CC)": "50"}
+        self.assertIn("sets value 2 to a random one from 10 to 50", describe(row))
+
+    def test_firmware_agrees(self):
+        with open(os.path.join(os.path.dirname(HERE), "..", "firmware", "Core", "Inc", "midi_defines.h")) as f:
+            defines = f.read()
+        self.assertRegex(defines, rf"#define\s+CC_RANDOM\s+\(0x{cbp.CC_RANDOM:02X}\)")
 
 if __name__ == "__main__":
     unittest.main()
