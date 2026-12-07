@@ -764,6 +764,33 @@ test("held, a Bank Reveal button shows the long press labels", async () => {
   assert.deepEqual((await pedal.getState()).labels, own.labels, "let go, the buttons' own labels are back");
 });
 
+test("a Bank PageHold button shows its page only while held, the page's buttons working meanwhile", async () => {
+  const sim = simWithDemo(await flashWith(packDemo([
+    "d.pop('LongPress_Settings')",  // HOME's D holds to bank 20
+    "b = d['Button_Settings']",
+    "row = (b.Bank_Number == '0') & (b.Button_Identifier == 'D')",
+    "b.loc[row, ['A_CommandType', 'A_KeyMode_(Key)', 'A_OnValue_(CC/PB)']] = ['Bank', 'PageHold', '31']",
+  ].join("\n"))));
+  const pedal = await Pedal.open(sim.access);
+  const home = await pedal.getState();
+  assert.equal(home.bank, 0);
+  sim.footswitch(7, true);
+  sim.run(100);
+  const held = await pedal.getState();
+  assert.equal(held.bank, 31, "held: the page");
+  const seen = watch(sim);
+  tap(sim, 0);                              // a button of the page, while D is held
+  assert.ok(seen.length > 0, "the page's button sends");
+  assert.equal((await pedal.getState()).bank, 31, "still on the page");
+  sim.footswitch(7, false);
+  sim.run(100);
+  const back = await pedal.getState();
+  assert.equal(back.bank, 0, "let go: the bank");
+  assert.deepEqual(back.labels, home.labels);
+  tap(sim, 7);                              // a quick tap: there and back
+  assert.equal((await pedal.getState()).bank, 0);
+});
+
 test("held, a Bank Direct button chooses any bank with two presses", async () => {
   const sim = simWithDemo();
   const pedal = await Pedal.open(sim.access);

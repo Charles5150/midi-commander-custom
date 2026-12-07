@@ -84,8 +84,9 @@ class _Sheet:
             return f"{named} ({text})" if named else text
         if named:
             return named
-        if kind == "Bank" and mode in ("GoTo", "Page"):
-            return f"Bank {'go to' if mode == 'GoTo' else 'page'} {self.bank_name(on)}"
+        if kind == "Bank" and mode in ("GoTo", "Page", "PageHold"):
+            word = {"GoTo": "go to", "Page": "page"}.get(mode, "page while held")
+            return f"Bank {word} {self.bank_name(on)}"
         if kind == "Bank" and mode in ("Up", "Down"):
             return f"Bank {mode.lower()} {on or 1}"
         if kind == "Bank":

@@ -167,6 +167,7 @@ Cualquier botón puede moverte entre bancos con un comando `Bank`, además de lo
 | `Up`, `Down` | Avanza o retrocede ese número de bancos, 1–31, dando la vuelta, y siguiendo el setlist cuando está activado. |
 | `Back` | Vuelve al banco de donde venías, ver más abajo. |
 | `Page` | Muestra otro banco como [segunda página](#segunda-página) de este. |
+| `PageHold` | La misma página, solo mientras mantienes el pulsador; consulta [Solo mientras lo mantienes](#solo-mientras-lo-mantienes). |
 | `Config`, `NextConfig` | Cambia a otra [configuración](#cuatro-configuraciones). |
 | `Reveal` | Mientras lo mantienes, cada botón muestra la etiqueta de su pulsación larga; ver [Etiquetas de la pulsación larga](05-buttons.md#etiquetas-de-la-pulsación-larga). |
 | `Direct` | Dos pulsaciones eligen cualquier banco: su grupo de ocho y luego el banco; ver [Cualquier banco en dos pulsaciones](#cualquier-banco-en-dos-pulsaciones). |
@@ -239,6 +240,16 @@ La página es un banco como cualquier otro y podrías usarla por su cuenta, pero
 En la demo, la canción 1 (banco 12) tiene PG 2 en D, que muestra el banco 31.
 
 *Firmware 0.47 o posterior.*
+
+### Solo mientras lo mantienes
+
+La **Action** `PageHold` funciona como una tecla de mayúsculas que vuelve sola: la página se muestra mientras mantienes el pulsador, y al soltarlo vuelves al banco. Mientras tanto, con el otro pie, o con el mismo entre dos pulsadores, tocas los botones de la página. Un toque rápido muestra la página y vuelve enseguida, así que no se pulsa nada en ella.
+
+- La página no necesita un botón para volver: lo hace el soltar. Si para entonces otra cosa ya ha salido de la página, un `GoTo` en ella por ejemplo, el soltar no hace nada.
+- No le pongas pulsación larga ni doble a ese botón: mantenerlo se convertiría en la pulsación larga, y la página solo se mostraría cuando la pulsación quede decidida.
+- Mantener un pulsador mientras pisas otro con el mismo pie es incómodo. Es más fácil en los pulsadores de los extremos, o en uno que alcances con el talón.
+
+En el CSV es `KeyMode` `PageHold`, con el banco de la página en `OnValue`. *Firmware 1.49 o posterior; uno anterior lo toma como `Page`.*
 
 ## Comandos al entrar y al salir de un banco
 

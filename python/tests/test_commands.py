@@ -691,6 +691,14 @@ class PageCommandTest(unittest.TestCase):
             back = unpacker.unpack_command(packed)
             self.assertEqual((back["KeyMode_(Key)"], back["OnValue_(CC/PB)"]), ("Page", str(bank)))
 
+    def test_page_hold_round_trip(self):
+        """PageHold: the page only while held, byte 2 set (firmware 1.49)."""
+        for bank in (0, 12, 31):
+            packed = self.pack("PageHold", str(bank))
+            self.assertEqual(list(packed), [0x45, bank, 1, 0])
+            back = unpacker.unpack_command(packed)
+            self.assertEqual((back["KeyMode_(Key)"], back["OnValue_(CC/PB)"]), ("PageHold", str(bank)))
+
     def test_bank_clamped(self):
         self.assertEqual(list(self.pack("Page", "40")), [0x45, 31, 0, 0])
         self.assertEqual(list(self.pack("Page", "")), [0x45, 0, 0, 0])

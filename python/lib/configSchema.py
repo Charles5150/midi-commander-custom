@@ -49,7 +49,7 @@ WAIT_MODES = ["Time", "Beat", "Bar", "Count"]
 CCINC_DIRECTIONS = ["Up", "Down", "Up Repeat", "Down Repeat"]
 # PCInc's Back: the program before the last one on the channel (firmware 1.48)
 PCINC_DIRECTIONS = CCINC_DIRECTIONS + ["Back"]
-BANK_MODES = ["GoTo", "Up", "Down", "Config", "NextConfig", "Page", "Back", "Reveal", "Direct", "Lock", "GigView",
+BANK_MODES = ["GoTo", "Up", "Down", "Config", "NextConfig", "Page", "PageHold", "Back", "Reveal", "Direct", "Lock", "GigView",
               "Setlist"]
 SETLIST_CHOICES = ["1", "2", "3", "4", "Next"]
 CONFIG_SLOT_NAMES = ["1", "2", "3", "4"]
@@ -291,12 +291,13 @@ COMMAND_SPECS = {
                         "Send": "edit the bytes in SysEx strings; Value goes where the string has VV",
                         "Value": "the CC or CCInc below sends its values through this string, where it has VV"}},
     "Bank": {"fields": [_f(MODE, "Action", _choice(BANK_MODES)),
-                        _f(ON, "Bank", _choice(BANKS), **_when(MODE, "GoTo", "Page")),
+                        _f(ON, "Bank", _choice(BANKS), **_when(MODE, "GoTo", "Page", "PageHold")),
                         _f(ON, "Slot", _choice(CONFIG_SLOT_NAMES), default="1", **_when(MODE, "Config")),
                         _f(ON, "Banks", _int(1, 31), default="8", **_when(MODE, "Up", "Down")),
                         _f(ON, "Setlist", _choice(SETLIST_CHOICES), default="1", **_when(MODE, "Setlist"))],
              "hint_by": MODE,
              "hints": {"NextConfig": "next slot holding a configuration",
+                       "PageHold": "this bank as a page only while held; let go, back (firmware 1.49)",
                        "Back": "the bank you came from",
                        "Reveal": "while held, the buttons show their long press labels",
                        "Direct": "two presses choose any bank: its group of eight, then the bank",

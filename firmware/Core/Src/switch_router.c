@@ -1705,6 +1705,8 @@ void handle_cmd_sw_up(uint8_t *pRom, uint8_t toggleState){
 		break;
 	case CMD_BANK_NIBBLE:
 		if(*pRom == (CMD_BANK_NIBBLE | BANK_MODE_REVEAL)) set_reveal(false);
+		// Page while held (1.49): let go, back from the page, if still on it
+		if(*pRom == (CMD_BANK_NIBBLE | BANK_MODE_PAGE) && pRom[2] && page_home != 0xFF) change_to_page(page_home);
 		break;
 	case CMD_START_NIBBLE:
 		break;

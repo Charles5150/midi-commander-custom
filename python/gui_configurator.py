@@ -1010,7 +1010,7 @@ class SlotEditor:
             self.widgets["bankmode"] = w
             mode = w.get()
             v = None
-            if mode in ("GoTo", "Page"):
+            if mode in ("GoTo", "Page", "PageHold"):
                 self._label("Bank")
                 v = Option(self.params, BANKS, self.initial.get("OnValue_(CC/PB)"), width=70)
             elif mode == "Config":

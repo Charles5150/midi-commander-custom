@@ -167,6 +167,7 @@ Any button can move you between banks with a `Bank` command, alongside whatever 
 | `Up`, `Down` | Moves that many banks, 1–31, wrapping around, and following the setlist while it is on. |
 | `Back` | Returns to the bank you came from, see below. |
 | `Page` | Shows another bank as this one's [second page](#second-page). |
+| `PageHold` | The same page only while the switch is held; see [Only while held](#only-while-held). |
 | `Config`, `NextConfig` | Switches to another [configuration](#four-configurations). |
 | `Reveal` | While held, every button shows the label of its long press; see [Labels for the long press](05-buttons.md#labels-for-the-long-press). |
 | `Direct` | Two presses choose any bank: its group of eight, then the bank; see [Any bank in two presses](#any-bank-in-two-presses). |
@@ -239,6 +240,16 @@ The page is a bank like any other and could be used on its own, but reached this
 In the demo, song 1 (bank 12) has PG 2 on D, which shows bank 31.
 
 *Firmware 0.47 or later.*
+
+### Only while held
+
+**Action** `PageHold` works like a shift key that springs back: the page shows while you hold the switch, and letting go returns to the bank. Meanwhile your other foot, or the same one across two switches, plays the page's buttons. A quick tap shows the page and goes straight back, so nothing on it is pressed.
+
+- The page needs no button to go back: the release does it. If something else has left the page by then, a `GoTo` on the page for instance, the release does nothing.
+- Give that button no long or double press: holding it would turn into the long press, and the page would only show once the press is settled.
+- Holding one switch while pressing another with the same foot is awkward. It is easiest on the end switches, or on a switch you can reach with your heel.
+
+In the CSV it is `KeyMode` `PageHold`, with the page's bank in `OnValue`. *Firmware 1.49 or later; an older one takes it as `Page`.*
 
 ## Commands on entering and leaving a bank
 

@@ -616,7 +616,8 @@ def cmd_bank(cmd):
     GoTo: OnValue is the bank. Up/Down: OnValue is the step. Config: OnValue is
     the configuration slot 1-4. NextConfig: moves to the next slot holding a
     configuration, no value. Page: OnValue is the bank shown as this bank's
-    second page; pressed again, or on the page, it goes back. Back: returns to
+    second page; pressed again, or on the page, it goes back. PageHold: the
+    same page only while held, back on the release (firmware 1.49). Back: returns to
     the bank left by the last bank change, no value. Reveal: while held, the
     buttons show the labels of their long presses, no value. Direct: the
     buttons choose a group of eight banks and then one of them, no value.
@@ -646,7 +647,7 @@ def cmd_bank(cmd):
         return [CMD_BANK_NIBBLE | 6, 0, 0, 0]
     if mode_text.startswith("PAGE"):
         bank = max(0, min(31, safe_int(cmd.get("OnValue_(CC/PB)", 0))))
-        return [CMD_BANK_NIBBLE | 5, bank, 0, 0]
+        return [CMD_BANK_NIBBLE | 5, bank, 1 if mode_text.startswith("PAGEHOLD") else 0, 0]
     if mode_text.startswith("NEXT"):
         return [CMD_BANK_NIBBLE | 4, 0, 0, 0]
     if mode_text.startswith("CONFIG"):

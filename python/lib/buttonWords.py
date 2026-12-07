@@ -115,6 +115,7 @@ class _Words:
             return {
                 "Back": "goes back to the bank before",
                 "Page": f"shows {self.bank(on or '0')} as a page",
+                "PageHold": f"shows {self.bank(on or '0')} as a page while held",
                 "NextConfig": "switches to the next configuration",
                 "Config": f"switches to configuration {on or '1'}",
                 "Setlist": f"picks setlist {on}" if on else "picks the next setlist",
