@@ -2732,3 +2732,33 @@ test("the page turner and Zoom templates: keys tapped once with the foot left do
   seen.splice(0);
   assert.deepEqual(hold(zoom, seen, 0), [[keys(0x04, 0x04), up], []], "MUTE on Windows: Alt+A");
 });
+
+test("the OBS template: scene buttons an exclusive group that stays lit, every LED following what OBS_Bridge.py sends back", async () => {
+  const sim = simWithDemo(await flashWith(packDemo("d = read_config_csv('templates/OBS.csv')")));
+  const seen = watch(sim);
+  const usb = () => seen.splice(0).filter((m) => m.startsWith("USB"));
+  const lit = (id) => { let l = 0; for (let i = 0; i < 20; i++) { sim.run(25); l = Math.max(l, sim.leds()[id]); } return l; };
+  const press = (id) => { tap(sim, id); sim.run(300); return usb(); };
+
+  assert.deepEqual(press(0), ["USB b0 1e 7f"], "SC1: CC 30");
+  assert.deepEqual(press(1), ["USB b0 1e 00", "USB b0 1f 7f"], "SC2: SC1 switched off first");
+  assert.equal(lit(1), 16);
+  assert.equal(lit(0), 0);
+  assert.deepEqual(press(1), ["USB b0 1f 7f"], "pressed again: sent again, still lit");
+  assert.equal(lit(1), 16);
+  // OBS switched to its third scene from elsewhere: the bridge's CCs move the light
+  sim.usbIn([0xb0, 31, 0]);
+  sim.usbIn([0xb0, 32, 127]);
+  assert.equal(lit(1), 0);
+  assert.equal(lit(2), 16);
+  // REC lit while OBS records, whoever started it
+  sim.usbIn([0xb0, 21, 127]);
+  assert.equal(lit(4), 16);
+  assert.deepEqual(press(4), ["USB b0 15 00"], "so the next press stops it");
+  assert.deepEqual(press(7), ["USB b0 18 7f"], "SAVE: a press, nothing on the release");
+  assert.equal(lit(7), 0);
+  tap(sim, 9);
+  usb();
+  assert.deepEqual(press(0), ["USB b0 22 7f"], "the next bank: scene 5, CC 34");
+  assert.deepEqual(press(7), ["USB b0 1c 7f"], "DESK: CC 28");
+});

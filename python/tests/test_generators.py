@@ -51,6 +51,7 @@ GENERATORS = {
     "make_mackie_control_template": os.path.join("templates", "Mackie_Control.csv"),
     "make_page_turner_template": os.path.join("templates", "Page_Turner.csv"),
     "make_zoom_template": os.path.join("templates", "Zoom.csv"),
+    "make_obs_template": os.path.join("templates", "OBS.csv"),
 }
 
 

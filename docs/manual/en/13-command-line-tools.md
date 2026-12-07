@@ -149,6 +149,21 @@ Joins the Ableton Link session on the network and sends the pedal MIDI clock at 
 
 `aalink` is GPL-3.0, so it is not among the tools' requirements: install it apart, as above. Without it `Link_Clock` says how.
 
+## OBS_Bridge: OBS Studio from the pedal
+
+```bash
+.venv/bin/python python/OBS_Bridge.py --password <OBS's password>
+.venv/bin/python python/OBS_Bridge.py --scenes "Camera,Screen,Be right back" --mic "Mic"
+```
+
+Connects to OBS Studio's WebSocket server and to the pedal, with the [OBS template](11-devices.md#obs-studio-scenes-recording-and-streaming) on it, until Ctrl+C: the buttons pick scenes, record, stream and mute, and OBS's changes light them and put the scene's name on the display.
+
+- **Password.** `--password`, or `OBS_WEBSOCKET_PASSWORD` in the environment, as OBS's Tools > WebSocket Server Settings > Show Connect Info gives it. None when authentication is off. A wrong one stops the bridge and says so.
+- **Scenes.** The buttons pick the first eight scenes of OBS's Scenes dock, top first; `--scenes` names them instead, separated by commas, in the order of buttons 1–4 and then 1–4 of the next bank. A button with no scene relights the program scene's.
+- **Inputs.** MIC mutes `Mic/Aux` and DESK `Desktop Audio`, OBS's own names for them; `--mic` and `--desktop` name others, as the Audio Mixer lists them.
+- **Where.** `--host` and `--port` (4455 by default) reach OBS on another computer; the pedal is plugged into the one the bridge runs on. `--place` puts the scene's name elsewhere on the display (`info` by default, right of the bank's name), and `--channel` follows a template moved to another channel. `--midi` takes part of another port's name, from `--list`.
+- **When OBS goes.** If OBS is not open, or closes, the display says *no OBS*, the LEDs go dark, and the bridge tries again every three seconds.
+
 ## Kemper_Sim: a Kemper to try Kemper_Mode without one
 
 ```bash

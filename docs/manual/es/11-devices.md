@@ -6,7 +6,7 @@ La pedalera habla con un ordenador por USB y con el resto de tu equipo por su to
 
 ![Por dónde entra y sale el MIDI](../images/midi-routes-es.svg)
 
-Hay configuraciones listas en `python/templates/` que ponen los controles principales de un equipo bajo tus pies sin tener que configurar nada, o casi nada, en el equipo: el [Fractal FM3](#plantilla-para-fractal-audio-fm3), las Line 6 [HX Stomp](#plantilla-para-line-6-hx-stomp), [Helix](#plantilla-para-line-6-helix), [Helix Stadium](#plantilla-para-line-6-helix-stadium) y [POD Go](#plantilla-para-line-6-pod-go), los Neural DSP [Quad Cortex](#plantilla-para-neural-dsp-quad-cortex) y [Nano Cortex](#plantilla-para-neural-dsp-nano-cortex), el [Eventide H90](#plantilla-para-eventide-h90), los Strymon [TimeLine](#timeline), [BigSky](#bigsky), [Volante](#volante) e [Iridium](#iridium), los Meris [Enzo X, LVX y MercuryX](#plantillas-para-meris), el [Hotone Ampero II](#plantilla-para-hotone-ampero-ii), las IK Multimedia [TONEX Pedal y TONEX Board](#plantillas-para-ik-multimedia-tonex), la [Valeton GP-200](#plantilla-para-valeton-gp-200), la [Sonicake Pocket Master y Smart Box](#plantilla-para-sonicake-pocket-master-y-smart-box), la [Boss RC-600](#plantilla-para-boss-rc-600) y el [Kemper Player](#plantilla-para-kemper-profiler-player), y en el ordenador [MainStage](#apple-mainstage), [Gig Performer](#gig-performer), [Cantabile](#cantabile), [Ableton Live](#ableton-live) y cualquier DAW que acepte un [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig); un [pasapáginas](#pasar-página-forscore-onsong-mobilesheets) para forScore, OnSong y MobileSheets y [Zoom](#zoom) para videollamadas, como teclado USB; y, para ningún aparato en concreto, [diez pulsadores momentáneos](#diez-pulsadores-momentáneos). Para usar una, ábrela con **Open a CSV File…** en el configurador y pulsa **Write to pedal**, o desde un terminal:
+Hay configuraciones listas en `python/templates/` que ponen los controles principales de un equipo bajo tus pies sin tener que configurar nada, o casi nada, en el equipo: el [Fractal FM3](#plantilla-para-fractal-audio-fm3), las Line 6 [HX Stomp](#plantilla-para-line-6-hx-stomp), [Helix](#plantilla-para-line-6-helix), [Helix Stadium](#plantilla-para-line-6-helix-stadium) y [POD Go](#plantilla-para-line-6-pod-go), los Neural DSP [Quad Cortex](#plantilla-para-neural-dsp-quad-cortex) y [Nano Cortex](#plantilla-para-neural-dsp-nano-cortex), el [Eventide H90](#plantilla-para-eventide-h90), los Strymon [TimeLine](#timeline), [BigSky](#bigsky), [Volante](#volante) e [Iridium](#iridium), los Meris [Enzo X, LVX y MercuryX](#plantillas-para-meris), el [Hotone Ampero II](#plantilla-para-hotone-ampero-ii), las IK Multimedia [TONEX Pedal y TONEX Board](#plantillas-para-ik-multimedia-tonex), la [Valeton GP-200](#plantilla-para-valeton-gp-200), la [Sonicake Pocket Master y Smart Box](#plantilla-para-sonicake-pocket-master-y-smart-box), la [Boss RC-600](#plantilla-para-boss-rc-600) y el [Kemper Player](#plantilla-para-kemper-profiler-player), y en el ordenador [MainStage](#apple-mainstage), [Gig Performer](#gig-performer), [Cantabile](#cantabile), [Ableton Live](#ableton-live) y cualquier DAW que acepte un [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig); un [pasapáginas](#pasar-página-forscore-onsong-mobilesheets) para forScore, OnSong y MobileSheets y [Zoom](#zoom) para videollamadas, como teclado USB; [OBS Studio](#obs-studio-escenas-grabación-y-emisión), con los LED encendidos por OBS; y, para ningún aparato en concreto, [diez pulsadores momentáneos](#diez-pulsadores-momentáneos). Para usar una, ábrela con **Open a CSV File…** en el configurador y pulsa **Write to pedal**, o desde un terminal:
 
 ```bash
 .venv/bin/python python/CSV_to_Flash.py python/templates/FM3.csv
@@ -607,6 +607,42 @@ Las flechas pasan página en forScore sin configurar nada: [por defecto](https:/
 Zoom responde a estos atajos mientras la ventana de la reunión está delante. Para que funcionen desde cualquier app, marca **Enable Global Shortcut** junto a cada uno en Settings > Keyboard Shortcuts de Zoom. Pulsar para hablar te activa el micro mientras mantienes A, con Zoom silenciado; Zoom lo da para macOS y, con su ajuste activado, para la app web. En Windows, compartir pantalla con Alt+S necesita que la barra de la reunión tenga el foco, como avisa Zoom.
 
 Probadas en la pedalera simulada: cada tecla con sus modificadores, un toque soltado a los 50 ms con el pie todavía pisando, y Espacio mantenido hasta que se levanta el pie. Todavía no probadas con las apps. Las hacen `python/make_page_turner_template.py` y `python/make_zoom_template.py`.
+
+## OBS Studio: escenas, grabación y emisión
+
+Para grabar o emitir mientras tocas: la pedalera elige las escenas de OBS Studio, empieza y para la grabación y la emisión, silencia el micro y guarda el búfer de repetición, y sus LED muestran lo que está haciendo OBS, se haya cambiado desde la pedalera, desde la ventana de OBS o con un atajo. Trabajan juntas dos partes: **`python/templates/OBS.csv`**, cargada en la pedalera, y `OBS_Bridge.py`, un programa pequeño en el ordenador que habla con OBS por su servidor WebSocket, que viene incluido desde OBS 28.
+
+| Bancos | Botones |
+|---|---|
+| 0, `OBS` | 1–4 las cuatro primeras escenas, A REC grabar, B LIVE emitir, C MIC silenciar el micro, D SAVE guardar el búfer de repetición |
+| 1, `OBS2` | 1–4 las escenas cinco a ocho, A PAUS pausar la grabación, B RPLY encender y apagar el búfer de repetición, C VCAM la cámara virtual, D DESK silenciar el audio del escritorio |
+
+- **Las escenas** son las ocho primeras del panel **Escenas** de OBS, de arriba abajo. El botón de la escena en programa está encendido, y su nombre sale en la pantalla, a la derecha del nombre del banco.
+- **REC, LIVE, PAUS, RPLY y VCAM** se encienden mientras están activos en OBS. La etiqueta de REC pasa a `*REC` y la de LIVE a `*AIR`.
+- **MIC y DESK** se encienden mientras esa entrada está silenciada, y dicen `MUTE`.
+- **SAVE** guarda los últimos segundos que tiene el búfer de repetición, y la pantalla dice *Replay saved*; el búfer de repetición tiene que estar encendido, desde OBS o con RPLY.
+
+Un setlist mantiene los dos bancos en Bank Up y Bank Down. Los pedales envían los CC 11 y 1, que OBS no usa.
+
+**Para ponerlo en marcha:**
+
+1. En OBS, Herramientas > **Configuración del servidor WebSocket**: marca **Habilitar servidor WebSocket**. **Mostrar información de conexión** da la contraseña, si está marcado **Habilitar autenticación**.
+2. Carga `python/templates/OBS.csv` en la pedalera, desde cualquiera de los dos configuradores.
+3. Arranca el puente en el ordenador donde corre OBS, con la pedalera enchufada:
+
+```bash
+.venv/bin/python python/OBS_Bridge.py --password <la contraseña de OBS>
+```
+
+Dice *Connected to OBS* y enciende los botones según esté OBS. Déjalo funcionando mientras grabas o emites; Ctrl+C lo para y apaga los LED. Si OBS todavía no está abierto, o se cierra, la pantalla dice *no OBS* y el puente lo espera. Las opciones están en [OBS_Bridge](13-command-line-tools.md#obs_bridge-obs-studio-desde-la-pedalera): qué escenas eligen los botones, por su nombre, las entradas que silencian MIC y DESK, y OBS en otro ordenador.
+
+<details><summary>Por dentro</summary>
+
+Cada botón es un CC en el canal 1: las escenas del 30 al 37, REC 21, LIVE 22, MIC 23, SAVE 24, RPLY 25, VCAM 26, PAUS 27 y DESK 28, 127 para encendido y 0 para apagado. El puente los convierte en peticiones de obs-websocket 5 (`SetCurrentProgramScene`, `StartRecord`, `SetInputMute` y demás), y los eventos de OBS en esos mismos CC de vuelta a la pedalera, que enciende los botones con `LED_Feedback`, activado en la plantilla, como hace con una DAW. El nombre de la escena va como [texto desde el ordenador](09-the-display.md#texto-desde-el-ordenador) en la línea de información. Los botones de escena son un [grupo exclusivo](05-buttons.md#grupos-exclusivos) con [Reload when lit](05-buttons.md#recargar-al-pisarlo-encendido), así que el que pisas se enciende en el acto y pisar el encendido lo deja encendido; el puente no hace caso de sus valores de apagado. Cuando OBS rechaza una petición, por ejemplo una grabación que no puede empezar, el puente devuelve el LED a lo que tiene OBS, y escribe por qué. No necesita nada aparte de los requisitos de las herramientas: su cliente WebSocket es una página de Python. El protocolo es el de [obs-websocket](https://github.com/obsproject/obs-websocket/blob/master/docs/generated/protocol.md). La plantilla es una configuración completa, que queda fuera de [Tu equipo](#tu-equipo-varios-aparatos-a-la-vez).
+
+</details>
+
+Probada en la pedalera con un OBS de pega que habla obs-websocket 5 en el ordenador: las peticiones de cada botón, los LED y el nombre de la escena siguiendo los eventos de OBS, una petición rechazada que vuelve a apagar su LED, una contraseña, y los LED apagados al parar el puente; y en la pedalera simulada, el grupo exclusivo y Reload when lit. Todavía no probada con OBS de verdad. La hace `python/make_obs_template.py`.
 
 ## Kemper en las dos direcciones
 

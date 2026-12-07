@@ -6,7 +6,7 @@ The pedal talks to a computer over USB and to the rest of your gear through its 
 
 ![Where MIDI goes in and out](../images/midi-routes-en.svg)
 
-Ready-made configurations under `python/templates/` put a device's main controls under your feet with nothing, or next to nothing, to set up on the device: the [Fractal FM3](#fractal-audio-fm3-template), the Line 6 [HX Stomp](#line-6-hx-stomp-template), [Helix](#line-6-helix-template), [Helix Stadium](#line-6-helix-stadium-template) and [POD Go](#line-6-pod-go-template), the Neural DSP [Quad Cortex](#neural-dsp-quad-cortex-template) and [Nano Cortex](#neural-dsp-nano-cortex-template), the [Eventide H90](#eventide-h90-template), the Strymon [TimeLine](#timeline), [BigSky](#bigsky), [Volante](#volante) and [Iridium](#iridium), the Meris [Enzo X, LVX and MercuryX](#meris-templates), the [Hotone Ampero II](#hotone-ampero-ii-template), the IK Multimedia [TONEX Pedal and TONEX Board](#ik-multimedia-tonex-templates), the [Valeton GP-200](#valeton-gp-200-template), the [Sonicake Pocket Master and Smart Box](#sonicake-pocket-master-and-smart-box-template), the [Boss RC-600](#boss-rc-600-template) and the [Kemper Player](#kemper-profiler-player-template), and on the computer [MainStage](#apple-mainstage), [Gig Performer](#gig-performer), [Cantabile](#cantabile), [Ableton Live](#ableton-live) and any DAW that takes a [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig); a [page turner](#page-turner-forscore-onsong-mobilesheets) for forScore, OnSong and MobileSheets and [Zoom](#zoom) for video calls, as a USB keyboard; and, for no device in particular, [ten momentary switches](#ten-momentary-switches). To use one, open it with **Open a CSV File…** in the configurator and press **Write to pedal**, or from a terminal:
+Ready-made configurations under `python/templates/` put a device's main controls under your feet with nothing, or next to nothing, to set up on the device: the [Fractal FM3](#fractal-audio-fm3-template), the Line 6 [HX Stomp](#line-6-hx-stomp-template), [Helix](#line-6-helix-template), [Helix Stadium](#line-6-helix-stadium-template) and [POD Go](#line-6-pod-go-template), the Neural DSP [Quad Cortex](#neural-dsp-quad-cortex-template) and [Nano Cortex](#neural-dsp-nano-cortex-template), the [Eventide H90](#eventide-h90-template), the Strymon [TimeLine](#timeline), [BigSky](#bigsky), [Volante](#volante) and [Iridium](#iridium), the Meris [Enzo X, LVX and MercuryX](#meris-templates), the [Hotone Ampero II](#hotone-ampero-ii-template), the IK Multimedia [TONEX Pedal and TONEX Board](#ik-multimedia-tonex-templates), the [Valeton GP-200](#valeton-gp-200-template), the [Sonicake Pocket Master and Smart Box](#sonicake-pocket-master-and-smart-box-template), the [Boss RC-600](#boss-rc-600-template) and the [Kemper Player](#kemper-profiler-player-template), and on the computer [MainStage](#apple-mainstage), [Gig Performer](#gig-performer), [Cantabile](#cantabile), [Ableton Live](#ableton-live) and any DAW that takes a [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig); a [page turner](#page-turner-forscore-onsong-mobilesheets) for forScore, OnSong and MobileSheets and [Zoom](#zoom) for video calls, as a USB keyboard; [OBS Studio](#obs-studio-scenes-recording-and-streaming), its LEDs lit by OBS; and, for no device in particular, [ten momentary switches](#ten-momentary-switches). To use one, open it with **Open a CSV File…** in the configurator and press **Write to pedal**, or from a terminal:
 
 ```bash
 .venv/bin/python python/CSV_to_Flash.py python/templates/FM3.csv
@@ -607,6 +607,42 @@ The arrows turn the page in forScore with nothing to set up: [by default](https:
 Zoom answers these while its meeting window is in front. To have them work from any app, tick **Enable Global Shortcut** next to each one in Zoom's Settings > Keyboard Shortcuts. Push-to-talk unmutes you while A is held, with Zoom muted; Zoom lists it for macOS and, with its setting on, the web app. On Windows, sharing the screen with Alt+S needs the meeting's toolbar to have the focus, as Zoom notes.
 
 Tried on the simulated pedal: each key and its modifiers, a tap let go after 50 ms with the foot still down, and Space held until the foot rises. Not yet tried with the apps themselves. Made by `python/make_page_turner_template.py` and `python/make_zoom_template.py`.
+
+## OBS Studio: scenes, recording and streaming
+
+For recording or streaming while you play: the pedal picks OBS Studio's scenes, starts and stops the recording and the stream, mutes the microphone and saves the replay buffer, and its LEDs show what OBS is doing, whether it was changed from the pedal, from OBS's window or by a hotkey. Two parts work together: **`python/templates/OBS.csv`**, loaded on the pedal, and `OBS_Bridge.py`, a small program on the computer that talks to OBS over its WebSocket server, built into OBS 28 and later.
+
+| Banks | Buttons |
+|---|---|
+| 0, `OBS` | 1–4 the first four scenes, A REC record, B LIVE stream, C MIC mute the microphone, D SAVE save the replay buffer |
+| 1, `OBS2` | 1–4 scenes five to eight, A PAUS pause the recording, B RPLY the replay buffer on and off, C VCAM the virtual camera, D DESK mute the desktop audio |
+
+- **The scenes** are the first eight of OBS's **Scenes** dock, top first. The program scene's button is lit, and its name shows on the display, right of the bank's name.
+- **REC, LIVE, PAUS, RPLY and VCAM** are lit while they are on in OBS. REC's label turns to `*REC` and LIVE's to `*AIR`.
+- **MIC and DESK** are lit while that input is muted, and say `MUTE`.
+- **SAVE** saves the last seconds the replay buffer holds, and the display says *Replay saved*; the replay buffer has to be on, from OBS or RPLY.
+
+A setlist keeps the two banks on Bank Up and Bank Down. The pedals send CC 11 and CC 1, which OBS does not use.
+
+**To set it up:**
+
+1. In OBS, Tools > **WebSocket Server Settings**: tick **Enable WebSocket server**. **Show Connect Info** gives the password, if **Enable Authentication** is ticked.
+2. Load `python/templates/OBS.csv` on the pedal, from either configurator.
+3. Start the bridge on the computer OBS runs on, with the pedal plugged in:
+
+```bash
+.venv/bin/python python/OBS_Bridge.py --password <OBS's password>
+```
+
+It says *Connected to OBS* and lights the buttons as OBS is. Leave it running while you record or stream; Ctrl+C stops it and darkens the LEDs. If OBS is not open yet, or closes, the display says *no OBS* and the bridge waits for it. The options are in [OBS_Bridge](13-command-line-tools.md#obs_bridge-obs-studio-from-the-pedal): which scenes the buttons pick, by name, the inputs MIC and DESK mute, and OBS on another computer.
+
+<details><summary>Under the hood</summary>
+
+Every button is a CC on channel 1: the scenes 30 to 37, REC 21, LIVE 22, MIC 23, SAVE 24, RPLY 25, VCAM 26, PAUS 27 and DESK 28, 127 for on and 0 for off. The bridge turns them into obs-websocket 5 requests (`SetCurrentProgramScene`, `StartRecord`, `SetInputMute` and so on), and OBS's events into the same CCs back to the pedal, which lights the buttons through `LED_Feedback`, on in the template, as it does for a DAW. The scene name goes as [text from the computer](09-the-display.md#text-from-the-computer) on the info line. The scene buttons are an [exclusive group](05-buttons.md#exclusive-groups) with [Reload when lit](05-buttons.md#reload-when-lit), so the one pressed lights at once and pressing the lit one keeps it lit; the bridge ignores their off values. When OBS refuses a request, a recording that cannot start for instance, the bridge sends the LED back to what OBS has, and prints why. It needs nothing beyond the tools' own requirements: its WebSocket client is a page of Python. The protocol is [obs-websocket's](https://github.com/obsproject/obs-websocket/blob/master/docs/generated/protocol.md). The template is a whole configuration, kept out of [Your rig](#your-rig-several-devices-at-once).
+
+</details>
+
+Tried on the pedal with a stand-in OBS speaking obs-websocket 5 on the computer: the requests of every button, the LEDs and the scene name following OBS's events, a refused request darkening its LED again, a password, and the LEDs dark when the bridge stops; and on the simulated pedal, the exclusive group and Reload when lit. Not yet tried with OBS itself. Made by `python/make_obs_template.py`.
 
 ## Two way with a Kemper
 

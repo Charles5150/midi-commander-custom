@@ -149,6 +149,21 @@ Se une a la sesión de Ableton Link de la red y envía a la pedalera reloj MIDI 
 
 `aalink` es GPL-3.0, así que no está entre los requisitos de las herramientas: instálalo aparte, como arriba. Sin él, `Link_Clock` dice cómo.
 
+## OBS_Bridge: OBS Studio desde la pedalera
+
+```bash
+.venv/bin/python python/OBS_Bridge.py --password <la contraseña de OBS>
+.venv/bin/python python/OBS_Bridge.py --scenes "Camera,Screen,Be right back" --mic "Mic"
+```
+
+Se conecta al servidor WebSocket de OBS Studio y a la pedalera, con la [plantilla de OBS](11-devices.md#obs-studio-escenas-grabación-y-emisión) cargada, hasta Ctrl+C: los botones eligen escenas, graban, emiten y silencian, y los cambios de OBS los encienden y ponen el nombre de la escena en la pantalla.
+
+- **Contraseña.** `--password`, o `OBS_WEBSOCKET_PASSWORD` en el entorno, tal como la da OBS en Herramientas > Configuración del servidor WebSocket > Mostrar información de conexión. Ninguna si la autenticación está desactivada. Con una equivocada el puente se para y lo dice.
+- **Escenas.** Los botones eligen las ocho primeras escenas del panel Escenas de OBS, de arriba abajo; `--scenes` las nombra en su lugar, separadas por comas, en el orden de los botones 1–4 y luego 1–4 del banco siguiente. Un botón sin escena vuelve a encender el de la escena en programa.
+- **Entradas.** MIC silencia `Mic/Aux` y DESK `Desktop Audio`, los nombres que les da OBS en inglés; `--mic` y `--desktop` nombran otras, tal como las lista el Mezclador de audio.
+- **Dónde.** `--host` y `--port` (4455 por defecto) llegan a OBS en otro ordenador; la pedalera va enchufada al que ejecuta el puente. `--place` pone el nombre de la escena en otro sitio de la pantalla (`info` por defecto, a la derecha del nombre del banco), y `--channel` sigue a una plantilla pasada a otro canal. `--midi` toma parte del nombre de otro puerto, de `--list`.
+- **Cuando OBS se va.** Si OBS no está abierto, o se cierra, la pantalla dice *no OBS*, los LED se apagan, y el puente lo vuelve a intentar cada tres segundos.
+
 ## Kemper_Sim: un Kemper para probar Kemper_Mode sin tenerlo
 
 ```bash
