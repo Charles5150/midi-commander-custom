@@ -592,8 +592,21 @@ class GuiTest(unittest.TestCase):
         self.assertEqual(channelPorts.channel_ports(saved[channelPorts.SECTION]), {5: "DIN", 10: "USB"})
         self.app.load_csv(CSVS[0])
 
-    def test_saved_as_loaded(self):
-        for path in CSVS:
+    # Each CSV saved as loaded, in four parts that pytest -n runs side by side
+    def test_saved_as_loaded_1(self):
+        self.saved_as_loaded(CSVS[0::4])
+
+    def test_saved_as_loaded_2(self):
+        self.saved_as_loaded(CSVS[1::4])
+
+    def test_saved_as_loaded_3(self):
+        self.saved_as_loaded(CSVS[2::4])
+
+    def test_saved_as_loaded_4(self):
+        self.saved_as_loaded(CSVS[3::4])
+
+    def saved_as_loaded(self, paths):
+        for path in paths:
             with self.subTest(os.path.basename(path)):
                 self.app.load_csv(path)
                 self.app.update()

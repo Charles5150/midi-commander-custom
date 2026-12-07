@@ -1,0 +1,28 @@
+name: Docs
+
+# The manual's and the notes' links, for a commit that build.yml skips
+# because it only touches them; build.yml runs the same test otherwise.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "**.md"
+  pull_request:
+    paths:
+      - "docs/**"
+      - "**.md"
+
+jobs:
+  links:
+    name: Manual links
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Every link leads somewhere, every picture is drawn
+        run: python -m unittest python/tests/test_docs.py -v

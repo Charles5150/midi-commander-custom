@@ -1,9 +1,16 @@
 name: Build
 
+# A commit that only touches the manual or the notes runs docs.yml instead
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
   pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
 
 jobs:
   firmware:
@@ -64,23 +71,40 @@ jobs:
         # The unittest suite, spread over the runner's cores
         run: python -m pytest -n auto -q python/tests
 
-      - name: Build the simulated pedal
-        # The firmware's own sources for WebAssembly: clang and wasm-ld
-        run: |
-          sudo apt-get install -y clang lld
-          sh firmware/sim/build.sh
-
-      - name: Run the simulated pedal's tests
-        run: node --test web/tests/*.test.mjs
-        env:
-          PYTHON: python
-
       - name: Import check for the tools
         run: |
           cd python
           python -c "import lib.configPacker, lib.binaryUnpacker, lib.midiDevice, lib.configCsv"
           python CSV_to_Flash.py --help
           python Flash_to_CSV.py --help
+
+  web:
+    # Beside the Python tests, not after them
+    name: Simulated pedal and web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        # The web tests pack configurations with the Python tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev clang lld
+          pip install -r python/requirements.txt
+
+      - name: Build the simulated pedal
+        # The firmware's own sources for WebAssembly: clang and wasm-ld
+        run: sh firmware/sim/build.sh
+
+      - name: Run the simulated pedal's tests
+        run: node --test web/tests/*.test.mjs
+        env:
+          PYTHON: python
 
   gui:
     name: Configurator window
@@ -97,11 +121,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libasound2-dev python3-tk xvfb
-          pip install -r python/requirements.txt
+          pip install -r python/requirements.txt pytest pytest-xdist
 
       - name: The configurator's window
-        # Opened on a virtual display: every tab, and each CSV saved as loaded
-        run: GUI_TEST=1 xvfb-run -a python -m unittest python/tests/test_gui.py -v
+        # Opened on a virtual display: every tab, and each CSV saved as loaded;
+        # a window per core, the tests shared out between them
+        run: GUI_TEST=1 xvfb-run -a python -m pytest -n auto -v python/tests/test_gui.py
 
   install:
     # What a user does on each system: the launcher sets up .venv, then the tests run in it
