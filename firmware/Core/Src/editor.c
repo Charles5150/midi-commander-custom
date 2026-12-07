@@ -254,65 +254,71 @@ static void toggle_set(bool on){
 	else	ed.cmd[1] &= 0x7F;
 }
 
-// One of a command's own fields: its name, and its value as text
+// One of a command's own fields: its name, and its value as text. Each case
+// leaves a number or some words, and the text is written once at the end.
 static void own_field(uint8_t i, const char **name, char *value, uint8_t size){
 	uint8_t *c = ed.cmd;
+	const char *words = NULL;	// set: the value is these words, not n
+	const char *fmt = "%u";
+	unsigned n = 0;
+	bool none = true;		// a field this command does not have
 	*name = "";
-	value[0] = 0;
 
 	switch(cmd_type(c)){
 	case T_PC:
-		if(i == 0){ *name = "CHANNEL"; snprintf(value, size, "%u", (c[0] & 0x0F) + 1); }
-		else      { *name = "PROGRAM"; snprintf(value, size, "%u", c[1] & 0x7F); }
+		none = false;
+		if(i == 0){ *name = "CHANNEL"; n = (c[0] & 0x0F) + 1U; }
+		else      { *name = "PROGRAM"; n = c[1] & 0x7F; }
 		break;
 	case T_CC:
-		switch(i){
-		case 0: *name = "CHANNEL"; snprintf(value, size, "%u", (c[0] & 0x0F) + 1); break;
-		case 1: *name = "CC";      snprintf(value, size, "%u", c[1] & 0x7F); break;
-		case 2: *name = "ON";      snprintf(value, size, "%u", c[2] & 0x7F); break;
-		case 3: *name = "OFF";
-			if(c[3] > 0x7F) snprintf(value, size, "none");
-			else            snprintf(value, size, "%u", c[3]);
-			break;
-		default: *name = "TOGGLE"; snprintf(value, size, "%s", (c[1] & 0x80) ? "Yes" : "No"); break;
-		}
-		break;
 	case T_NOTE:
-		switch(i){
-		case 0: *name = "CHANNEL";  snprintf(value, size, "%u", (c[0] & 0x0F) + 1); break;
-		case 1: *name = "NOTE";     snprintf(value, size, "%u", c[1] & 0x7F); break;
-		case 2: *name = "VELOCITY"; snprintf(value, size, "%u", c[2] & 0x7F); break;
-		default: *name = "TOGGLE";  snprintf(value, size, "%s", (c[1] & 0x80) ? "Yes" : "No"); break;
+		none = false;
+		if(i == 0){ *name = "CHANNEL"; n = (c[0] & 0x0F) + 1U; break; }
+		if(i == 1){ *name = (cmd_type(c) == T_CC) ? "CC" : "NOTE"; n = c[1] & 0x7F; break; }
+		if(i == 2){ *name = (cmd_type(c) == T_CC) ? "ON" : "VELOCITY"; n = c[2] & 0x7F; break; }
+		if(i == 3 && cmd_type(c) == T_CC){
+			*name = "OFF";
+			if(c[3] > 0x7F) words = "none";
+			else            n = c[3];
+			break;
 		}
+		*name = "TOGGLE"; words = (c[1] & 0x80) ? "Yes" : "No";
 		break;
 	case T_BANK:
-		if(i == 0){ *name = "ACTION"; snprintf(value, size, "%s", bank_actions[c[0] & 0x0F]); }
+		none = false;
+		if(i == 0){ *name = "ACTION"; words = bank_actions[c[0] & 0x0F]; }
 		else {
 			switch(c[0] & 0x0F){
-			case BANK_MODE_CONFIG: *name = "CONFIG"; snprintf(value, size, "%u", c[1] + 1); break;
-			case 1: case 2:        *name = "BANKS";  snprintf(value, size, "%u", c[1]); break;
-			default:               *name = "BANK";   snprintf(value, size, "%u", c[1] + 1); break;
+			case BANK_MODE_CONFIG: *name = "CONFIG"; n = c[1] + 1U; break;
+			case 1: case 2:        *name = "BANKS";  n = c[1]; break;
+			default:               *name = "BANK";   n = c[1] + 1U; break;
 			}
 		}
 		break;
 	case T_TAP:
-		if(i == 0){ *name = "ACTION"; snprintf(value, size, "%s", tap_actions[c[0] & 0x0F]); }
+		none = false;
+		if(i == 0){ *name = "ACTION"; words = tap_actions[c[0] & 0x0F]; }
 		else if((c[0] & 0x0F) == TAP_MODE_SET){
 			*name = "BPM";
-			snprintf(value, size, "%u", (unsigned)((c[2] & 0x7F) | (c[3] << 7)));
+			n = (unsigned)((c[2] & 0x7F) | (c[3] << 7));
 		} else if(i == 1){
-			*name = "BPM STEP"; snprintf(value, size, "%u", c[2] & 0x7F);
+			*name = "BPM STEP"; n = c[2] & 0x7F;
 		} else {
-			*name = "REPEAT"; snprintf(value, size, "%s", (c[2] & TAP_REPEAT_BIT) ? "Yes" : "No");
+			*name = "REPEAT"; words = (c[2] & TAP_REPEAT_BIT) ? "Yes" : "No";
 		}
 		break;
 	case T_WAIT:
+		none = false;
 		*name = "PAUSE";
-		snprintf(value, size, "%u ms", (unsigned)c[2] * 10);
+		fmt = "%u ms";
+		n = (unsigned)c[2] * 10;
 		break;
 	default:
 		break;
 	}
+	if(none)       value[0] = 0;
+	else if(words) snprintf(value, size, "%s", words);
+	else           snprintf(value, size, fmt, n);
 }
 
 static void own_field_step(uint8_t i, int8_t d){
