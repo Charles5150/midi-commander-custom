@@ -35,7 +35,7 @@ A command can be kept without being sent: untick **On** beside its letter, in bo
 | `Wait` | A pause in the list, or until the next beat or bar, or after a count-in | [Pauses](#pauses), [On the beat](#on-the-beat) |
 | `Ramp` | Turns the CC below into a slow walk to its value | [CC ramps](#cc-ramps) |
 | `Exp` | Changes what an expression pedal sends | [Changing an expression pedal's target](#changing-an-expression-pedals-target) |
-| `Value` | Sets or counts one of the pedal's eight values | [Values and conditions](#values-and-conditions) |
+| `Value` | Sets or counts one of the pedal's eight values, or puts one into the command below | [Values and conditions](#values-and-conditions) |
 | `If` | Holds back the command below unless a test holds | [Values and conditions](#values-and-conditions) |
 | `Macro` | Runs another button's list in place | [Macros](#macros) |
 | `Button` | Presses another button, or sets it on or off, LED and all | [Pressing another button](#pressing-another-button) |
@@ -543,6 +543,16 @@ One button that does different things depending on another — a shift layer wit
 
 So `Add 1` with a top of 2 counts 0, 1, 2, 0, 1… on successive presses. The values are not part of the configuration and are not saved: they are what a button remembers within a gig, and the tools report them with the rest of the pedal's state.
 
+**Using a value.** With `KeyMode` `Use`, a `Value` command changes nothing, but puts its value into the command right below it, as that command goes out:
+
+| Field | Meaning |
+|---|---|
+| `Number` | Which value, 1 to 8 |
+| `OnValue` | What to add to it, −64 to 63; empty is 0. The sum stays within 0–127 |
+| `OffValue` | Where it goes: `Number` (the default) is a `PC`'s program, a `CC`'s controller or a note; `Value` a `CC`'s `OnValue`, a note's velocity or a `SysEx` command's `VV`; `Off` a `CC`'s `OffValue` |
+
+So one button counts with `Add 1` and a top of 3, and another sends `PC` 10, 11, 12 or 13 with `Value 1, Use, 10` above a `PC`: which guitar is in hand, or which song, chooses the patch a press loads, with no chain of `If`s. A momentary note sends its note off on the same note, worked out again on the release. A `Chan` or an `If` may stand above or below the `Use`; a command moved by a `Ramp`, `LFO`, `Seq` or `Exp` `Add` keeps its own values. *Firmware 1.53 or later*; older firmware takes `Use` as `Set`, which changes the value instead.
+
 **Conditions.** `CommandType` `If` holds back the command right below it unless its test holds. `KeyMode` is the test:
 
 | `KeyMode` | Asks | Compared with |
@@ -567,7 +577,7 @@ The demo's bank 11 has both: held, NUDG asks about BOST, and held, ALL5 counts r
 
 <details><summary>Under the hood</summary>
 
-The two commands are marked by the low nibble of the empty command type, 11 for `Value` and 12 for `If`, so the layout is unchanged. Older firmware ignores a `Value` and, more to the point, ignores an `If` and sends the command below it anyway.
+The two commands are marked by the low nibble of the empty command type, 11 for `Value` and 12 for `If`, so the layout is unchanged. `Use` is mode 3 in bits 4–5 of byte 1, byte 2 holds what to add plus 64 and byte 3 which byte of the command below takes the value, 1–3. Older firmware ignores a `Value` and, more to the point, ignores an `If` and sends the command below it anyway.
 
 </details>
 

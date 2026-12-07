@@ -661,6 +661,8 @@ function commandRow(sec, row, slot, types, redraw) {
         v = f.options.find((o) => o.toLowerCase() === String(v).toLowerCase()) ?? (f.default ?? f.options[0]);
         if (v === f.blank) v = "";
       }
+      // A column another mode filled with a name, Value's Into for its Top
+      if (f.kind === "int" && !/^-?\d*$/.test(String(v).trim())) v = "";
       if (v === "" && f.default !== undefined && f.kind !== "choice") v = f.default;
       out[f.col] = v;
     }

@@ -1142,5 +1142,44 @@ class SettingTest(unittest.TestCase):
             self.assertRegex(defines, rf"#define\s+{name}\s+\({i}\)")
 
 
+
+class ValueUseTest(unittest.TestCase):
+    """A stored value put into the command below: PC, CC, note or SysEx VV (#217, firmware 1.53)."""
+    pack = staticmethod(ParamTest.pack)
+
+    def test_encoding(self):
+        """Value's mode 3: byte 1 the value with 3 in bits 4-5, byte 2 what
+        to add with 64 standing for nothing, byte 3 the byte it goes in, 1-3."""
+        self.assertEqual(list(self.pack("Value", number="1", mode="Use")), [0x0B, 0x30, 64, 1])
+        self.assertEqual(list(self.pack("value", number="8", mode="use", on="10", off="value")), [0x0B, 0x37, 74, 2])
+        self.assertEqual(list(self.pack("Value", number="3", mode="Use", on="-64", off="Off")), [0x0B, 0x32, 0, 3])
+        self.assertEqual(list(self.pack("Value", number="2", mode="Use", on="63")), [0x0B, 0x31, 127, 1])
+        # The other modes are as they were
+        self.assertEqual(list(self.pack("Value", number="1", mode="Add", on="1", off="4")), [0x0B, 0x10, 1, 4])
+
+    def test_round_trip(self):
+        for number, on, off in (("1", "0", "Number"), ("8", "-5", "Value"), ("4", "63", "Off"), ("2", "-64", "Number")):
+            d = unpacker.unpack_command(self.pack("Value", number=number, mode="Use", on=on, off=off))
+            self.assertEqual((d["CommandType"], d["Number_(PC/CC/Note)"], d["KeyMode_(Key)"],
+                              d["OnValue_(CC/PB)"], d["OffValue_(CC)"]), ("Value", number, "Use", on, off))
+
+    def test_bad_values(self):
+        for cols in ({"on": "64"}, {"on": "-65"}, {"off": "Top"}, {"off": "4"}):
+            with self.assertRaises(ValueError):
+                self.pack("Value", number="1", mode="Use", **cols)
+
+    def test_sentence(self):
+        from lib.buttonWords import describe
+        row = {"A_CommandType": "Value", "A_Number_(PC/CC/Note)": "2", "A_KeyMode_(Key)": "Use",
+               "A_OnValue_(CC/PB)": "10", "A_OffValue_(CC)": "Number"}
+        self.assertIn("puts value 2 + 10 into the next command's number", describe(row))
+
+    def test_firmware_agrees(self):
+        with open(os.path.join(os.path.dirname(HERE), "..", "firmware", "Core", "Inc", "midi_defines.h")) as f:
+            defines = f.read()
+        self.assertRegex(defines, rf"#define\s+VAR_USE\s+\({cbp.VAR_USE}\)")
+        self.assertRegex(defines, rf"#define\s+VAR_USE_ZERO\s+\({cbp.VAR_USE_ZERO}\)")
+        self.assertRegex(defines, rf"#define\s+VAR_MODE_COUNT\s+\({len(cbp.VAR_MODES)}\)")
+
 if __name__ == "__main__":
     unittest.main()

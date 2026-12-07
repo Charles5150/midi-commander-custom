@@ -118,7 +118,13 @@ SEQ_DEFAULT_DIV = "1/8"
 # and all zero when it powers on. Byte 1 is the value 0-7 with the mode in bits
 # 4-5, byte 2 the amount and byte 3 the highest it goes, 0 standing for 127.
 CMD_VAR_MODE = 11
-VAR_MODES = ["Set", "Add", "Sub"]
+VAR_MODES = ["Set", "Add", "Sub", "Use"]
+# Use (firmware 1.53) changes no value but puts one into the command right
+# below: byte 2 is what to add, VAR_USE_ZERO standing for nothing, and byte 3
+# which of that command's bytes takes it, an index + 1 into VAR_USE_INTO.
+VAR_USE = 3
+VAR_USE_ZERO = 64
+VAR_USE_INTO = ["Number", "Value", "Off"]
 VAR_COUNT = 8
 VAR_DEFAULT_TOP = 127
 # If: the command right below it only goes out when the test holds, and an If
@@ -1047,6 +1053,15 @@ def cmd_var(cmd):
     modes = {m.upper(): i for i, m in enumerate(VAR_MODES)}
     if mode_text.upper() not in modes:
         raise ValueError(f"Value command must be one of {', '.join(VAR_MODES)}, not {mode_text!r}")
+    if modes[mode_text.upper()] == VAR_USE:
+        # Use: OnValue what to add, -64 to 63, OffValue where it goes
+        plus = ranged_int(cmd.get("OnValue_(CC/PB)"), -VAR_USE_ZERO, VAR_USE_ZERO - 1, "Value Use OnValue", 0)
+        into = cell_text(cmd.get("OffValue_(CC)")) or VAR_USE_INTO[0]
+        names = {n.upper(): i for i, n in enumerate(VAR_USE_INTO)}
+        if into.upper() not in names:
+            raise ValueError(f"Value Use OffValue must be one of {', '.join(VAR_USE_INTO)}, not {into!r}")
+        return [CMD_NO_CMD_NIBBLE | CMD_VAR_MODE, (VAR_USE << 4) | which,
+                plus + VAR_USE_ZERO, names[into.upper()] + 1]
     amount = max(0, min(127, safe_int(cmd.get("OnValue_(CC/PB)", 0))))
     top = str(cmd.get("OffValue_(CC)", "")).strip()
     top = VAR_DEFAULT_TOP if top in ("", "nan") else max(0, min(127, safe_int(top, VAR_DEFAULT_TOP)))

@@ -214,6 +214,11 @@ class _Words:
         if kind == "Chan":
             return f"sends what follows to the {mode or 'both'} output" if mode else "sends what follows to both outputs"
         if kind == "Value":
+            if mode.lower() == "use":
+                plus = int(on) if on.lstrip("-").isdigit() else 0
+                sum_ = f"value {number or 1}" + (f" {'+' if plus > 0 else '-'} {abs(plus)}" if plus else "")
+                field = {"value": "value", "off": "Off value"}.get(off.lower(), "number")
+                return f"puts {sum_} into the next command's {field}"
             return f"changes value {number}"
         return f"sends {kind}"
 

@@ -60,6 +60,9 @@ from lib.cmdBinaryPacker import (
     steps_text,
     CMD_VAR_MODE,
     VAR_MODES,
+    VAR_USE,
+    VAR_USE_INTO,
+    VAR_USE_ZERO,
     VAR_DEFAULT_TOP,
     CMD_IF_MODE,
     CMD_MACRO_MODE,
@@ -398,8 +401,12 @@ def unpack_command(raw: bytes, cycle_labels=None) -> dict:
         cmd["Number_(PC/CC/Note)"] = str((b1 & 0x07) + 1)
         mode = (b1 >> 4) & 0x03
         cmd["KeyMode_(Key)"] = VAR_MODES[mode] if mode < len(VAR_MODES) else VAR_MODES[0]
-        cmd["OnValue_(CC/PB)"] = str(b2 & 0x7F)
-        cmd["OffValue_(CC)"] = str((b3 & 0x7F) or VAR_DEFAULT_TOP)
+        if mode == VAR_USE:
+            cmd["OnValue_(CC/PB)"] = str((b2 & 0x7F) - VAR_USE_ZERO)
+            cmd["OffValue_(CC)"] = VAR_USE_INTO[min(max((b3 & 0x03) - 1, 0), len(VAR_USE_INTO) - 1)]
+        else:
+            cmd["OnValue_(CC/PB)"] = str(b2 & 0x7F)
+            cmd["OffValue_(CC)"] = str((b3 & 0x7F) or VAR_DEFAULT_TOP)
     elif cmd_type == CMD_NO_CMD_NIBBLE and (b0 & 0x0F) == CMD_IF_MODE:
         cmd["CommandType"] = "If"
         test = b1 & 0x7F

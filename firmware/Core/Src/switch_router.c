@@ -2688,6 +2688,25 @@ static inline bool cmd_is_if(const uint8_t *pRom){
 	return (pRom[0] & 0xF0) == CMD_NO_CMD_NIBBLE && (pRom[0] & 0x0F) == CMD_IF_MODE;
 }
 
+// A Var in Use mode: puts a value into the command below, changes none
+static inline bool cmd_is_use(const uint8_t *pRom){
+	return cmd_is_var(pRom) && ((pRom[1] >> 4) & 0x03) == VAR_USE;
+}
+
+// The command below a Use, copied into `buf` with the value put in: the copy,
+// or the command itself when there is no Use above it
+static __attribute__((noinline)) uint8_t *use_value(const uint8_t *use, uint8_t *pRom, uint8_t *buf){
+	if(use == NULL) return pRom;
+	for(uint8_t k=0; k<MIDI_ROM_CMD_SIZE; k++) buf[k] = pRom[k];
+	int16_t v = (int16_t)(var_value[use[1] & 0x07] + (use[2] & 0x7F) - VAR_USE_ZERO);
+	if(v < 0) v = 0;
+	if(v > 127) v = 127;
+	uint8_t at = use[3] & 0x03;
+	if(at == 0) at = 1;
+	buf[at] = (uint8_t)((buf[at] & 0x80) | v);
+	return buf;
+}
+
 // One Var command: set, add or take away, round and round within its top
 static void run_var(const uint8_t *pRom){
 	uint8_t which = pRom[1] & 0x07;
@@ -2824,6 +2843,8 @@ static bool run_list_stack(frame_t *st, uint8_t depth, uint8_t toggle,
 	const uint8_t *nrpn = NULL;	// an NRPN or RPN just above the command
 	const uint8_t *seq = NULL;	// the first of a run of Seq commands above it
 	uint8_t seq_cmds = 0;
+	const uint8_t *use = NULL;	// a Var in Use mode above the command
+	uint8_t use_buf[MIDI_ROM_CMD_SIZE];
 	bool skip = false;		// an If above said no to the command coming
 	bool called = false;	// a Macro sent us off to another list
 	for(uint8_t j=f->next; j<MIDI_NUM_COMMANDS_PER_SWITCH; j++){
@@ -2880,8 +2901,9 @@ static bool run_list_stack(frame_t *st, uint8_t depth, uint8_t toggle,
 		}
 		seq = NULL;	// and the run only reaches the command right below it
 		seq_cmds = 0;
-		if(cmd_is_if(pRom)){
-			if(!if_holds(pRom)) skip = true;
+		if(cmd_is_if(pRom) || cmd_is_use(pRom)){
+			if(cmd_is_use(pRom)) use = pRom;
+			else if(!if_holds(pRom)) skip = true;
 			ramp = ramp_ms;	// an If passes on what was above it, either way round
 			lfo = lfo_cmd;
 			tapout = tapout_cmd;
@@ -2892,6 +2914,8 @@ static bool run_list_stack(frame_t *st, uint8_t depth, uint8_t toggle,
 			seq_cmds = seq_run_cmds;
 			continue;
 		}
+		const uint8_t *use_cmd = use;
+		use = NULL;
 		if(skip){	// the command an If held back, its modifiers dropped with it
 			skip = false;
 			continue;
@@ -2972,7 +2996,7 @@ static bool run_list_stack(frame_t *st, uint8_t depth, uint8_t toggle,
 		}
 		cc_param = nrpn_cmd;
 		force_pc = (flags & LIST_FORCE_PC) != 0;
-		send_on_channels(chan_cmd, pRom, toggle, false);
+		send_on_channels(chan_cmd, use_value(use_cmd, pRom, use_buf), toggle, false);
 		force_pc = false;
 		cc_param = NULL;
 	}
@@ -3010,10 +3034,16 @@ static void run_list_up(uint8_t *base, uint8_t first, uint8_t toggle, uint8_t fl
 	bool called = false;
 	const uint8_t *chan = NULL;
 	const uint8_t *nrpn = NULL;
+	const uint8_t *use = NULL;
+	uint8_t use_buf[MIDI_ROM_CMD_SIZE];
 	for(uint8_t j=f->next; j<MIDI_NUM_COMMANDS_PER_SWITCH; j++){
 		uint8_t *pRom = base + j * MIDI_ROM_CMD_SIZE;
 		if(cmd_is_cycle(pRom)) break;
 		if(cmd_is_listen(pRom)) continue;
+		if(cmd_is_use(pRom)){
+			use = pRom;
+			continue;
+		}
 		if(cmd_is_macro(pRom) && pRom[3] && !skip) continue;	// all done on the press
 		if(cmd_is_macro(pRom) && !skip){
 			uint8_t *target = macro_list(pRom);
@@ -3037,6 +3067,7 @@ static void run_list_up(uint8_t *base, uint8_t first, uint8_t toggle, uint8_t fl
 				&& !cmd_is_nrpn(pRom) && !cmd_is_sysex_value(pRom)){
 			skip = false;		// the command it held back, and no Off for it
 			ramp = 0; lfo = false; tapout = false; seq = false; add = false; chan = NULL; nrpn = NULL;
+			use = NULL;
 			continue;
 		}
 		uint32_t ramp_ms = ramp;
@@ -3053,6 +3084,8 @@ static void run_list_up(uint8_t *base, uint8_t first, uint8_t toggle, uint8_t fl
 		add = cmd_is_exp_add(pRom);
 		chan = cmd_is_chan(pRom) ? pRom : NULL;
 		nrpn = (cmd_is_nrpn(pRom) || cmd_is_sysex_value(pRom)) ? pRom : NULL;
+		const uint8_t *use_cmd = use;	// a Use reaches past the modifiers to the command
+		if(!(ramp || lfo || tapout || seq || add || chan || nrpn)) use = NULL;
 		if(add_above && (*pRom & 0xF0) == CMD_CC_NIBBLE) continue;	// the pedal's, no Off
 		if(tapout_above && (*pRom & 0xF0) == CMD_CC_NIBBLE) continue;	// its taps go on
 		if(lfo_above && (*pRom & 0xF0) == CMD_CC_NIBBLE && !midiCmd_get_cmd_toggle(pRom)){
@@ -3069,7 +3102,7 @@ static void run_list_up(uint8_t *base, uint8_t first, uint8_t toggle, uint8_t fl
 			continue;
 		}
 		cc_param = nrpn_cmd;
-		send_on_channels(chan_cmd, pRom, toggle, true);
+		send_on_channels(chan_cmd, use_value(use_cmd, pRom, use_buf), toggle, true);
 		cc_param = NULL;
 	}
 

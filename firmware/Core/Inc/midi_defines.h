@@ -197,7 +197,15 @@
 #define VAR_SET			(0)
 #define VAR_ADD			(1)
 #define VAR_SUB			(2)
-#define VAR_MODE_COUNT		(3)
+// Use (1.53): changes no value, but puts one into the command right below it,
+// as a Chan does its channels. Byte 2 is what to add to it, 64 standing for
+// nothing (so -64 to +63), the sum held within 0-127, and byte 3 which byte
+// of that command takes it, 1-3, keeping its top bit: 1 the program, CC or
+// note number, 2 the CC's On value, a note's velocity or the SysEx VV, 3 the
+// CC's Off value.
+#define VAR_USE			(3)
+#define VAR_USE_ZERO		(64)
+#define VAR_MODE_COUNT		(4)
 #define VAR_COUNT		(8)
 // If: same empty command type, low nibble 12. The command right below it, with
 // whatever Chan, Ramp, LFO or Seq commands belong to that one, only goes out

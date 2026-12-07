@@ -29,7 +29,7 @@ sys.path.insert(0, HERE)
 from lib.cmdBinaryPacker import (  # noqa: E402
     EXP_TARGETS, LFO_DIVISIONS, LFO_SHAPES, MEDIA_KEYS, RAMP_MAX_MS,
     MMC_COMMANDS, MMC_LOCATE_MAX, SONG_MODES, SONG_POSITION_MAX,
-    VAR_MODES, VAR_COUNT, VAR_DEFAULT_TOP, IF_BUTTONS, IF_PROGRAM_NAMES, IF_TESTS, IF_BUTTON_TESTS, IF_VALUE_TESTS, IF_BANK_TESTS,
+    VAR_MODES, VAR_USE, VAR_USE_INTO, VAR_USE_ZERO, VAR_COUNT, VAR_DEFAULT_TOP, IF_BUTTONS, IF_PROGRAM_NAMES, IF_TESTS, IF_BUTTON_TESTS, IF_VALUE_TESTS, IF_BANK_TESTS,
     SETTING_CONFIGURED_NAME, SETTING_KINDS, SETTING_STATES,
     SCENE_BUTTONS, SCENE_MODES, MACRO_LISTS, LISTEN_LOOKS, BUTTON_ACTIONS, BUTTON_STATE_ACTIONS, BUTTON_STATE_MAX, CHAN_OUTPUTS, WAIT_BAR_MAX, NRPN_KINDS, NRPN_MAX, SYSEX_MODES, button_mode, command_type,
 )
@@ -853,6 +853,12 @@ class SlotEditor:
             self.initial["Number_(PC/CC/Note)"] = self.widgets["ifbutton"].value()
         if "channel" in self.widgets:
             self.initial["Channel_(PC/CC/Note/PB)"] = self.widgets["channel"].value()
+        if cmd_type == "Value":
+            # Use takes other fields: its own defaults when crossing over
+            self.initial["Number_(PC/CC/Note)"] = self.widgets["varwhich"].value()
+            if (mode == VAR_MODES[VAR_USE]) != (clean(self.initial.get("KeyMode_(Key)")) == VAR_MODES[VAR_USE]):
+                self.initial["OnValue_(CC/PB)"] = ""
+                self.initial["OffValue_(CC)"] = ""
         self.initial = dict(self.initial, **{"KeyMode_(Key)": mode})
         self._rebuild(cmd_type)
 
@@ -1211,20 +1217,26 @@ class SlotEditor:
             w.pack(side="left")
             self.widgets["varwhich"] = w
             self._label("Do")
-            w = Option(self.params, VAR_MODES, clean(self.initial.get("KeyMode_(Key)")) or VAR_MODES[0], width=65)
+            w = Option(self.params, VAR_MODES, clean(self.initial.get("KeyMode_(Key)")) or VAR_MODES[0], width=65,
+                       command=lambda v: self._remode("Value", v))
             w.pack(side="left")
             self.widgets["varmode"] = w
-            self._int("varamount", "By", "OnValue_(CC/PB)", 0, 127)
-            self._label("Top")
-            w = IntEntry(self.params, 0, 127,
-                         clean(self.initial.get("OffValue_(CC)")) or str(VAR_DEFAULT_TOP), width=55)
+            if w.get() == VAR_MODES[VAR_USE]:
+                self._int("varamount", "Plus", "OnValue_(CC/PB)", -VAR_USE_ZERO, VAR_USE_ZERO - 1)
+                self._label("Into")
+                into = clean(self.initial.get("OffValue_(CC)"))
+                w = Option(self.params, VAR_USE_INTO, into if into in VAR_USE_INTO else VAR_USE_INTO[0], width=80)
+                hint = ("(into the command right below: Number is the program, CC or note, "
+                        "Value the On value, velocity or SysEx VV; firmware 1.53)")
+            else:
+                self._int("varamount", "By", "OnValue_(CC/PB)", 0, 127)
+                self._label("Top")
+                w = IntEntry(self.params, 0, 127,
+                             clean(self.initial.get("OffValue_(CC)")) or str(VAR_DEFAULT_TOP), width=55)
+                hint = "(the pedal's own values, all zero at power on; past the top it starts again)"
             w.pack(side="left")
             self.widgets["vartop"] = w
-            ctk.CTkLabel(
-                self.params,
-                text="(the pedal's own values, all zero at power on; past the top it starts again)",
-                text_color=MUTED,
-            ).pack(side="left", padx=8)
+            ctk.CTkLabel(self.params, text=hint, text_color=MUTED).pack(side="left", padx=8)
         elif cmd_type == "If":
             self._label("Only if")
             w = Option(self.params, IF_TESTS, clean(self.initial.get("KeyMode_(Key)")) or IF_TESTS[0],

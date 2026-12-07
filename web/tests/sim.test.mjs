@@ -870,6 +870,41 @@ test("Setting commands change the USB thru, mute an output and dim the LEDs live
   assert.equal(level(0), 16, "switched off: the configured brightness");
 });
 
+test("a Value in Use puts a stored value into the program, note or velocity below (before 1.53, Use set the value)", async () => {
+  // HOME: 1 counts value 1 up, 0-3; 2 sends PC 10 + value 1; 3 a momentary
+  // note 36 + value 1; 4 note 50 at velocity 60 + value 1, behind an If
+  // that holds only while value 1 is not 2
+  const sim = simWithDemo(await flashWith(packDemo([
+    "d.pop('LongPress_Settings')",
+    "b = d['Button_Settings']",
+    "cols = [c for c in b.columns if c[:2] in [x + '_' for x in 'ABCDEFGHIJ']]",
+    "F = ['CommandType', 'KeyMode_(Key)', 'Number_(PC/CC/Note)', 'OnValue_(CC/PB)', 'OffValue_(CC)', 'Channel_(PC/CC/Note/PB)', 'Velocity_(Note)', 'Toggle_(CC/PB/Note)']",
+    "for sw, cmds in (('1', [['Value', 'Add', '1', '1', '3', '', '', '']]),",
+    "                 ('2', [['Value', 'Use', '1', '10', 'Number', '', '', ''], ['PC', '', '0', '', '', '1', '', '']]),",
+    "                 ('3', [['Value', 'Use', '1', '36', 'Number', '', '', ''], ['Note', '', '0', '', '', '1', '100', 'N']]),",
+    "                 ('4', [['If', 'Value <>', '1', '2', '', '', '', ''], ['Value', 'Use', '1', '60', 'Value', '', '', ''],",
+    "                        ['Note', '', '50', '', '', '1', '0', 'N']])):",
+    "    row = (b.Bank_Number == '0') & (b.Button_Identifier == sw)",
+    "    for c in cols: b.loc[row, c] = ''",
+    "    for slot, cmd in zip('ABC', cmds):",
+    "        b.loc[row, [slot + '_' + f for f in F]] = cmd",
+  ].join("\n"))));
+  const seen = watch(sim);
+  const press = (id) => { seen.length = 0; tap(sim, id); return seen.filter((m) => m.startsWith("USB")); };
+
+  assert.deepEqual(press(1), ["USB c0 0a"], "value 1 is 0: PC 10");
+  assert.deepEqual(press(2), ["USB 90 24 64", "USB 80 24 00"], "note 36, its Off on the same note");
+  press(0);
+  assert.deepEqual(press(1), ["USB c0 0b"], "value 1 is 1: PC 11");
+  assert.deepEqual(press(2), ["USB 90 25 64", "USB 80 25 00"]);
+  assert.deepEqual(press(3), ["USB 90 32 3d", "USB 80 32 00"], "velocity 60 + 1");
+  press(0);
+  assert.deepEqual(press(3), [], "an If above a Use holds back the command below both");
+  press(0);
+  press(0);
+  assert.deepEqual(press(1), ["USB c0 0a"], "back round to 0");
+});
+
 test("held, a Bank Direct button chooses any bank with two presses", async () => {
   const sim = simWithDemo();
   const pedal = await Pedal.open(sim.access);

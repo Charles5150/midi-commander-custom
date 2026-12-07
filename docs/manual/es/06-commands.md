@@ -35,7 +35,7 @@ Un comando se puede guardar sin enviarlo: desmarca **On** junto a su letra, en l
 | `Wait` | Una pausa en la lista, o hasta el siguiente tiempo o compás, o tras una cuenta atrás | [Pausas](#pausas), [A tiempo](#a-tiempo) |
 | `Ramp` | Convierte el CC de abajo en un paseo lento hasta su valor | [Rampas de CC](#rampas-de-cc) |
 | `Exp` | Cambia lo que envía un pedal de expresión | [Cambiar el destino de un pedal de expresión](#cambiar-el-destino-de-un-pedal-de-expresión) |
-| `Value` | Fija o cuenta uno de los ocho valores de la pedalera | [Valores y condiciones](#valores-y-condiciones) |
+| `Value` | Fija o cuenta uno de los ocho valores de la pedalera, o pone uno en el comando de abajo | [Valores y condiciones](#valores-y-condiciones) |
 | `If` | Retiene el comando de abajo si no se cumple una condición | [Valores y condiciones](#valores-y-condiciones) |
 | `Macro` | Ejecuta la lista de otro botón en su sitio | [Macros](#macros) |
 | `Button` | Pulsa otro botón, o lo enciende o apaga, con su LED | [Pulsar otro botón](#pulsar-otro-botón) |
@@ -543,6 +543,16 @@ Un botón que hace cosas distintas según otro —una capa de shift sin necesida
 
 Así, `Add 1` con un máximo de 2 cuenta 0, 1, 2, 0, 1… en pulsaciones sucesivas. Los valores no forman parte de la configuración y no se guardan: son lo que un botón recuerda durante un bolo, y las herramientas los informan junto con el resto del estado de la pedalera.
 
+**Usar un valor.** Con `KeyMode` `Use`, un comando `Value` no cambia nada, sino que pone su valor en el comando que tiene justo debajo, cuando ese comando sale:
+
+| Campo | Significado |
+|---|---|
+| `Number` | Qué valor, de 1 a 8 |
+| `OnValue` | Cuánto sumarle, de −64 a 63; vacío es 0. La suma se queda entre 0 y 127 |
+| `OffValue` | Dónde va: `Number` (por defecto) es el programa de un `PC`, el controlador de un `CC` o la nota; `Value`, el `OnValue` de un `CC`, la velocidad de una nota o el `VV` de un comando `SysEx`; `Off`, el `OffValue` de un `CC` |
+
+Así, un botón cuenta con `Add 1` y un máximo de 3, y otro envía el `PC` 10, 11, 12 o 13 con `Value 1, Use, 10` encima de un `PC`: la guitarra que tienes en la mano, o la canción, elige el patch que carga una pulsación, sin una cadena de `If`. Una nota momentánea manda su note off en la misma nota, calculada otra vez al soltar. Un `Chan` o un `If` pueden ir encima o debajo del `Use`; un comando movido por un `Ramp`, `LFO`, `Seq` o `Exp` `Add` conserva sus propios valores. *Firmware 1.53 o posterior*; el firmware anterior toma `Use` como `Set`, y cambia el valor en su lugar.
+
 **Condiciones.** `CommandType` `If` retiene el comando que tiene justo debajo salvo que se cumpla su condición. `KeyMode` es la condición:
 
 | `KeyMode` | Pregunta por | Comparado con |
@@ -567,7 +577,7 @@ El banco 11 de la demo tiene las dos cosas: mantenido, NUDG pregunta por BOST, y
 
 <details><summary>Por dentro</summary>
 
-Los dos comandos se marcan por el nibble bajo del tipo de comando vacío, 11 para `Value` y 12 para `If`, así que la disposición no cambia. El firmware anterior ignora un `Value` y, lo que importa más, ignora un `If` y envía de todas formas el comando de debajo.
+Los dos comandos se marcan por el nibble bajo del tipo de comando vacío, 11 para `Value` y 12 para `If`, así que la disposición no cambia. `Use` es el modo 3 en los bits 4–5 del byte 1; el byte 2 guarda lo que se suma más 64, y el byte 3 qué byte del comando de abajo recibe el valor, de 1 a 3. El firmware anterior ignora un `Value` y, lo que importa más, ignora un `If` y envía de todas formas el comando de debajo.
 
 </details>
 

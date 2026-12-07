@@ -21,7 +21,7 @@ from lib.cmdBinaryPacker import (
     IF_PROGRAM_NAMES, IF_TESTS, IF_VALUE_TESTS, LFO_DIVISIONS, LFO_SHAPES, LISTEN_LOOKS, MACRO_LISTS, MEDIA_KEYS,
     MMC_COMMANDS, MMC_LOCATE_MAX, NRPN_KINDS, NRPN_MAX, OFF_FIELD, RAMP_MAX_MS, SCENE_BUTTONS, SCENE_MODES,
     SETTING_CONFIGURED_NAME, SETTING_KINDS, SETTING_STATES,
-    SONG_MODES, SONG_POSITION_MAX, SYSEX_MODES, VAR_COUNT, VAR_DEFAULT_TOP, VAR_MODES, WAIT_BAR_MAX,
+    SONG_MODES, SONG_POSITION_MAX, SYSEX_MODES, VAR_COUNT, VAR_DEFAULT_TOP, VAR_MODES, VAR_USE, VAR_USE_INTO, VAR_USE_ZERO, WAIT_BAR_MAX,
 )
 from lib.configPacker import (
     BUTTON_IDS, COMBO_COLUMNS, COMBO_COUNT, MIDI_MAP_COLUMNS, MIDI_MAP_COUNT, MIDI_MAP_OUT_TYPES,
@@ -346,8 +346,18 @@ COMMAND_SPECS = {
                        _f(MODE, "Every", _choice(LFO_DIVISIONS), default="1/8")],
             "hint": "two steps, \"100 -\"; one Seq after another makes a longer sequence"},
     "Value": {"fields": [_f(NUM, "Value", _choice([str(i) for i in range(1, VAR_COUNT + 1)]), default="1"),
-                         _f(MODE, "Do", _choice(VAR_MODES)), _f(ON, "By", _int(0, 127)),
-                         _f(OFF, "Top", _int(0, 127), default=str(VAR_DEFAULT_TOP))],
+                         _f(MODE, "Do", _choice(VAR_MODES)),
+                         _f(ON, "By", _int(0, 127), **_when(MODE, "", *VAR_MODES[:VAR_USE])),
+                         _f(OFF, "Top", _int(0, 127), default=str(VAR_DEFAULT_TOP),
+                            **_when(MODE, "", *VAR_MODES[:VAR_USE])),
+                         _f(ON, "Plus", _int(-VAR_USE_ZERO, VAR_USE_ZERO - 1), default="0",
+                            **_when(MODE, VAR_MODES[VAR_USE])),
+                         _f(OFF, "Into", _choice(VAR_USE_INTO), default=VAR_USE_INTO[0],
+                            **_when(MODE, VAR_MODES[VAR_USE]))],
+              "hint_by": MODE,
+              "hints": {VAR_MODES[VAR_USE]: "puts the value, plus this, into the command right below: "
+                                            "Number is the program, CC or note, Value the On value, "
+                                            "velocity or SysEx VV, Off the CC's Off (firmware 1.53)"},
               "hint": "the pedal's own values, all zero at power on; past the top it starts again"},
     "If": {"fields": [_f(MODE, "Only if", _choice(IF_TESTS)),
                       _f(NUM, "Button", _choice(IF_BUTTONS), default="1",
