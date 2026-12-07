@@ -791,6 +791,40 @@ test("a Bank PageHold button shows its page only while held, the page's buttons 
   assert.equal((await pedal.getState()).bank, 0);
 });
 
+test("Button's cycle actions: Back and Go To send a cycle button's state, Set To and Reset only move it (before 1.51, there were none)", async () => {
+  // HOME's D becomes bank 11's CH A-D (PC 0-3 on channel 2), worked by 1-4.
+  // Skip_Same_PC is on: no step goes to the program the channel is on
+  const sim = simWithDemo(await flashWith(packDemo([
+    "d.pop('LongPress_Settings')",
+    "b = d['Button_Settings']",
+    "cols = [c for c in b.columns if c[:2] in [x + '_' for x in 'ABCDEFGHIJ']]",
+    "src = b[(b.Bank_Number == '11') & (b.Button_Identifier == 'D')].iloc[0]",
+    "row = (b.Bank_Number == '0') & (b.Button_Identifier == 'D')",
+    "for c in cols + ['Label']: b.loc[row, c] = src[c]",
+    "for sw, mode, state in (('1', 'Go To', '1'), ('2', 'Back', ''), ('3', 'Set To', '3'), ('4', 'Reset', '')):",
+    "    row = (b.Bank_Number == '0') & (b.Button_Identifier == sw)",
+    "    for c in cols: b.loc[row, c] = ''",
+    "    b.loc[row, ['A_CommandType', 'A_Number_(PC/CC/Note)', 'A_KeyMode_(Key)', 'A_OffValue_(CC)']] = ['Button', 'D', mode, state]",
+  ].join("\n"))));
+  const pedal = await Pedal.open(sim.access);
+  const seen = watch(sim);
+  const step = async (id) => {
+    seen.length = 0;
+    tap(sim, id);
+    const pcs = [...new Set(seen.filter((m) => / c1 /.test(m)).map((m) => m.split(" ").pop()))];
+    return [pcs.join(","), (await pedal.getState()).labels[7].trim()];
+  };
+  assert.deepEqual(await step(1), ["03", "CH D"], "Back before the first state: the last one");
+  assert.deepEqual(await step(1), ["02", "CH C"], "Back");
+  assert.deepEqual(await step(0), ["00", "CH A"], "Go To 1");
+  assert.deepEqual(await step(2), ["", "CH C"], "Set To 3 only moves it");
+  assert.deepEqual(await step(7), ["03", "CH D"], "so D goes on from there");
+  assert.deepEqual(await step(7), ["00", "CH A"]);
+  assert.deepEqual(await step(7), ["01", "CH B"]);
+  assert.deepEqual(await step(3), ["", "CH A"], "Reset only moves it, before the first");
+  assert.deepEqual(await step(7), ["00", "CH A"], "so D starts again at state 1");
+});
+
 test("held, a Bank Direct button chooses any bank with two presses", async () => {
   const sim = simWithDemo();
   const pedal = await Pedal.open(sim.access);

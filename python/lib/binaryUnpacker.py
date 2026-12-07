@@ -60,6 +60,10 @@ from lib.cmdBinaryPacker import (
     CMD_MACRO_MODE,
     MACRO_LISTS,
     BUTTON_ACTIONS,
+    BUTTON_ACT_CYCLE,
+    BUTTON_CYCLE_BACK,
+    BUTTON_CYCLE_QUIET,
+    BUTTON_CYCLE_RESET,
     BUTTON_THIS_BANK,
     CMD_LISTEN_MODE,
     LISTEN_LOOKS,
@@ -413,8 +417,18 @@ def unpack_command(raw: bytes, cycle_labels=None) -> dict:
         bank = b1 & 0x7F
         cmd["OnValue_(CC/PB)"] = "" if bank == BUTTON_THIS_BANK else str(bank)
         cmd["Number_(PC/CC/Note)"] = button_name(b2 & 0x07)
-        action = BUTTON_ACTIONS[b3 - 1] if b3 <= len(BUTTON_ACTIONS) else BUTTON_ACTIONS[0]
         which = (b2 >> 4) & 0x03
+        if b3 & BUTTON_ACT_CYCLE:            # a cycle action (firmware 1.51)
+            low = b3 & 0x0F
+            if low == BUTTON_CYCLE_BACK:
+                action = "Back"
+            elif low == BUTTON_CYCLE_RESET:
+                action = "Reset"
+            else:
+                action = "Set To" if b3 & BUTTON_CYCLE_QUIET else "Go To"
+                cmd["OffValue_(CC)"] = str(low + 1)
+        else:
+            action = BUTTON_ACTIONS[b3 - 1] if b3 <= BUTTON_ACTIONS.index("Set Off") + 1 else BUTTON_ACTIONS[0]
         cmd["KeyMode_(Key)"] = action + (f" {MACRO_LISTS[which]}" if 0 < which < len(MACRO_LISTS) else "")
     elif cmd_type == CMD_NO_CMD_NIBBLE and (b0 & 0x0F) == CMD_MACRO_MODE:
         cmd["CommandType"] = "Macro"

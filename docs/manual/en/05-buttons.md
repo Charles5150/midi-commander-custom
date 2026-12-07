@@ -274,6 +274,7 @@ One button steps through several states, each with its own commands and its own 
 - Every cycle button of every bank keeps its place while the pedal is on, whatever banks you visit in between, unless it is marked [Reset on bank change](#reset-on-bank-change). A change of configuration, or switching the pedal off, starts them all from the beginning again.
 - `Cycle` belongs in the short press list only: the tools refuse it in a long or double press, a bank's commands on entry or the Bank switches' lists.
 - The labels are kept in a table of 48, each different label stored once however many buttons use it, and the tools refuse a configuration with more.
+- Another button, or the long press of this one, can step it back, send a given state or put it back to the start: see [moving a cycle button](06-commands.md#moving-a-cycle-button) (firmware 1.51 or later).
 
 The demo's bank 11 D steps through four amp channels.
 

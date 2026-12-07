@@ -125,7 +125,7 @@ void din_uart_done(void);
 #define EXP2_GPIO_Port GPIOB
 /* USER CODE BEGIN Private defines */
 
-#define FIRMWARE_VERSION "1.50"
+#define FIRMWARE_VERSION "1.51"
 
 /* USER CODE END Private defines */
 

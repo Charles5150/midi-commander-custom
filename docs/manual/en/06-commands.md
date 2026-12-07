@@ -613,12 +613,14 @@ In the demo, holding 2 on HOME runs the list stored on bank 11's WAIT button, pa
 | `OnValue` | The bank that button is in, 0 to 31, or empty for whichever bank is showing |
 | `Number` | The button, `1`–`4` or `A`–`D` |
 | `KeyMode` | What to do, `Press` when empty, followed by `Long` or `Double` to work that list instead of the short press one: `On Long`, `Set Off Double` |
+| `OffValue` | For `Go To` and `Set To`, the state, 1 to 10 (1 when empty) |
 
 | `KeyMode` | What it does |
 |---|---|
 | `Press` | A press and release, exactly as by foot: the toggle switches and the list is sent |
 | `On`, `Off` | The same, only when the button is not already on (or off), so pressing twice sends nothing the second time |
 | `Set On`, `Set Off` | The toggle and the LED change and nothing is sent: for when the device already is where the button should say |
+| `Back`, `Go To`, `Set To`, `Reset` | Move a [cycle button](05-buttons.md#cycle-buttons) to another of its states, see [below](#moving-a-cycle-button) |
 
 How it goes:
 
@@ -634,9 +636,32 @@ In the demo, holding WAIT in bank 11 switches TGLS beside it on, and FX4 on the 
 
 `Button` is a `Macro` whose byte 3, always 0 before, is not: 1 `Press`, 2 `On`, 3 `Off`, 4 `Set On`, 5 `Set Off`. Byte 1 is the bank, 0x7F for the bank showing, and byte 2 the button in its low nibble and the list in the high one, as for a macro. Older firmware takes it for a `Macro` and runs that button's list in place.
 
+The cycle actions set bit 6 of byte 3 (0x40), with the state from 0 in its low nibble, 0x0F for `Back` or 0x0E for `Reset`, and bit 5 (0x20) when it only moves the button: `Back` 0x4F, `Go To` 0x40 to 0x49, `Set To` 0x60 to 0x69, `Reset` 0x6E. Firmware before 1.51 ignores them.
+
 </details>
 
 *Firmware 0.73 or later.*
+
+#### Moving a cycle button
+
+A [cycle button](05-buttons.md#cycle-buttons) only goes forward, round and round: one press too many on stage and you go round all its states again. Four more `KeyMode`s of `Button` move it, from another button or from its own long press:
+
+| `KeyMode` | What it does |
+|---|---|
+| `Back` | Sends the state before the one it is on, the last one from the first, and stays there |
+| `Go To` | Sends the state in `OffValue`, and stays there |
+| `Set To` | Puts it at the state in `OffValue` and sends nothing: the display shows that state's label, and the next press sends the one after |
+| `Reset` | Puts it back before its first state and sends nothing, so its next press sends state 1 |
+
+- They work the short press list, where the states are: the tools refuse them followed by `Long` or `Double`.
+- A state past the last one is the last one.
+- Its toggle is left as it is, and its exclusive group, when it is in one, as `Press` has it.
+- On a button that does not cycle, `Back` and `Go To` send its list, and `Set To` and `Reset` do nothing.
+- Song by song: a song's bank whose enter list holds a `Reset` (or a `Go To 1`) starts the amp's channel button from the top, whatever the last song left it on.
+
+Say bank 11's D steps through the four channels of an amp: a long press on D with `Button`, `Number` `D`, `KeyMode` `Back` takes it back one channel when you went one too far, and button C with `Go To` and `OffValue` `1` goes straight to the clean channel.
+
+*Firmware 1.51 or later.*
 
 ### Listening on another CC
 
@@ -702,7 +727,7 @@ The reference: every column of a command slot in the CSV, and what each command 
 | `Toggle_(CC/PB/Note)` | | ✓ | ✓ | ✓ | ✓ | Y: alternate on / off on successive presses. Key / Media: hold until the next press |
 | `Velocity_(Note)` | | | ✓ | | | 0–127 |
 | `Duration_(Note/PB)` | | | ✓ | ✓ | ✓ | In 10 ms steps, 0–127 (max 1.27 s). Media: same as Key. Wait: the pause in milliseconds, up to 2550. Ramp: its time in milliseconds, up to 655350 |
-| `KeyMode_(Key)` | | | | | ✓ | Normal / Down / Up. PC: `Y` for Force, sent even with `Skip_Same_PC` on. CCInc: Up / Down / Up Repeat / Down Repeat. PCInc: the same, or Back. SysEx: Send / Value (empty for Send). Tap: Tap / Clock / Set / Up / Down / Up Repeat / Down Repeat / Record / Playback / Erase / Out / Save. Listen: Steady / Slow / Fast / Dim. Exp: CC / Off / Own / Speed / Add / Wheel / Arrows. LFO: Sine / Triangle / SawUp / SawDown / Square / Random / Smooth (empty for Sine). Seq: how long a step lasts, the same note divisions as the LFO (empty for `1/8`), read from the first command of the run. MMC: Play / Stop / Record / RecordExit / Pause / FastForward / Rewind / Locate / DeferredPlay / Chase / Eject / Reset (empty for Play). Song: Select / Position. Value: Set / Add / Sub (empty for Set). If: Button on / Button off / Value = / Value <> / Value < / Value >= / Bank is / Bank is not / Program is / Program is not. Bank: GoTo / Up / Down / Back / Page / PageHold / Config / NextConfig / Reveal / Direct / Lock / GigView / Setlist. Macro: Short / Long / Double. Button: Press / On / Off / Set On / Set Off, then Long or Double for those lists. Wait: Time / Beat / Bar / Count (empty for Time). NRPN: NRPN / RPN / NRPN 14-bit / RPN 14-bit (empty for NRPN). Chan: Both / USB / DIN (empty for Both). Scene: `Recall` (or empty) or `Save`, `Save Long`, `Save Double`. |
+| `KeyMode_(Key)` | | | | | ✓ | Normal / Down / Up. PC: `Y` for Force, sent even with `Skip_Same_PC` on. CCInc: Up / Down / Up Repeat / Down Repeat. PCInc: the same, or Back. SysEx: Send / Value (empty for Send). Tap: Tap / Clock / Set / Up / Down / Up Repeat / Down Repeat / Record / Playback / Erase / Out / Save. Listen: Steady / Slow / Fast / Dim. Exp: CC / Off / Own / Speed / Add / Wheel / Arrows. LFO: Sine / Triangle / SawUp / SawDown / Square / Random / Smooth (empty for Sine). Seq: how long a step lasts, the same note divisions as the LFO (empty for `1/8`), read from the first command of the run. MMC: Play / Stop / Record / RecordExit / Pause / FastForward / Rewind / Locate / DeferredPlay / Chase / Eject / Reset (empty for Play). Song: Select / Position. Value: Set / Add / Sub (empty for Set). If: Button on / Button off / Value = / Value <> / Value < / Value >= / Bank is / Bank is not / Program is / Program is not. Bank: GoTo / Up / Down / Back / Page / PageHold / Config / NextConfig / Reveal / Direct / Lock / GigView / Setlist. Macro: Short / Long / Double. Button: Press / On / Off / Set On / Set Off, then Long or Double for those lists, or Back / Go To / Set To / Reset for a cycle button (`OffValue` the state for Go To and Set To). Wait: Time / Beat / Bar / Count (empty for Time). NRPN: NRPN / RPN / NRPN 14-bit / RPN 14-bit (empty for NRPN). Chan: Both / USB / DIN (empty for Both). Scene: `Recall` (or empty) or `Save`, `Save Long`, `Save Double`. |
 | `Off` | | | | | | Y: the command is [turned off](#turning-a-command-off), kept here and sent as nothing. Empty, or no column at all, is on |
 
 ---

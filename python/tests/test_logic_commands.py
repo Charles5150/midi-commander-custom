@@ -493,9 +493,35 @@ class ButtonCommandTest(unittest.TestCase):
             text = handle.read()
         acts = dict(re.findall(r"^#define\s+BUTTON_ACT_(\w+)\s+\((\d+)\)", text, re.M))
         self.assertEqual({name.replace("_", " ").title(): int(v) for name, v in acts.items()},
-                         {name: i + 1 for i, name in enumerate(cbp.BUTTON_ACTIONS)})
+                         {name: i + 1 for i, name in enumerate(cbp.BUTTON_ACTIONS)
+                          if name not in cbp.BUTTON_CYCLE_ACTIONS})
         this = re.search(r"^#define\s+BUTTON_THIS_BANK\s+\((0x[0-9A-Fa-f]+)\)", text, re.M)
         self.assertEqual(int(this.group(1), 16), cbp.BUTTON_THIS_BANK)
+        hexes = dict(re.findall(r"^#define\s+(BUTTON_ACT_CYCLE|BUTTON_CYCLE_\w+)\s+\((0x[0-9A-Fa-f]+)\)", text, re.M))
+        self.assertEqual({k: int(v, 16) for k, v in hexes.items()},
+                         {k: getattr(cbp, k) for k in ("BUTTON_ACT_CYCLE", "BUTTON_CYCLE_QUIET",
+                                                       "BUTTON_CYCLE_RESET", "BUTTON_CYCLE_BACK")})
+
+    def test_cycle_actions_round_trip(self):
+        """Back, Go To, Set To and Reset: a cycle button's states (firmware 1.51)."""
+        cases = (
+            ({"KeyMode_(Key)": "Back"}, 0x4F, "Back", ""),
+            ({"KeyMode_(Key)": "reset"}, 0x6E, "Reset", ""),
+            ({"KeyMode_(Key)": "Go To", "OffValue_(CC)": "3"}, 0x42, "Go To", "3"),
+            ({"KeyMode_(Key)": "Go To"}, 0x40, "Go To", "1"),
+            ({"KeyMode_(Key)": "Set To", "OffValue_(CC)": "10"}, 0x69, "Set To", "10"),
+            ({"KeyMode_(Key)": "Set To", "OffValue_(CC)": "40"}, 0x69, "Set To", "10"),
+        )
+        for fields, act, mode, state in cases:
+            raw = self.pack("Button", **{"Number_(PC/CC/Note)": "B", **fields})
+            self.assertEqual(list(raw), [0x0D, 0x7F, 0x05, act], fields)
+            cmd = unpacker.unpack_command(raw)
+            self.assertEqual((cmd["CommandType"], cmd["Number_(PC/CC/Note)"], cmd["KeyMode_(Key)"],
+                              norm(cmd.get("OffValue_(CC)", ""))), ("Button", "B", mode, state))
+
+    def test_cycle_actions_only_work_the_short_list(self):
+        with self.assertRaises(ValueError):
+            self.pack("Button", **{"Number_(PC/CC/Note)": "1", "KeyMode_(Key)": "Back Long"})
 
     def test_packs_as_a_macro_with_an_action(self):
         cases = (

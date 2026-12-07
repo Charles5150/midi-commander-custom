@@ -911,8 +911,9 @@ static void draw_preview(void){
 	char direct[20];	// 4 large, 8 small
 	if(preview_bank & PREVIEW_DIRECT){
 		uint8_t first = (uint8_t)(((preview_bank & 0x7F) - 1) * DIRECT_GROUP);
-		if(preview_bank == PREVIEW_DIRECT) snprintf(direct, sizeof(direct), "BANK0-31    ");
-		else snprintf(direct, sizeof(direct), "BANK%u-%u     ", first, first + DIRECT_GROUP - 1);
+		if(preview_bank == PREVIEW_DIRECT) first = 0;	// the four groups: BANK0-31
+		snprintf(direct, sizeof(direct), "BANK%u-%u     ", first,
+				preview_bank == PREVIEW_DIRECT ? 31 : first + DIRECT_GROUP - 1);
 		pString = (const uint8_t *)direct;
 	} else {
 		// Its own texts, live values filled in and padded to their places
@@ -1243,12 +1244,9 @@ static bool notice_up(void){
 
 void display_show_tempo(void){
 	char msg[13];
-	if(tempo_external_present()){
-		// Following the host: fits the 8 character info line
-		snprintf(msg, sizeof(msg), "%sEXT %u", tempo_clock_running() ? "*" : "", tempo_get_bpm());
-	} else {
-		snprintf(msg, sizeof(msg), "%s%u BPM", tempo_clock_running() ? "*" : "", tempo_get_bpm());
-	}
+	// Following the host, EXT: fits the 8 character info line
+	snprintf(msg, sizeof(msg), tempo_external_present() ? "%sEXT %u" : "%s%u BPM",
+			tempo_clock_running() ? "*" : "", tempo_get_bpm());
 
 	show_overlay(msg);
 }
@@ -1259,11 +1257,7 @@ void display_show_tempo(void){
  */
 void display_show_cc(uint8_t cc, uint8_t value){
 	char msg[13];
-	if(cc < 100){
-		snprintf(msg, sizeof(msg), "CC%u=%u", cc, value);
-	} else {
-		snprintf(msg, sizeof(msg), "C%u=%u", cc, value);
-	}
+	snprintf(msg, sizeof(msg), (cc < 100) ? "CC%u=%u" : "C%u=%u", cc, value);
 	show_overlay(msg);
 }
 
@@ -1286,15 +1280,11 @@ static void draw_pedal(void){
 	pedal_pending = 0;
 	// Kept waiting by the tuner or the banner: gone by now
 	if(HAL_GetTick() - pedal_tick > OVERLAY_MS) return;
-	if(pedal_mode == EXP_DISPLAY_DETAILS){
-		msg[0] = 0;
-		if(pedal_label) label_text(pedal_label, msg);
-		if(!msg[0]) snprintf(msg, sizeof(msg), "EXP%u", (unsigned)(pedal + 1U));
-	} else if(pedal_mode == EXP_DISPLAY_BAR){
-		snprintf(msg, sizeof(msg), "%u", (unsigned)(pedal + 1U));
-	} else {
-		snprintf(msg, sizeof(msg), "EXP%u %u", (unsigned)(pedal + 1U), (unsigned)pedal_value);
-	}
+	msg[0] = 0;
+	if(pedal_mode == EXP_DISPLAY_DETAILS && pedal_label) label_text(pedal_label, msg);
+	// No label: the pedal's number, with its value unless a bar shows it
+	if(!msg[0]) snprintf(msg, sizeof(msg), pedal_mode == EXP_DISPLAY_DETAILS ? "EXP%u"
+			: pedal_mode == EXP_DISPLAY_BAR ? "%u" : "EXP%u %u", (unsigned)(pedal + 1U), (unsigned)pedal_value);
 	show_readout(msg, pedal_mode >= EXP_DISPLAY_BAR ? pedal_value : 0xFF);
 }
 

@@ -452,25 +452,26 @@ static uint8_t setting_value(const setting_t *s){
 }
 
 static void setting_text(const setting_t *s, uint8_t v, char *out, uint8_t size){
+	// One snprintf for them all: each costs flash
+	const char *fmt = "%u";
+	unsigned n = v;
 	switch(s->kind){
-	case S_MS:     snprintf(out, size, "%u ms", (unsigned)v * 10); break;
-	case S_PCT:    snprintf(out, size, "%u %%", v); break;
-	case S_MIN:    if(v == 0) snprintf(out, size, "never");
-	               else snprintf(out, size, "%u min", v); break;
-	case S_SEC:    if(v == 0) snprintf(out, size, "off");
-	               else snprintf(out, size, "%u s", v); break;
-	case S_CHAN:   if(v == 0) snprintf(out, size, "off");
-	               else snprintf(out, size, "%u", v); break;
+	case S_MS:     fmt = "%u ms"; n = (unsigned)v * 10; break;
+	case S_PCT:    fmt = "%u %%"; break;
+	case S_MIN:    fmt = v ? "%u min" : "never"; break;
+	case S_SEC:    fmt = v ? "%u s" : "off"; break;
+	case S_CHAN:   if(v == 0) fmt = "off";
+	               break;
 	case S_FLAG:   if(s->hi > 1){
-	                   if(v == 0) snprintf(out, size, "off");
-	                   else snprintf(out, size, "%u", v);
+	                   if(v == 0) fmt = "off";
 	                   break;
 	               }
 	               /* fall through */
-	case S_ONOFF:  snprintf(out, size, "%s", v ? "Yes" : "No"); break;
-	case S_CHOICE: snprintf(out, size, "%s", s->choices[v <= s->hi ? v : 0]); break;
-	default:       snprintf(out, size, "%u", v); break;
+	case S_ONOFF:  fmt = v ? "Yes" : "No"; break;
+	case S_CHOICE: snprintf(out, size, "%s", s->choices[v <= s->hi ? v : 0]); return;
+	default:       break;
 	}
+	snprintf(out, size, fmt, n);
 }
 
 /* ------------------------------------------------------------------ saving */
@@ -578,6 +579,9 @@ static uint8_t field_count(void){
 static void field_line(uint8_t f, char *out, uint8_t size){
 	char value[12];
 	const char *name = "";
+	const char *words = value;	// the value, when not made in value
+	const char *fmt = NULL;		// or made from n with this
+	unsigned n = 0;
 	value[0] = 0;
 
 	if(ed.screen == SCR_SETLIST){
@@ -589,7 +593,7 @@ static void field_line(uint8_t f, char *out, uint8_t size){
 			name = song_name;
 			uint8_t b = ed.setlist[f];
 			if(b == SONG_OUT){
-				snprintf(value, sizeof(value), "---");
+				words = "---";
 			} else {
 				// The bank's number, and its big name as the bank screen shows it
 				char big[5];
@@ -604,17 +608,17 @@ static void field_line(uint8_t f, char *out, uint8_t size){
 		name = s->name;
 		setting_text(s, (f == ed.setting) ? ed.set_value : setting_value(s), value, sizeof(value));
 	} else if(f == F_BANK){
-		name = "BANK";   snprintf(value, sizeof(value), "%u", ed.bank + 1);
+		name = "BANK";   fmt = "%u"; n = ed.bank + 1U;
 	} else if(f == F_BUTTON){
-		name = "BUTTON"; snprintf(value, sizeof(value), "%c", sw_ids[ed.sw]);
+		name = "BUTTON"; fmt = "%c"; n = (unsigned char)sw_ids[ed.sw];
 	} else if(f == F_LIST){
-		name = "PRESS";  snprintf(value, sizeof(value), "%s", list_names[ed.list]);
+		name = "PRESS";  words = list_names[ed.list];
 	} else if(f == F_SLOT){
-		name = "COMMAND"; snprintf(value, sizeof(value), "%u", ed.slot + 1);
+		name = "COMMAND"; fmt = "%u"; n = ed.slot + 1U;
 	} else if(f == F_TYPE){
 		name = "TYPE";
 		uint8_t t = cmd_type(ed.cmd);
-		snprintf(value, sizeof(value), "%s", (t == T_OTHER) ? other_name(ed.cmd) : type_names[t]);
+		words = (t == T_OTHER) ? other_name(ed.cmd) : type_names[t];
 	} else if(f < F_FIRST_OWN + own_fields(ed.cmd)){
 		own_field((uint8_t)(f - F_FIRST_OWN), &name, value, sizeof(value));
 	} else {
@@ -622,10 +626,11 @@ static void field_line(uint8_t f, char *out, uint8_t size){
 		uint8_t i = (uint8_t)(f - F_FIRST_OWN - own_fields(ed.cmd));
 		label_name[5] = (char)('1' + i);
 		name = label_name;
-		snprintf(value, sizeof(value), "%c", (char)ed.label[i]);
+		fmt = "%c"; n = ed.label[i];
 	}
 
-	snprintf(out, size, "%-8s %s", name, value);
+	if(fmt) snprintf(value, sizeof(value), fmt, n);
+	snprintf(out, size, "%-8s %s", name, words);
 }
 
 static void field_step(uint8_t f, int8_t d){

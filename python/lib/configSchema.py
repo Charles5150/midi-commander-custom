@@ -17,7 +17,7 @@ A field is a dict:
 
 import lib.channelPorts as channelPorts
 from lib.cmdBinaryPacker import (
-    BUTTON_ACTIONS, CHAN_OUTPUTS, EXP_TARGETS, HID_SPECIAL_KEYS, IF_BUTTONS, IF_BANK_TESTS, IF_BUTTON_TESTS,
+    BUTTON_ACTIONS, BUTTON_STATE_ACTIONS, BUTTON_STATE_MAX, CHAN_OUTPUTS, EXP_TARGETS, HID_SPECIAL_KEYS, IF_BUTTONS, IF_BANK_TESTS, IF_BUTTON_TESTS,
     IF_PROGRAM_NAMES, IF_TESTS, IF_VALUE_TESTS, LFO_DIVISIONS, LFO_SHAPES, LISTEN_LOOKS, MACRO_LISTS, MEDIA_KEYS,
     MMC_COMMANDS, MMC_LOCATE_MAX, NRPN_KINDS, NRPN_MAX, OFF_FIELD, RAMP_MAX_MS, SCENE_BUTTONS, SCENE_MODES,
     SONG_MODES, SONG_POSITION_MAX, SYSEX_MODES, VAR_COUNT, VAR_DEFAULT_TOP, VAR_MODES, WAIT_BAR_MAX,
@@ -365,8 +365,10 @@ COMMAND_SPECS = {
     "Button": {"fields": [_f(ON, "Bank", _choice([THIS_BANK] + BANKS, blank=THIS_BANK)),
                           _f(NUM, "Button", _choice(SCENE_BUTTONS), default="1"),
                           _f(MODE, "List / Do", {"kind": "button_mode", "lists": MACRO_LISTS,
-                                                 "actions": BUTTON_ACTIONS})],
-               "hint": "as a foot would; Set sends nothing"},
+                                                 "actions": BUTTON_ACTIONS}),
+                          _f(OFF, "State", _int(1, BUTTON_STATE_MAX), **_when(MODE, *BUTTON_STATE_ACTIONS))],
+               "hint": "as a foot would; Set sends nothing. Back, Go To, Set To and Reset move a cycle button "
+                       "through its states (firmware 1.51)"},
     "Listen": {"fields": [_f(NUM, "CC", _int(0, 127)), _f(ON, "On", _int(0, 127)),
                           _f(OFF, "Off", _int(0, 127)),
                           _f(MODE, "LED", _choice(LISTEN_LOOKS, blank=LISTEN_LOOKS[0]))],

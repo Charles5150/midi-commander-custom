@@ -274,6 +274,7 @@ Un botón que pasa por varios estados, cada uno con sus comandos y su etiqueta e
 - Cada botón de ciclo de cada banco conserva su posición mientras la pedalera está encendida, pases por los bancos que pases entre medias, salvo que tenga la marca [Reiniciar al cambiar de banco](#reiniciar-al-cambiar-de-banco). Un cambio de configuración, o apagar la pedalera, los devuelve todos al principio.
 - `Cycle` solo va en la lista de pulsación corta: las herramientas lo rechazan en una pulsación larga o doble, en los comandos de entrada de un banco o en las listas de los pulsadores de banco.
 - Las etiquetas se guardan en una tabla de 48, y cada etiqueta distinta se guarda una sola vez, la usen cuantos botones la usen; las herramientas rechazan una configuración con más.
+- Otro botón, o la pulsación larga de este, puede hacerlo retroceder, enviar un estado concreto o devolverlo al principio: mira [mover un botón de ciclo](06-commands.md#mover-un-botón-de-ciclo) (firmware 1.51 o posterior).
 
 El botón D del banco 11 de la demo recorre cuatro canales de ampli.
 

@@ -245,11 +245,22 @@
 // Byte 1 may be BUTTON_THIS_BANK for whichever bank is showing. Bank changes in
 // the list it sends are ignored, and a list a Button sent does not work other
 // buttons in turn.
+// The cycle actions (1.51) move a cycle button of the short list through its
+// states, byte 3 being BUTTON_ACT_CYCLE with the state from 0 in the low
+// nibble, or BUTTON_CYCLE_BACK for the one before the one it is on (the last
+// from the first), or BUTTON_CYCLE_RESET for before its first, as it starts,
+// so its next press sends state 1. It sends that state's commands, but with
+// BUTTON_CYCLE_QUIET only puts it there: Go To and Back send, Set To and
+// Reset are quiet. Firmware before 1.51 ignores them.
 #define BUTTON_ACT_PRESS	(1)
 #define BUTTON_ACT_ON		(2)
 #define BUTTON_ACT_OFF		(3)
 #define BUTTON_ACT_SET_ON	(4)
 #define BUTTON_ACT_SET_OFF	(5)
+#define BUTTON_ACT_CYCLE	(0x40)
+#define BUTTON_CYCLE_QUIET	(0x20)
+#define BUTTON_CYCLE_RESET	(0x0E)
+#define BUTTON_CYCLE_BACK	(0x0F)
 #define BUTTON_THIS_BANK	(0x7F)
 // Listen: same empty command type, low nibble 14. Sends nothing: it names the
 // Control Change a device reports this list's state on, when that is not the

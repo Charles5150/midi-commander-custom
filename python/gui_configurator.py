@@ -30,7 +30,7 @@ from lib.cmdBinaryPacker import (  # noqa: E402
     EXP_TARGETS, LFO_DIVISIONS, LFO_SHAPES, MEDIA_KEYS, RAMP_MAX_MS,
     MMC_COMMANDS, MMC_LOCATE_MAX, SONG_MODES, SONG_POSITION_MAX,
     VAR_MODES, VAR_COUNT, VAR_DEFAULT_TOP, IF_BUTTONS, IF_PROGRAM_NAMES, IF_TESTS, IF_BUTTON_TESTS, IF_VALUE_TESTS, IF_BANK_TESTS,
-    SCENE_BUTTONS, SCENE_MODES, MACRO_LISTS, LISTEN_LOOKS, BUTTON_ACTIONS, CHAN_OUTPUTS, WAIT_BAR_MAX, NRPN_KINDS, NRPN_MAX, SYSEX_MODES, button_mode, command_type,
+    SCENE_BUTTONS, SCENE_MODES, MACRO_LISTS, LISTEN_LOOKS, BUTTON_ACTIONS, BUTTON_STATE_ACTIONS, BUTTON_STATE_MAX, CHAN_OUTPUTS, WAIT_BAR_MAX, NRPN_KINDS, NRPN_MAX, SYSEX_MODES, button_mode, command_type,
 )
 from lib.cheatSheet import cheat_sheet  # noqa: E402
 from lib.configCsv import read_config_csv, write_config_csv  # noqa: E402
@@ -855,6 +855,15 @@ class SlotEditor:
         self.initial = dict(self.initial, **{"KeyMode_(Key)": mode})
         self._rebuild(cmd_type)
 
+    def _button_action(self, action: str):
+        """Button's action changed: Go To and Set To show the state."""
+        w = self.widgets
+        bank = w["buttonbank"].value()
+        self.initial["OnValue_(CC/PB)"] = "" if bank == THIS_BANK else bank
+        self.initial["Number_(PC/CC/Note)"] = w["buttonsw"].value()
+        which = w["buttonlist"].value()
+        self._remode("Button", action + ("" if which == MACRO_LISTS[0] else f" {which}"))
+
     def is_off(self) -> bool:
         return self.on_box.get() != 1
 
@@ -1283,12 +1292,15 @@ class SlotEditor:
             w.pack(side="left")
             self.widgets["buttonlist"] = w
             self._label("Do")
-            w = Option(self.params, BUTTON_ACTIONS, BUTTON_ACTIONS[action], width=80)
+            w = Option(self.params, BUTTON_ACTIONS, BUTTON_ACTIONS[action], width=80,
+                       command=self._button_action)
             w.pack(side="left")
             self.widgets["buttonaction"] = w
+            if BUTTON_ACTIONS[action] in BUTTON_STATE_ACTIONS:
+                self._int("buttonstate", "State", "OffValue_(CC)", 1, BUTTON_STATE_MAX, width=40)
             ctk.CTkLabel(
                 self.params,
-                text="(as a foot would; Set sends nothing)",
+                text="(as a foot would; Set sends nothing; Back to Reset: a cycle button's states)",
                 text_color=MUTED,
             ).pack(side="left", padx=8)
         elif cmd_type == "Listen":
@@ -1444,6 +1456,8 @@ class SlotEditor:
             which = w["buttonlist"].value()
             mode = w["buttonaction"].value() + ("" if which == MACRO_LISTS[0] else f" {which}")
             out["KeyMode_(Key)"] = "" if mode == BUTTON_ACTIONS[0] else mode
+            if "buttonstate" in w:
+                out["OffValue_(CC)"] = w["buttonstate"].value()
         if cmd_type == "Scene" and w["scenemode"].value() != SCENE_MODES[0]:
             out["KeyMode_(Key)"] = w["scenemode"].value()
             out["Number_(PC/CC/Note)"] = w["scenebutton"].value()

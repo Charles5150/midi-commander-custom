@@ -154,8 +154,19 @@ MACRO_DEPTH = 4
 # Button: a Macro whose byte 3 is not 0 works another button as a foot would,
 # with its toggle state and LED. Byte 3 is the action, its index in
 # BUTTON_ACTIONS plus one; byte 1 may be BUTTON_THIS_BANK for the bank showing.
-BUTTON_ACTIONS = ["Press", "On", "Off", "Set On", "Set Off"]
+# The cycle actions (firmware 1.51) move a cycle button through its states
+# instead: byte 3 is BUTTON_ACT_CYCLE with the state from 0 in the low nibble,
+# or BUTTON_CYCLE_BACK or BUTTON_CYCLE_RESET there, and BUTTON_CYCLE_QUIET
+# when it only puts the button there. The state, 1-10, is in OffValue.
+BUTTON_ACTIONS = ["Press", "On", "Off", "Set On", "Set Off", "Back", "Go To", "Set To", "Reset"]
+BUTTON_CYCLE_ACTIONS = ("Back", "Go To", "Set To", "Reset")
+BUTTON_STATE_ACTIONS = ("Go To", "Set To")
 BUTTON_THIS_BANK = 0x7F
+BUTTON_ACT_CYCLE = 0x40
+BUTTON_CYCLE_QUIET = 0x20
+BUTTON_CYCLE_RESET = 0x0E
+BUTTON_CYCLE_BACK = 0x0F
+BUTTON_STATE_MAX = 10
 # Listen: sends nothing; the CC a device reports the list's state on, when it
 # is not the one the list sends. Byte 1 is the CC, byte 2 the value meaning on
 # and byte 3 the value meaning off; one arriving counts as the nearer of them.
@@ -1095,6 +1106,11 @@ def cmd_button(cmd):
     short press one. Press toggles it and sends its list, On and Off only
     press it when it is not already there, Set On and Set Off change its state
     and LED and send nothing.
+
+    Back, Go To, Set To and Reset work a cycle button's states (firmware
+    1.51), in the short press list only: Back sends the state before the one
+    it is on, Go To sends state OffValue (1-10), Set To only puts it there and
+    Reset puts it back before its first state, so its next press sends state 1.
     """
     bank_text = str(cmd.get("OnValue_(CC/PB)", "")).strip()
     if bank_text in ("", "nan"):
@@ -1103,7 +1119,21 @@ def cmd_button(cmd):
         bank = max(0, min(31, safe_int(bank_text)))
     button = button_index(cmd.get("Number_(PC/CC/Note)", "1"))
     action, which = button_mode(cmd.get("KeyMode_(Key)", ""))
-    return [CMD_NO_CMD_NIBBLE | CMD_MACRO_MODE, bank, (which << 4) | button, action + 1]
+    name = BUTTON_ACTIONS[action]
+    if name in BUTTON_CYCLE_ACTIONS:
+        if which:
+            raise ValueError(f"Button {name} works a cycle button's short press list, not its {MACRO_LISTS[which]} one")
+        if name == "Back":
+            act = BUTTON_ACT_CYCLE | BUTTON_CYCLE_BACK
+        elif name == "Reset":
+            act = BUTTON_ACT_CYCLE | BUTTON_CYCLE_QUIET | BUTTON_CYCLE_RESET
+        else:
+            state_text = str(cmd.get("OffValue_(CC)", "")).strip()
+            state = 1 if state_text in ("", "nan") else max(1, min(BUTTON_STATE_MAX, safe_int(state_text)))
+            act = BUTTON_ACT_CYCLE | (BUTTON_CYCLE_QUIET if name == "Set To" else 0) | (state - 1)
+    else:
+        act = action + 1
+    return [CMD_NO_CMD_NIBBLE | CMD_MACRO_MODE, bank, (which << 4) | button, act]
 
 
 def cmd_listen(cmd):

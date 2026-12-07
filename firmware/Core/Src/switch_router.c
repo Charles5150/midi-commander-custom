@@ -702,16 +702,27 @@ static uint8_t cycle_first(const uint8_t *base, uint8_t state){
 	return (marker == 0xFF) ? 0 : (uint8_t)(marker + 1);
 }
 
-// Step a button of a bank on to its next state and return the first command
-// of that state; 0 for a button that does not cycle
-static uint8_t cycle_advance(uint8_t bank, uint8_t i){
+/*
+ * Move a button of a bank to a state and return the first command of that
+ * state; 0 for a button that does not cycle. to is CYCLE_NEXT (a press), or
+ * as a Button command's cycle action has it (1.51): BUTTON_CYCLE_BACK,
+ * BUTTON_CYCLE_RESET (before the first, as it starts) or a state from 0, the
+ * last one when past it.
+ */
+#define CYCLE_NEXT	(0xFE)
+static __attribute__((noinline)) uint8_t cycle_move(uint8_t bank, uint8_t i, uint8_t to){
 	const uint8_t *base = get_rom_pointer(bank, i, 0);
 	uint8_t n = cycle_states(base);
 	if(n == 1) return 0;
 	uint8_t *pos = &cycle_pos[button_bank(bank, i) * MIDI_NUM_SWITCHES + i];
-	*pos = (*pos == CYCLE_NONE || *pos + 1 >= n) ? 0 : (uint8_t)(*pos + 1);
+	uint8_t p = *pos;
+	if(to == CYCLE_NEXT) to = (p == CYCLE_NONE || p + 1 >= n) ? 0 : (uint8_t)(p + 1);
+	else if(to == BUTTON_CYCLE_BACK) to = (p == CYCLE_NONE || p == 0) ? (uint8_t)(n - 1) : (uint8_t)(p - 1);
+	else if(to == BUTTON_CYCLE_RESET) to = CYCLE_NONE;
+	else if(to >= n) to = (uint8_t)(n - 1);
+	*pos = to;
 	display_request_refresh();
-	return cycle_first(base, *pos);
+	return cycle_first(base, to);
 }
 
 // First command of the state a button of a bank last sent
@@ -3205,7 +3216,7 @@ static void fire_short_down(uint8_t i){
 		set_momentary_led(i, 1);
 	}
 
-	uint8_t first = cycle_advance(switch_current_page, i);
+	uint8_t first = cycle_move(switch_current_page, i, CYCLE_NEXT);
 	sw->press_bank = switch_current_page;
 	repeat_arm(sw, get_rom_pointer(switch_current_page, i, 0), first);
 	run_cmd_list(get_rom_pointer(switch_current_page, i, 0), first, first, get_sw_toggle_state(sw), i, flags, true);
@@ -3757,7 +3768,8 @@ static void save_tempo(void){
 /*
  * Button: work another button, of this bank or any other, as a foot would, see
  * BUTTON_ACT_ in midi_defines.h. A press of a button of the bank showing goes
- * through its exclusive group, and one of a cycle button sends its next state.
+ * through its exclusive group, and one of a cycle button sends its next state;
+ * the cycle actions move a cycle button to another state (1.51).
  * The list it sends cannot change the bank, nor work buttons of its own: a
  * Button in it is passed over, even after a Wait, so buttons cannot press each
  * other round and round.
@@ -3768,7 +3780,8 @@ static void run_button_cmd(const uint8_t *pRom){
 	uint8_t i = pRom[2] & 0x07;
 	uint8_t which = (pRom[2] >> 4) & 0x03;
 	if(bank == BUTTON_THIS_BANK) bank = switch_current_page;
-	if(bank >= MIDI_NUM_BANKS || action > BUTTON_ACT_SET_OFF) return;
+	bool cycle = (action & BUTTON_ACT_CYCLE) != 0;
+	if(bank >= MIDI_NUM_BANKS || (cycle ? which != MACRO_LIST_SHORT : action > BUTTON_ACT_SET_OFF)) return;
 
 	sw_t *sw = &a_sw_obj[i];
 	uint8_t *base;
@@ -3794,25 +3807,26 @@ static void run_button_cmd(const uint8_t *pRom){
 	}
 	uint32_t bit = 1UL << button_bank(bank, i);
 	bool on = (*state & bit) != 0;
-	if(action != BUTTON_ACT_PRESS){
+	// A cycle action on a button that does not cycle presses it, or does nothing
+	if(!cycle && action != BUTTON_ACT_PRESS){
 		if(!(toggles & (1UL << bank))) return;	// no state to set
 		bool want = (action == BUTTON_ACT_ON || action == BUTTON_ACT_SET_ON);
 		if(on == want) return;
 	}
 	bool here = (bank == switch_current_page);
-	bool send = (action <= BUTTON_ACT_OFF);
+	bool send = cycle ? !(action & BUTTON_CYCLE_QUIET) : (action <= BUTTON_ACT_OFF);
 
 	uint8_t saved_bank = pending_bank;	// the calling list's, applied when it ends
 	uint8_t saved_page = pending_page;
 	uint8_t first = 0;
 	if(which == MACRO_LIST_SHORT){
 		if(here && send) release_group(i);
-		if(send) first = cycle_advance(bank, i);
+		if(send || cycle) first = cycle_move(bank, i, cycle ? (action & 0x0F) : CYCLE_NEXT);
 		// The button's word now, not what a device last reported
 		sw->listen_look_lo &= ~bit;
 		sw->listen_look_hi &= ~bit;
 	}
-	*state ^= bit;
+	if(!cycle) *state ^= bit;	// the cycle actions leave the toggle
 	state_store_mark_dirty();
 	if(here){
 		if(!sleep_is_asleep()) update_leds_on_bank_change();

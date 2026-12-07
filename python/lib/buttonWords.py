@@ -176,6 +176,14 @@ class _Words:
         if kind == "Macro":
             return f"runs the {(mode or 'Short').lower()} list of button {number} in bank {on or 'this'}".replace("bank this", "this bank")
         if kind == "Button":
+            if mode in ("Go To", "Set To"):
+                state = cmd.get("OffValue_(CC)", "").strip() or "1"
+                return f"{'sends' if mode == 'Go To' else 'puts'} cycle button {number} " \
+                       f"{'state' if mode == 'Go To' else 'at state'} {state}"
+            if mode == "Back":
+                return f"sends the state before on cycle button {number}"
+            if mode == "Reset":
+                return f"starts cycle button {number} again"
             return f"works button {number}" + (f" ({mode.lower()})" if mode else "")
         if kind == "Exp":
             pedal = on or "1"
