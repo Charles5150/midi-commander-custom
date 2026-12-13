@@ -3050,6 +3050,45 @@ test("the Neural DSP template: presets lit by CC, effects toggled, and C+D going
   assert.deepEqual(press(7), ["USB 90 27 7f", "USB 80 27 00"], "REV: note 39");
 });
 
+test("the irio pro template: scenes lit by CC, stomps toggled, looper pads sent on the press only, and the preset bank", async () => {
+  const sim = simWithDemo(await flashWith(packDemo("d = read_config_csv('templates/irio_Pro.csv')")));
+  const seen = watch(sim);
+  const usb = () => seen.splice(0).filter((m) => m.startsWith("USB"));
+  const lit = (id) => { let l = 0; for (let i = 0; i < 20; i++) { sim.run(25); l = Math.max(l, sim.leds()[id]); } return l; };
+  const press = (id) => { tap(sim, id); sim.run(300); return usb(); };
+
+  assert.deepEqual(press(0), ["USB b0 14 7f"], "SC1: CC 20");
+  assert.deepEqual(press(7), ["USB b0 1b 7f"], "SC8: CC 27, SC1 switched off sending nothing");
+  assert.equal(lit(7), 16);
+  assert.equal(lit(0), 0);
+  assert.deepEqual(press(7), ["USB b0 1b 7f"], "pressed again: sent again, still lit");
+  assert.equal(lit(7), 16);
+
+  tap(sim, 9);
+  usb();
+  assert.deepEqual(press(0), ["USB b0 1e 7f"], "FX1 on: CC 30 127");
+  assert.equal(lit(0), 16);
+  assert.deepEqual(press(0), ["USB b0 1e 00"], "and off: 0");
+  assert.deepEqual(press(4), ["USB b0 28 7f"], "REC: CC 40, nothing on the release");
+  assert.deepEqual(press(5), ["USB b0 29 7f"], "PLAY: CC 41");
+  assert.deepEqual(press(6), ["USB b0 2a 7f"], "ODUB: CC 42");
+  assert.deepEqual(press(7), ["USB b0 2b 7f"], "TAP: CC 43");
+
+  tap(sim, 9);
+  usb();
+  assert.deepEqual(press(1), ["USB b0 33 7f"], "PRE+: CC 51");
+  assert.deepEqual(press(2), ["USB b0 34 7f"], "TUNE on: CC 52 127");
+  assert.deepEqual(press(2), ["USB b0 34 00"], "and off");
+  assert.deepEqual(press(4), ["USB b0 3c 7f"], "P1: CC 60");
+  assert.deepEqual(press(5), ["USB b0 3d 7f"], "P2: CC 61");
+  assert.equal(lit(5), 16);
+  assert.equal(lit(4), 0);
+
+  tap(sim, 9);
+  usb();
+  assert.deepEqual(press(0), ["USB b0 14 7f"], "and Bank Up comes back round to the scenes");
+});
+
 test("the OBS template: scene buttons an exclusive group that stays lit, every LED following what OBS_Bridge.py sends back", async () => {
   const sim = simWithDemo(await flashWith(packDemo("d = read_config_csv('templates/OBS.csv')")));
   const seen = watch(sim);
