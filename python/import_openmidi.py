@@ -25,6 +25,7 @@ SOURCE = "https://github.com/Morningstar-Engineering/openmidi"
 
 # OpenMIDI's devices that lib/devices.json has, checked: {OpenMIDI id: ours}
 REPLACED = {
+    "fender/tonemasterpro": "Tone Master Pro",
     "ikmultimedia/tonex": "TONEX Pedal",
     "kemper/profiler_player": "Kemper Player",
     "line6/helix": "Helix",

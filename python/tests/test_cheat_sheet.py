@@ -66,9 +66,9 @@ class CheatSheetTest(unittest.TestCase):
 
     def test_a_device_picked_names_them(self):
         sections = template("Ableton_Live")
-        self.assertNotIn("Fender Tone Master Pro:", cheat_sheet(sections))
-        page = cheat_sheet(sections, {"1": "Fender Tone Master Pro"})
-        self.assertIn("Fender Tone Master Pro on channel 1", page)
+        self.assertNotIn("Tone Master Pro:", cheat_sheet(sections))
+        page = cheat_sheet(sections, {"1": "Tone Master Pro"})
+        self.assertIn("Tone Master Pro on channel 1", page)
 
     def test_the_setlist_tempo(self):
         sections = read_config_csv(DEMO)
@@ -99,8 +99,8 @@ class CheatSheetTest(unittest.TestCase):
         with open(DEMO, "rb") as f:
             text = bridge.csv_to_sections(f.read())
         self.assertEqual(bridge.cheat_sheet(text), cheat_sheet(read_config_csv(DEMO)))
-        self.assertIn("Fender Tone Master Pro on channel 2",
-                      bridge.cheat_sheet(text, json.dumps({"2": "Fender Tone Master Pro"})))
+        self.assertIn("Tone Master Pro on channel 2",
+                      bridge.cheat_sheet(text, json.dumps({"2": "Tone Master Pro"})))
 
     def test_the_command_line(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -85,12 +85,17 @@ class DictionaryTest(unittest.TestCase):
                 self.assertEqual(unnamed, set())
 
 
+# Templates that send another's numbers, and so are guessed as that one:
+# the FM9's are the FM3's, so one setup does for both
+SAME_NUMBERS = {"FM9": "FM3"}
+
+
 class GuessTest(unittest.TestCase):
     def test_each_template_is_its_device(self):
         for d in dd.DEVICES:
             with self.subTest(d["name"]):
                 found = dd.guess(dd.config_commands(template_sections(d["template"])))
-                self.assertEqual(found, {1: d["name"]})
+                self.assertEqual(found, {1: SAME_NUMBERS.get(d["name"], d["name"])})
 
     def test_software_templates_are_no_device(self):
         for name in sorted(SOFTWARE):
@@ -180,7 +185,7 @@ class CommunityTest(unittest.TestCase):
         self.assertLessEqual(set(openmidi.REPLACED.values()), set(dd.BY_NAME))
 
     def test_a_pick_names_its_commands(self):
-        tmp = "Fender Tone Master Pro"
+        tmp = "Tone Master Pro"
         self.assertEqual(dd.find(tmp)["maker"], "Fender")
         self.assertIsNone(dd.find("Nothing Such"))
         self.assertEqual(dd.describe(dd.guess([], {"2": tmp}), "2", "CC", "104", "127", "N"),

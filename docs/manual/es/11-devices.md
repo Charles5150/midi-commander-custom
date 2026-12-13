@@ -6,7 +6,7 @@ La pedalera habla con un ordenador por USB y con el resto de tu equipo por su to
 
 ![Por dónde entra y sale el MIDI](../images/midi-routes-es.svg)
 
-Hay configuraciones listas en `python/templates/` que ponen los controles principales de un equipo bajo tus pies sin tener que configurar nada, o casi nada, en el equipo: el [Fractal FM3](#plantilla-para-fractal-audio-fm3), las Line 6 [HX Stomp](#plantilla-para-line-6-hx-stomp), [Helix](#plantilla-para-line-6-helix), [Helix Stadium](#plantilla-para-line-6-helix-stadium) y [POD Go](#plantilla-para-line-6-pod-go), los Neural DSP [Quad Cortex](#plantilla-para-neural-dsp-quad-cortex) y [Nano Cortex](#plantilla-para-neural-dsp-nano-cortex), el [Eventide H90](#plantilla-para-eventide-h90), los Strymon [TimeLine](#timeline), [BigSky](#bigsky), [Volante](#volante) e [Iridium](#iridium), los Meris [Enzo X, LVX y MercuryX](#plantillas-para-meris), el [Hotone Ampero II](#plantilla-para-hotone-ampero-ii), las IK Multimedia [TONEX Pedal y TONEX Board](#plantillas-para-ik-multimedia-tonex), la [Valeton GP-200](#plantilla-para-valeton-gp-200), la [Sonicake Pocket Master y Smart Box](#plantilla-para-sonicake-pocket-master-y-smart-box), la [Boss RC-600](#plantilla-para-boss-rc-600) y el [Kemper Player](#plantilla-para-kemper-profiler-player), y en el ordenador [MainStage](#apple-mainstage), [Gig Performer](#gig-performer), [Cantabile](#cantabile), [Ableton Live](#ableton-live), los [plugins de Neural DSP](#plugins-de-neural-dsp), la app de rack de guitarra [irio pro](#irio-pro) y cualquier DAW que acepte un [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig); un [pasapáginas](#pasar-página-forscore-onsong-mobilesheets) para forScore, OnSong y MobileSheets y [Zoom](#zoom) para videollamadas, como teclado USB; [OBS Studio](#obs-studio-escenas-grabación-y-emisión), con los LED encendidos por OBS; y, para ningún aparato en concreto, [diez pulsadores momentáneos](#diez-pulsadores-momentáneos). Para usar una, ábrela con **Open a CSV File…** en el configurador y pulsa **Write to pedal**, o desde un terminal:
+Hay configuraciones listas en `python/templates/` que ponen los controles principales de un equipo bajo tus pies sin tener que configurar nada, o casi nada, en el equipo: las Fractal [FM3](#plantilla-para-fractal-audio-fm3), [FM9](#plantilla-para-fractal-audio-fm9) y [AM4](#plantilla-para-fractal-audio-am4), la [Fender Tone Master Pro](#plantilla-para-fender-tone-master-pro), las Line 6 [HX Stomp](#plantilla-para-line-6-hx-stomp), [Helix](#plantilla-para-line-6-helix), [Helix Stadium](#plantilla-para-line-6-helix-stadium) y [POD Go](#plantilla-para-line-6-pod-go), los Neural DSP [Quad Cortex](#plantilla-para-neural-dsp-quad-cortex) y [Nano Cortex](#plantilla-para-neural-dsp-nano-cortex), el [Eventide H90](#plantilla-para-eventide-h90), los Strymon [TimeLine](#timeline), [BigSky](#bigsky), [Volante](#volante) e [Iridium](#iridium), los Meris [Enzo X, LVX y MercuryX](#plantillas-para-meris), el [Hotone Ampero II](#plantilla-para-hotone-ampero-ii), las IK Multimedia [TONEX Pedal y TONEX Board](#plantillas-para-ik-multimedia-tonex), la [Valeton GP-200](#plantilla-para-valeton-gp-200), la [Sonicake Pocket Master y Smart Box](#plantilla-para-sonicake-pocket-master-y-smart-box), las Boss [RC-600](#plantilla-para-boss-rc-600) y [GX-100 y GX-10](#plantilla-para-boss-gx-100-y-gx-10), los pedales [Universal Audio UAFX](#plantilla-para-universal-audio-uafx) y el [Kemper Player](#plantilla-para-kemper-profiler-player), y en el ordenador [MainStage](#apple-mainstage), [Gig Performer](#gig-performer), [Cantabile](#cantabile), [Ableton Live](#ableton-live), los [plugins de Neural DSP](#plugins-de-neural-dsp), la app de rack de guitarra [irio pro](#irio-pro) y cualquier DAW que acepte un [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig); un [pasapáginas](#pasar-página-forscore-onsong-mobilesheets) para forScore, OnSong y MobileSheets y [Zoom](#zoom) para videollamadas, como teclado USB; [OBS Studio](#obs-studio-escenas-grabación-y-emisión), con los LED encendidos por OBS; y, para ningún aparato en concreto, [diez pulsadores momentáneos](#diez-pulsadores-momentáneos). Para usar una, ábrela con **Open a CSV File…** en el configurador y pulsa **Write to pedal**, o desde un terminal:
 
 ```bash
 .venv/bin/python python/CSV_to_Flash.py python/templates/FM3.csv
@@ -14,7 +14,7 @@ Hay configuraciones listas en `python/templates/` que ponen los controles princi
 
 Cada una la genera un script a partir del mapa MIDI del propio equipo, así que otro canal u otro CC es cambiar una constante y volver a ejecutar el script, como explica cada apartado. O cambia los botones en el configurador como en cualquier otra configuración. Para más de un aparato, mira [Tu equipo](#tu-equipo-varios-aparatos-a-la-vez).
 
-Los mismos mapas MIDI están en `python/lib/devices.json`, que leen los dos configuradores: **Device** en un comando elige uno de ellos por su nombre, y un CC ya escrito muestra su nombre, como explica [El configurador](03-the-configurator.md#desde-el-mapa-midi-de-un-equipo). Debajo, **More devices** ofrece 571 más de [OpenMIDI](https://github.com/Morningstar-Engineering/openmidi), guardados en `python/lib/openmidi.json` y sin comprobar con sus manuales. Un equipo que no está en ninguno de los dos son unas pocas líneas en `devices.json`.
+Los mismos mapas MIDI están en `python/lib/devices.json`, que leen los dos configuradores: **Device** en un comando elige uno de ellos por su nombre, y un CC ya escrito muestra su nombre, como explica [El configurador](03-the-configurator.md#desde-el-mapa-midi-de-un-equipo). Debajo, **More devices** ofrece 570 más de [OpenMIDI](https://github.com/Morningstar-Engineering/openmidi), guardados en `python/lib/openmidi.json` y sin comprobar con sus manuales. Un equipo que no está en ninguno de los dos son unas pocas líneas en `devices.json`.
 
 ## Tu equipo: varios aparatos a la vez
 
@@ -31,7 +31,7 @@ Desde un terminal, [Rig.py](13-command-line-tools.md#rig-una-configuración-para
 
 ## Plantilla para Fractal Audio FM3
 
-**`python/templates/FM3.csv`** está lista para grabar y manejar una Fractal Audio FM3 por la salida DIN, y debería valer también para una Axe-Fx III o una FM9, que se configuran igual. Conecta el MIDI OUT de la pedalera al MIDI IN de la FM3 y alimenta la pedalera por USB.
+**`python/templates/FM3.csv`** está lista para grabar y manejar una Fractal Audio FM3 por la salida DIN, y debería valer también para una Axe-Fx III, que se configura igual; la [FM9](#plantilla-para-fractal-audio-fm9) y la [AM4](#plantilla-para-fractal-audio-am4) tienen la suya. Conecta el MIDI OUT de la pedalera al MIDI IN de la FM3 y alimenta la pedalera por USB.
 
 | Bancos | Botones |
 |---|---|
@@ -53,6 +53,26 @@ La FM3 viene sin ningún CC MIDI asignado, así que en la FM3, en **SETUP > MIDI
 | Bypass | Drive 1, Compressor 1, Phaser 1, Chorus 1, Delay 1, Reverb 1, Wah 1, Pitch 1 | 40–47 |
 
 Para usar otros números, u otro canal, cambia las constantes al principio de `python/make_fm3_template.py` y vuelve a ejecutarlo, o edita los botones en el configurador. Los presets por encima del 29, o de los bancos B a D de la FM3, necesitan un Program Change con `BankSelect_(PC)` a 128 veces el banco de la FM3 y `BankSelectHighByte_(PC)` a `Y`, para que el CC#0 lleve el banco.
+
+## Plantilla para Fractal Audio FM9
+
+**`python/templates/FM9.csv`** es la plantilla de la FM3 para una FM9 (manual para el firmware 3): los mismos bancos y botones, y los mismos CC, así que la tabla de arriba es lo que hay que asignar en **SETUP > MIDI/Remote**, y una FM3 y una FM9 pueden compartir configuración. Dos diferencias:
+
+- Al entrar en los bancos 0–29 se envía un CC#0 0 antes del Program Change, porque la FM9 tiene 512 presets en cuatro bancos de 128, CC#0 0–3. Para tocar los presets de otro, cambia `PRESET_BANK` al principio de `python/make_fm9_template.py` y vuelve a ejecutarlo.
+- La FM9 tiene ocho escenas: 1 2 3 4 A B son las escenas 1–6, y una pulsación larga de A o B elige la escena 7 u 8.
+
+El menú **Device** del configurador la lista como FM9, pero una configuración abierta de un archivo sale nombrada como FM3, porque los números son los mismos. Probada en la pedalera y en la pedalera simulada: cada botón envía lo que dicen las tablas. Aún no probada con una FM9.
+
+## Plantilla para Fractal Audio AM4
+
+**`python/templates/AM4.csv`** está lista para grabar y manejar una Fractal Audio AM4 (manual 1.0.2). La AM4 tiene cuatro bloques por preset, cuatro escenas y no tiene looper. Conecta el MIDI OUT de la pedalera al MIDI IN de la AM4.
+
+| Bancos | Botones |
+|---|---|
+| 0–25, `BK A`–`BK Z` | Los bancos de la AM4: 1 2 3 4 cargan los presets A1–A4 a Z4, Program Change 0–103, y A B C D son las escenas 1–4. Los dos son grupos exclusivos, así que los botones encendidos son el preset y la escena que suenan |
+| 31, `FX` | FX 1–4 activados y desactivados, el canal A o B del bloque de ampli, el afinador y el tap |
+
+La AM4 tampoco trae ningún CC MIDI asignado: en **SETUP > MIDI/Remote**, pon su canal en 1 y asigna Tap Tempo 14, Tuner 15, External 1 y 2 16 y 17, Scene Select 34, FX 1–4 Bypass 40–43 y Amp Channel 48, los números de la plantilla de la FM3 donde la función es la misma. FX 1–4 son las posiciones, con el bloque que haya en cada una, así que conviene renombrar las etiquetas `FX1`–`FX4` según lo que pongan ahí tus presets. Probada en la pedalera y en la pedalera simulada: cada botón envía lo que dicen las tablas. Aún no probada con una AM4.
 
 ## Plantilla para Line 6 HX Stomp
 
@@ -475,10 +495,61 @@ El Player tiene un mapa MIDI fijo, así que no hay que asignar nada: escucha en 
 
 Para usar otro canal, cambia `CHANNEL` al principio de `python/make_kemper_player_template.py` y vuelve a ejecutarlo, o edita los botones en el configurador. Los cincuenta rigs también responden a un Program Change normal: el manual del Player los numera del 1 al 50, que aquí es `Number` del 0 al 49.
 
-## Aún sin plantilla: Boss GX-100 y Fender Tone Master Pro
+## Plantilla para Fender Tone Master Pro
 
-- **Boss GX-100 y GX-10.** Atienden los Program Change, pero ninguno de sus controles tiene un CC propio: cada CC hay que ponerlo como SOURCE de un ASSIGN, en cada memoria, como en la [RC-600](#plantilla-para-boss-rc-600). La GX-10 no tiene ninguna toma MIDI, solo USB y Bluetooth, así que necesita una caja USB MIDI host, como la [POD Go](#plantilla-para-line-6-pod-go). Un Program Change elige una memoria según el PROGRAM MAP de la GX; con MAP SELECT en FIX, un CC#0 0, 1 o 2 antes llega a las 300 memorias.
-- **Fender Tone Master Pro.** Tiene MIDI DIN, y un preset es un CC#0 0–3 y luego un Program Change, 128 presets por banco. Su tabla de CC se ha corregido más de una vez desde el primer manual, y la actual no se ha podido comprobar, así que aún no tiene plantilla: el capítulo MIDI de su manual, en **Settings > I/O > MIDI**, dice qué hace cada CC. Su mapa de la comunidad OpenMIDI está en el menú **Device** del configurador, en [More devices](03-the-configurator.md#desde-el-mapa-midi-de-un-equipo).
+**`python/templates/Tone_Master_Pro.csv`** está lista para grabar y manejar una Fender Tone Master Pro, según la tabla de CC MIDI de su manual para el firmware 1.8, la versión en la que Fender corrigió esa tabla. Conecta el MIDI OUT de la pedalera a su MIDI IN; de fábrica escucha en todos los canales, y desde el firmware 1.7 también acepta MIDI por USB (**Global Settings > I/O > MIDI**).
+
+| Bancos | Botones |
+|---|---|
+| 0–29, `P001`–`P030` | Al entrar en el banco se carga el preset 1 a 30, CC#0 0 y luego un Program Change. 1 2 3 4 A B accionan los pulsadores de efectos FS1–FS6, C el afinador y D marca el tap tempo |
+| 30, `LOOP` | El looper: REC/DUB, PLAY/STOP, 1-SHOT, UNDO, 1/2 SPEED, REVERSE, bajar y subir el volumen |
+| 31, `CTRL` | FS7 y FS8, Amp Control 1 y 2, la canción anterior y la siguiente, el afinador y el tap |
+
+| Función | CC | Valores |
+|---|---|---|
+| Banco de presets, antes de cada preset | 0 | 0–3: presets 1–128, 129–256, 257–384, 385–504 |
+| Pedales de expresión 1 y 2 | 1, 2 | los dos pedales |
+| Effects FS1–FS4, FS5–FS8 | 21–24, 26–29 | 127 activa, 0 desactiva; no hay CC 25 |
+| Tap Tempo | 64 | 127, solo al pisar |
+| Amp Control 1, 2 | 66, 67 | 127 activa, 0 desactiva |
+| Afinador | 68 | 127 activa, 0 desactiva |
+| Canción siguiente, anterior | 69, 70 | 127, solo al pisar |
+| Looper | 103–110 | 127, solo al pisar |
+
+Lo que hace cada pulsador lo decide el preset: activar y desactivar un efecto, una escena, un parámetro. Apagar el pulsador de una escena vuelve al preset tal como se guardó. La Tone Master Pro no informa de nada, así que las luces muestran lo que pisó la pedalera. Para usar otro banco de presets, cambia `PRESET_BANK` al principio de `python/make_tone_master_pro_template.py` y vuelve a ejecutarlo. Probada en la pedalera y en la pedalera simulada: cada botón envía lo que dicen las tablas. Aún no probada con una Tone Master Pro.
+
+## Plantilla para Boss GX-100 y GX-10
+
+**`python/templates/GX-100.csv`** toca las memorias de usuario U01-1 a U30-4 de una Boss GX-100. Conecta el MIDI OUT de la pedalera al MIDI IN de la GX-100 y pon su **RX CHANNEL** en 1 (**MENU > MIDI > MIDI SETTING**), con **PROGRAM MAP** en FIX, que pone las memorias en orden: CC#0 0 y un Program Change 0–127 son U01-1 a U32-4.
+
+| Bancos | Botones |
+|---|---|
+| 0–29, `U01`–`U30` | 1 2 3 4 cargan las cuatro memorias del banco, CC#0 0 y luego un Program Change, en un grupo exclusivo para que el encendido sea la memoria que suena. A B C activan y desactivan tres efectos, D el afinador |
+
+La GX no atiende ningún CC hasta que un ASSIGN lo toma como SOURCE, así que, como en la [RC-600](#plantilla-para-boss-rc-600), pon estos en cada memoria que toques, en **MENU > CONTROL/ASSIGN**, con SW ON, SOURCE MODE MOMENT, ACT LOW 0 y ACT HIGH 127: la pedalera ya envía 127 y 0, activar y desactivar:
+
+| SOURCE | TARGET |
+|---|---|
+| CC#80, 81, 82 | el ON/OFF de los tres efectos de A, B y C |
+| CC#83 | TUNER ON/OFF |
+| CC#70, 71 | los pedales de expresión, por ejemplo un wah o el volumen |
+
+El tap tempo y el looper son solo para los pulsadores de la propia GX: ningún TARGET de ASSIGN llega a ellos. La **GX-10** acepta los mismos CC pero no tiene ninguna toma MIDI: su MIDI va solo por USB, así que necesita una caja USB MIDI host entre las dos, como la [POD Go](#plantilla-para-line-6-pod-go). Sus bancos tienen tres memorias, no cuatro, así que los botones 1–4 del banco 0 cargan U01-1, U01-2, U01-3 y U02-1, y así sucesivamente: cambia las etiquetas para que coincidan, o usa solo los botones 1–3. El mapa de Program Change de las dos está en la implementación MIDI de la GX-100; el orden del mapa FIX no se ha comprobado en una GX. Probada en la pedalera y en la pedalera simulada: cada botón envía lo que dicen las tablas. Aún no probada con una GX.
+
+## Plantilla para Universal Audio UAFX
+
+**`python/templates/UAFX.csv`** es para los pedales UAFX de dos pulsadores, los amplis (Dream '65, Ruby '63, Lion '68, Woodrow '55, Enigmatic '82, Anti 1992, Knuckles '92, OX Stomp) y Golden, Starlight, Astra, Galaxy '74, Del-Verb y Max, que aceptan MIDI por USB desde UAFX 2.0. Un pedal UAFX es un dispositivo USB, como esta pedalera, así que entre los dos va una caja USB MIDI host. El MIDI del UAFX está apagado hasta que se le pone canal en la app **UAFX Control**: ponlo en 1.
+
+| Bancos | Botones |
+|---|---|
+| 0–29, `P001`–`P117` | 1 2 3 4 cargan los presets 1–120 del pedal, Program Change 0–119, en un grupo exclusivo. A y B son los pulsadores izquierdo y derecho, D pone el pedal en bypass |
+
+| Función | CC | Valores |
+|---|---|---|
+| Pulsador izquierdo, derecho | 12, 13 | 1 al bajar el botón, 0 al soltarlo, como haría un pie en el pedal |
+| Bypass | 19 | 0 lo pone en bypass, encendido; 1 lo vuelve a activar |
+
+Estos son los CC que comparten los pedales UAFX; Universal Audio aún llama beta a su control por CC, y el firmware 2.0.2 arregló cómo conviven bypass, Program Change y CC, así que actualiza antes el pedal. Los potenciómetros también tienen CC, pero cada pedal los suyos, así que aquí los pedales de expresión no envían nada (`Speed`): apunta uno al CC de un potenciómetro en el configurador, o elige el pedal en **More devices** del menú **Device** para tener su mapa entero. Max, Galaxy '74 y Del-Verb no tienen presets, así que en esos solo hacen algo A, B y D. Probada en la pedalera y en la pedalera simulada: cada botón envía lo que dicen las tablas. Aún no probada con un pedal UAFX.
 
 ## Diez pulsadores momentáneos
 

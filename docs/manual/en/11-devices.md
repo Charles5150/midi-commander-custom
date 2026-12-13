@@ -6,7 +6,7 @@ The pedal talks to a computer over USB and to the rest of your gear through its 
 
 ![Where MIDI goes in and out](../images/midi-routes-en.svg)
 
-Ready-made configurations under `python/templates/` put a device's main controls under your feet with nothing, or next to nothing, to set up on the device: the [Fractal FM3](#fractal-audio-fm3-template), the Line 6 [HX Stomp](#line-6-hx-stomp-template), [Helix](#line-6-helix-template), [Helix Stadium](#line-6-helix-stadium-template) and [POD Go](#line-6-pod-go-template), the Neural DSP [Quad Cortex](#neural-dsp-quad-cortex-template) and [Nano Cortex](#neural-dsp-nano-cortex-template), the [Eventide H90](#eventide-h90-template), the Strymon [TimeLine](#timeline), [BigSky](#bigsky), [Volante](#volante) and [Iridium](#iridium), the Meris [Enzo X, LVX and MercuryX](#meris-templates), the [Hotone Ampero II](#hotone-ampero-ii-template), the IK Multimedia [TONEX Pedal and TONEX Board](#ik-multimedia-tonex-templates), the [Valeton GP-200](#valeton-gp-200-template), the [Sonicake Pocket Master and Smart Box](#sonicake-pocket-master-and-smart-box-template), the [Boss RC-600](#boss-rc-600-template) and the [Kemper Player](#kemper-profiler-player-template), and on the computer [MainStage](#apple-mainstage), [Gig Performer](#gig-performer), [Cantabile](#cantabile), [Ableton Live](#ableton-live), [Neural DSP's plugins](#neural-dsp-plugins), the [irio pro](#irio-pro) guitar rig app and any DAW that takes a [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig); a [page turner](#page-turner-forscore-onsong-mobilesheets) for forScore, OnSong and MobileSheets and [Zoom](#zoom) for video calls, as a USB keyboard; [OBS Studio](#obs-studio-scenes-recording-and-streaming), its LEDs lit by OBS; and, for no device in particular, [ten momentary switches](#ten-momentary-switches). To use one, open it with **Open a CSV File…** in the configurator and press **Write to pedal**, or from a terminal:
+Ready-made configurations under `python/templates/` put a device's main controls under your feet with nothing, or next to nothing, to set up on the device: the Fractal [FM3](#fractal-audio-fm3-template), [FM9](#fractal-audio-fm9-template) and [AM4](#fractal-audio-am4-template), the [Fender Tone Master Pro](#fender-tone-master-pro-template), the Line 6 [HX Stomp](#line-6-hx-stomp-template), [Helix](#line-6-helix-template), [Helix Stadium](#line-6-helix-stadium-template) and [POD Go](#line-6-pod-go-template), the Neural DSP [Quad Cortex](#neural-dsp-quad-cortex-template) and [Nano Cortex](#neural-dsp-nano-cortex-template), the [Eventide H90](#eventide-h90-template), the Strymon [TimeLine](#timeline), [BigSky](#bigsky), [Volante](#volante) and [Iridium](#iridium), the Meris [Enzo X, LVX and MercuryX](#meris-templates), the [Hotone Ampero II](#hotone-ampero-ii-template), the IK Multimedia [TONEX Pedal and TONEX Board](#ik-multimedia-tonex-templates), the [Valeton GP-200](#valeton-gp-200-template), the [Sonicake Pocket Master and Smart Box](#sonicake-pocket-master-and-smart-box-template), the Boss [RC-600](#boss-rc-600-template) and [GX-100 and GX-10](#boss-gx-100-and-gx-10-template), the [Universal Audio UAFX](#universal-audio-uafx-template) pedals and the [Kemper Player](#kemper-profiler-player-template), and on the computer [MainStage](#apple-mainstage), [Gig Performer](#gig-performer), [Cantabile](#cantabile), [Ableton Live](#ableton-live), [Neural DSP's plugins](#neural-dsp-plugins), the [irio pro](#irio-pro) guitar rig app and any DAW that takes a [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig); a [page turner](#page-turner-forscore-onsong-mobilesheets) for forScore, OnSong and MobileSheets and [Zoom](#zoom) for video calls, as a USB keyboard; [OBS Studio](#obs-studio-scenes-recording-and-streaming), its LEDs lit by OBS; and, for no device in particular, [ten momentary switches](#ten-momentary-switches). To use one, open it with **Open a CSV File…** in the configurator and press **Write to pedal**, or from a terminal:
 
 ```bash
 .venv/bin/python python/CSV_to_Flash.py python/templates/FM3.csv
@@ -14,7 +14,7 @@ Ready-made configurations under `python/templates/` put a device's main controls
 
 Each is built by a script from the device's own MIDI map, so a different channel or CC is a constant to change and the script to run again, as each section says. Or change the buttons in the configurator like any other configuration. For more than one device, see [Your rig](#your-rig-several-devices-at-once).
 
-The same MIDI maps are in `python/lib/devices.json`, which both configurators read: **Device** on a command picks one of them by name, and a CC already written shows its name, as [The configurator](03-the-configurator.md#from-a-devices-midi-map) explains. Below them, **More devices** offers 571 more from [OpenMIDI](https://github.com/Morningstar-Engineering/openmidi), kept in `python/lib/openmidi.json` and not checked against their manuals. A device that has neither is a few lines in `devices.json`.
+The same MIDI maps are in `python/lib/devices.json`, which both configurators read: **Device** on a command picks one of them by name, and a CC already written shows its name, as [The configurator](03-the-configurator.md#from-a-devices-midi-map) explains. Below them, **More devices** offers 570 more from [OpenMIDI](https://github.com/Morningstar-Engineering/openmidi), kept in `python/lib/openmidi.json` and not checked against their manuals. A device that has neither is a few lines in `devices.json`.
 
 ## Your rig: several devices at once
 
@@ -31,7 +31,7 @@ From a terminal, [Rig.py](13-command-line-tools.md#rig-a-configuration-for-your-
 
 ## Fractal Audio FM3 template
 
-**`python/templates/FM3.csv`** is ready to flash for a Fractal Audio FM3 driven over the DIN output, and should suit an Axe-Fx III or FM9 too, which are set up the same way. Connect the pedal's MIDI OUT to the FM3's MIDI IN and power the pedal over USB.
+**`python/templates/FM3.csv`** is ready to flash for a Fractal Audio FM3 driven over the DIN output, and should suit an Axe-Fx III too, which is set up the same way; the [FM9](#fractal-audio-fm9-template) and [AM4](#fractal-audio-am4-template) have their own. Connect the pedal's MIDI OUT to the FM3's MIDI IN and power the pedal over USB.
 
 | Banks | Buttons |
 |---|---|
@@ -53,6 +53,26 @@ The FM3 comes with no MIDI CC assigned, so on the FM3, under **SETUP > MIDI/Remo
 | Bypass | Drive 1, Compressor 1, Phaser 1, Chorus 1, Delay 1, Reverb 1, Wah 1, Pitch 1 | 40–47 |
 
 To use other numbers, or another channel, change the constants at the top of `python/make_fm3_template.py` and run it again, or edit the buttons in the configurator. Presets above 29, or in the FM3's banks B to D, take a Program Change with `BankSelect_(PC)` set to 128 times the FM3 bank and `BankSelectHighByte_(PC)` to `Y`, so that CC#0 carries the bank.
+
+## Fractal Audio FM9 template
+
+**`python/templates/FM9.csv`** is the FM3 template for an FM9 (owner's manual for firmware 3): the same banks and buttons, and the same CCs, so the table above is what to assign under **SETUP > MIDI/Remote**, and an FM3 and an FM9 can share a setup. Two differences:
+
+- Entering bank 0–29 sends CC#0 0 before the Program Change, as the FM9 has 512 presets in four banks of 128, CC#0 0–3. To play presets from another of them, change `PRESET_BANK` at the top of `python/make_fm9_template.py` and run it again.
+- The FM9 has eight scenes: 1 2 3 4 A B are scenes 1–6, and a long press of A or B picks scene 7 or 8.
+
+The configurator's **Device** menu lists it as the FM9, but a configuration opened from a file is named as an FM3, since the numbers are the same. Tried on the pedal and the simulated pedal: every button sends what the tables say. Not yet tried with an FM9.
+
+## Fractal Audio AM4 template
+
+**`python/templates/AM4.csv`** is ready to flash for a Fractal Audio AM4 (owner's manual 1.0.2). The AM4 has four blocks to a preset, four scenes, and no looper. Connect the pedal's MIDI OUT to the AM4's MIDI IN.
+
+| Banks | Buttons |
+|---|---|
+| 0–25, `BK A`–`BK Z` | The AM4's banks: 1 2 3 4 load presets A1–A4 to Z4, Program Changes 0–103, and A B C D are scenes 1–4. Both are exclusive groups, so the lit buttons are the preset and the scene playing |
+| 31, `FX` | FX 1–4 on and off, the Amp block's channel A or B, the tuner and tap |
+
+The AM4 comes with no MIDI CC assigned either: under **SETUP > MIDI/Remote**, set its channel to 1 and assign Tap Tempo 14, Tuner 15, External 1 and 2 16 and 17, Scene Select 34, FX 1–4 Bypass 40–43 and Amp Channel 48, the FM3 template's numbers where the function is the same. FX 1–4 are the slots, whatever block is in each, so the labels `FX1`–`FX4` are worth renaming after what your presets put there. Tried on the pedal and the simulated pedal: every button sends what the tables say. Not yet tried with an AM4.
 
 ## Line 6 HX Stomp template
 
@@ -475,10 +495,61 @@ The Player has a fixed MIDI map, so it needs no assignments: it listens on all s
 
 To use another channel, change `CHANNEL` at the top of `python/make_kemper_player_template.py` and run it again, or edit the buttons in the configurator. The fifty rigs also answer to a plain Program Change: the Player's manual numbers them 1 to 50, which is `Number` 0 to 49 here.
 
-## No template yet: Boss GX-100 and Fender Tone Master Pro
+## Fender Tone Master Pro template
 
-- **Boss GX-100 and GX-10.** They answer Program Changes, but none of their controls has a CC of its own: each CC has to be set as the SOURCE of an ASSIGN, in each memory, as on the [RC-600](#boss-rc-600-template). The GX-10 has no MIDI socket at all, only USB and Bluetooth, so it needs a USB MIDI host box, as the [POD Go](#line-6-pod-go-template) does. A Program Change selects a memory as the GX's PROGRAM MAP says; with MAP SELECT on FIX, CC#0 0, 1 or 2 before it reaches the 300 memories.
-- **Fender Tone Master Pro.** It has DIN MIDI, and a preset is CC#0 0–3 then a Program Change, 128 presets to a bank. Its CC chart has been corrected more than once since the first manual, and the current one could not be checked, so there is no template yet: its MIDI chapter, under **Settings > I/O > MIDI**, says which CC does what. Its map from the OpenMIDI community is in the configurator's **Device** menu, under [More devices](03-the-configurator.md#from-a-devices-midi-map).
+**`python/templates/Tone_Master_Pro.csv`** is ready to flash for a Fender Tone Master Pro, from the MIDI CC chart of its owner's manual for firmware 1.8, the release in which Fender corrected that chart. Connect the pedal's MIDI OUT to its MIDI IN; out of the box it listens on every channel, and since firmware 1.7 it takes MIDI over USB as well (**Global Settings > I/O > MIDI**).
+
+| Banks | Buttons |
+|---|---|
+| 0–29, `P001`–`P030` | Entering the bank loads preset 1 to 30, CC#0 0 then a Program Change. 1 2 3 4 A B switch effects footswitches FS1–FS6, C the tuner, D taps the tempo |
+| 30, `LOOP` | The looper: REC/DUB, PLAY/STOP, 1-SHOT, UNDO, 1/2 SPEED, REVERSE, volume down and up |
+| 31, `CTRL` | FS7 and FS8, Amp Control 1 and 2, the previous and next song, the tuner and tap |
+
+| Function | CC | Values |
+|---|---|---|
+| Preset bank, before each preset | 0 | 0–3: presets 1–128, 129–256, 257–384, 385–504 |
+| Expression pedals 1 and 2 | 1, 2 | the two pedals |
+| Effects FS1–FS4, FS5–FS8 | 21–24, 26–29 | 127 on, 0 off; there is no CC 25 |
+| Tap Tempo | 64 | 127, on the press only |
+| Amp Control 1, 2 | 66, 67 | 127 on, 0 off |
+| Tuner | 68 | 127 on, 0 off |
+| Next song, previous song | 69, 70 | 127, on the press only |
+| Looper | 103–110 | 127, on the press only |
+
+What a footswitch does is the preset's own: an effect on and off, a scene, a parameter. Turning a scene's footswitch off goes back to the preset as saved. The Tone Master Pro reports nothing back, so the lights show what the pedal pressed. To use another bank of presets, change `PRESET_BANK` at the top of `python/make_tone_master_pro_template.py` and run it again. Tried on the pedal and the simulated pedal: every button sends what the tables say. Not yet tried with a Tone Master Pro.
+
+## Boss GX-100 and GX-10 template
+
+**`python/templates/GX-100.csv`** plays a Boss GX-100's user memories U01-1 to U30-4. Connect the pedal's MIDI OUT to the GX-100's MIDI IN and set its **RX CHANNEL** to 1 (**MENU > MIDI > MIDI SETTING**), with **PROGRAM MAP** on FIX, which puts the memories in order: CC#0 0 and a Program Change 0–127 are U01-1 to U32-4.
+
+| Banks | Buttons |
+|---|---|
+| 0–29, `U01`–`U30` | 1 2 3 4 load the bank's four memories, CC#0 0 then a Program Change, an exclusive group so the lit one is the memory playing. A B C switch three effects, D the tuner |
+
+The GX answers no CC until an ASSIGN takes it as its SOURCE, so, as on the [RC-600](#boss-rc-600-template), set these in each memory you play, under **MENU > CONTROL/ASSIGN**, with SW ON, SOURCE MODE MOMENT, ACT LOW 0 and ACT HIGH 127: the pedal sends 127 and 0 itself, on and off
+
+| SOURCE | TARGET |
+|---|---|
+| CC#80, 81, 82 | the ON/OFF of the three effects for A, B and C |
+| CC#83 | TUNER ON/OFF |
+| CC#70, 71 | the expression pedals, a wah or the volume, for instance |
+
+Tap tempo and the looper are only for the GX's own switches: no ASSIGN target reaches them. The **GX-10** takes the same CCs but has no MIDI socket: its MIDI is on USB only, so it needs a USB MIDI host box between them, as the [POD Go](#line-6-pod-go-template) does. Its banks hold three memories, not four, so buttons 1–4 of bank 0 load U01-1, U01-2, U01-3 and U02-1, and so on: rename the labels to match, or use only buttons 1–3. The Program Change map of both is in the MIDI implementation of the GX-100; the order of the FIX map was not checked on a GX. Tried on the pedal and the simulated pedal: every button sends what the tables say. Not yet tried with a GX.
+
+## Universal Audio UAFX template
+
+**`python/templates/UAFX.csv`** is for the UAFX pedals with two footswitches, the amps (Dream '65, Ruby '63, Lion '68, Woodrow '55, Enigmatic '82, Anti 1992, Knuckles '92, OX Stomp) and Golden, Starlight, Astra, Galaxy '74, Del-Verb and Max, which take MIDI over USB since UAFX 2.0. A UAFX pedal is a USB device, as this pedal is, so a USB MIDI host box goes between them. MIDI is off on the UAFX until its channel is set in the **UAFX Control** app: set it to 1.
+
+| Banks | Buttons |
+|---|---|
+| 0–29, `P001`–`P117` | 1 2 3 4 load presets 1–120 of the pedal, Program Changes 0–119, an exclusive group. A and B are the left and right footswitches, D bypasses the pedal |
+
+| Function | CC | Values |
+|---|---|---|
+| Left, right footswitch | 12, 13 | 1 as the button goes down, 0 as it comes up, as a foot on the pedal would |
+| Bypass | 19 | 0 bypasses, lit; 1 turns the pedal on again |
+
+These are the CCs the UAFX pedals share; Universal Audio still calls their CC control a beta, and firmware 2.0.2 fixed how bypass, Program Change and CC go together, so update the pedal first. The knobs have CCs too, but each pedal its own, so the expression pedals send nothing here (`Speed`): point one at a knob's CC in the configurator, or pick the pedal under **More devices** in the **Device** menu for its whole map. Max, Galaxy '74 and Del-Verb have no presets, so on those only A, B and D do anything. Tried on the pedal and the simulated pedal: every button sends what the tables say. Not yet tried with a UAFX pedal.
 
 ## Ten momentary switches
 

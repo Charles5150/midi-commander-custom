@@ -31,7 +31,7 @@ TEMPLATE_CHANNEL = "1"          # what every template sends on
 CHANNEL = "Channel_(PC/CC/Note/PB)"
 ENTER = "BankEnter_Settings"
 # The bank of a template that controls the device; 31 for the others
-CONTROL_BANKS = {"Ableton_Live": 1, "Kemper_Player": 10, "Neural_DSP": 0, "irio_Pro": 1}
+CONTROL_BANKS = {"Ableton_Live": 1, "GX-100": 0, "Kemper_Player": 10, "Neural_DSP": 0, "UAFX": 0, "irio_Pro": 1}
 # The templates of programs on the computer, which take MIDI over USB
 HOSTS = {"Ableton_Live": "Ableton Live", "Cantabile": "Cantabile", "Gig_Performer": "Gig Performer",
          "MainStage": "MainStage", "Neural_DSP": "Neural DSP plugins", "irio_Pro": "irio pro"}

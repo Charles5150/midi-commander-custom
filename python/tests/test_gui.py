@@ -548,13 +548,13 @@ class GuiTest(unittest.TestCase):
         self.app.load_button_commands(0, "2")
         self.app.update()
         editor = self.app.slot_editors[-1]
-        tmp = dd.find("Fender Tone Master Pro")
+        tmp = dd.find("Tone Master Pro")
         editor.pick(tmp, next(e for e in tmp["commands"] if e["name"] == "Looper PLAY/STOP"))
         self.app.update()
         v = editor.values()
         self.assertEqual((v["CommandType"], v["Number_(PC/CC/Note)"], v["OnValue_(CC/PB)"], v["OffValue_(CC)"]),
                          ("CC", "104", "127", ""))
-        self.assertEqual(editor.name_label.cget("text"), "Fender Tone Master Pro: Looper PLAY/STOP")
+        self.assertEqual(editor.name_label.cget("text"), "Tone Master Pro: Looper PLAY/STOP")
 
     def test_stage_notes_are_kept(self):
         # The web configurator's notes per bank: not edited here, but kept

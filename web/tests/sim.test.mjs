@@ -3106,6 +3106,60 @@ test("the Neural DSP template: presets lit by CC, effects toggled, and C+D going
   assert.deepEqual(press(7), ["USB 90 27 7f", "USB 80 27 00"], "REV: note 39");
 });
 
+test("the Tone Master Pro, FM9, AM4, GX-100 and UAFX templates send what the manual says", async () => {
+  const open = async (file) => {
+    const sim = simWithDemo(await flashWith(packDemo(`d = read_config_csv('templates/${file}')`)));
+    const seen = watch(sim);
+    sim.run(300);
+    const usb = () => seen.splice(0).filter((m) => m.startsWith("USB"));
+    usb();
+    return { sim, usb, press: (id) => { tap(sim, id); sim.run(300); return usb(); } };
+  };
+  const BANK1 = ["USB b0 00 00", "USB b0 20 00", "USB c0 01"];
+
+  let { sim, usb, press } = await open("Tone_Master_Pro.csv");
+  assert.deepEqual(press(0), ["USB b0 15 7f"], "FS1 on: CC 21 127");
+  assert.deepEqual(press(0), ["USB b0 15 00"], "and off");
+  assert.deepEqual(press(4), ["USB b0 1a 7f"], "FS5: CC 26, there is no CC 25");
+  assert.deepEqual(press(6), ["USB b0 44 7f"], "the tuner: CC 68");
+  assert.deepEqual(press(7), ["USB b0 40 7f"], "tap: CC 64, nothing on the release");
+  assert.deepEqual(press(7), ["USB b0 40 7f"]);
+  tap(sim, 9); sim.run(300);
+  assert.deepEqual(usb(), BANK1, "preset 2: CC#0 0 then the Program Change");
+
+  ({ sim, usb, press } = await open("FM9.csv"));
+  assert.deepEqual(press(0), ["USB b0 22 00"], "scene 1: CC 34 0");
+  assert.deepEqual(press(4), ["USB b0 22 04"], "scene 5");
+  assert.deepEqual(press(7), ["USB b0 0e 7f"], "tap: CC 14, the FM3's");
+  sim.footswitch(4, true); sim.run(1200); sim.footswitch(4, false); sim.run(600);
+  assert.deepEqual(usb(), ["USB b0 22 06"], "A held: scene 7");
+  sim.footswitch(5, true); sim.run(1200); sim.footswitch(5, false); sim.run(600);
+  assert.deepEqual(usb(), ["USB b0 22 07"], "B held: scene 8");
+  tap(sim, 9); sim.run(300);
+  assert.deepEqual(usb(), BANK1, "preset 1: CC#0 0 then the Program Change");
+
+  ({ sim, usb, press } = await open("AM4.csv"));
+  assert.deepEqual(press(3), ["USB c0 03"], "A4: Program Change 3");
+  assert.deepEqual(press(3), ["USB c0 03"], "pressed again: sent again");
+  assert.deepEqual(press(7), ["USB b0 22 03"], "scene 4: CC 34 3");
+  tap(sim, 9); sim.run(300);
+  assert.deepEqual(usb(), [], "a bank of presets loads nothing on entering");
+  assert.deepEqual(press(0), ["USB c0 04"], "B1: Program Change 4");
+
+  ({ sim, usb, press } = await open("GX-100.csv"));
+  assert.deepEqual(press(3), ["USB b0 00 00", "USB b0 20 00", "USB c0 03"], "U01-4: CC#0 0 then Program Change 3");
+  assert.deepEqual(press(4), ["USB b0 50 7f"], "FX1: CC 80 for an ASSIGN");
+  assert.deepEqual(press(7), ["USB b0 53 7f"], "the tuner: CC 83");
+  assert.deepEqual(press(7), ["USB b0 53 00"], "and off");
+
+  ({ sim, usb, press } = await open("UAFX.csv"));
+  assert.deepEqual(press(1), ["USB c0 01"], "preset 2: Program Change 1");
+  assert.deepEqual(press(4), ["USB b0 0c 01", "USB b0 0c 00"], "the left footswitch down, then up");
+  assert.deepEqual(press(5), ["USB b0 0d 01", "USB b0 0d 00"], "the right one");
+  assert.deepEqual(press(7), ["USB b0 13 00"], "bypassed: CC 19 0");
+  assert.deepEqual(press(7), ["USB b0 13 01"], "and on again: 1");
+});
+
 test("the irio pro template: scenes lit by CC, stomps toggled, looper pads sent on the press only, and the preset bank", async () => {
   const sim = simWithDemo(await flashWith(packDemo("d = read_config_csv('templates/irio_Pro.csv')")));
   const seen = watch(sim);

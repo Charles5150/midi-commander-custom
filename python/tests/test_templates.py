@@ -58,6 +58,17 @@ CC_BUTTONS = {
     "TONEX_Board.csv": [(0, "3", "CC", "39", "2", ""), (0, "4", "CC", "41", "127", "0"),
                         (0, "A", "CC", "35", "127", "127"), (0, "D", "CC", "45", "127", ""),
                         (31, "3", "CC", "43", "2", ""), (31, "B", "CC", "44", "127", "")],
+    "Tone_Master_Pro.csv": [(0, "1", "CC", "21", "127", "0"), (0, "A", "CC", "26", "127", "0"),
+                            (0, "C", "CC", "68", "127", "0"), (0, "D", "CC", "64", "127", ""),
+                            (30, "2", "CC", "104", "127", ""), (30, "D", "CC", "109", "127", ""),
+                            (31, "2", "CC", "29", "127", "0"), (31, "B", "CC", "69", "127", "")],
+    "FM9.csv": [(0, "1", "CC", "34", "0", ""), (0, "B", "CC", "34", "5", ""), (0, "D", "CC", "14", "127", ""),
+                (30, "1", "CC", "20", "127", ""), (31, "D", "CC", "47", "127", "0")],
+    "AM4.csv": [(0, "A", "CC", "34", "0", ""), (25, "D", "CC", "34", "3", ""), (31, "1", "CC", "40", "127", "0"),
+                (31, "B", "CC", "48", "1", ""), (31, "C", "CC", "15", "127", "0"), (31, "D", "CC", "14", "127", "")],
+    "GX-100.csv": [(0, "A", "CC", "80", "127", "0"), (29, "C", "CC", "82", "127", "0"),
+                   (29, "D", "CC", "83", "127", "0")],
+    "UAFX.csv": [(0, "A", "CC", "12", "1", "0"), (0, "B", "CC", "13", "1", "0"), (29, "D", "CC", "19", "0", "1")],
     "GP-200.csv": [(0, "1", "CC", "49", "127", "0"), (0, "C", "CC", "58", "127", "0"),
                    (0, "D", "CC", "75", "127", ""), (30, "A", "CC", "63", "0", "127"),
                    (31, "A", "CC", "76", "127", "0")],
@@ -81,7 +92,9 @@ PROGRAMS = {
 BANK_SELECTED = {
     "Helix_Stadium.csv": {0: ("0", "1", "N"), 29: ("29", "1", "N")},     # CC#32 1, User Presets
     "TONEX_Board.csv": {30: ("30", "0", "Y")},                           # CC#0 0, setlist 01
-    "GP-200.csv": {0: ("0", "128", "Y")},                                # CC#0 1, patches 01-A to 32-D
+    "GP-200.csv": {0: ("0", "128", "Y")},
+    "Tone_Master_Pro.csv": {0: ("0", "0", "Y"), 29: ("29", "0", "Y")},     # CC#0 0, presets 1-128
+    "FM9.csv": {0: ("0", "0", "Y"), 29: ("29", "0", "Y")},                 # CC#0 0, presets 0-127                                # CC#0 1, patches 01-A to 32-D
 }
 
 
@@ -168,6 +181,20 @@ class TemplatesTest(unittest.TestCase):
                 self.assertEqual(cbp.get_hid_code(name), code)
                 self.assertEqual(unpacker._HID_NAMES[code], name)
 
+    def test_presets_on_buttons(self):
+        # (bank, button, program, label): the presets as Program Changes on 1-4
+        for name, rows in (("AM4.csv", [(0, "1", "0", "A1"), (25, "4", "103", "Z4")]),
+                           ("GX-100.csv", [(0, "1", "0", "MEM1"), (29, "4", "119", "MEM4")]),
+                           ("UAFX.csv", [(0, "1", "0", "P001"), (29, "4", "119", "P120")])):
+            buttons = read(name)[2]
+            for bank, btn, program, label in rows:
+                with self.subTest(f"{name} {bank} {btn}"):
+                    r = row(buttons, bank, btn)
+                    self.assertEqual((r["A_CommandType"], norm(r["A_Number_(PC/CC/Note)"]), r["Label"]),
+                                     ("PC", program, label))
+        r = row(read("GX-100.csv")[2], 5, "2")      # CC#0 0 with each memory
+        self.assertEqual((norm(r["A_BankSelect_(PC)"]), norm(r["A_BankSelectHighByte_(PC)"])), ("0", "Y"))
+
     def test_start_and_stop_for_the_rc600(self):
         buttons = read("RC-600.csv")[2]
         self.assertEqual((row(buttons, 0, "A")["A_CommandType"], row(buttons, 0, "B")["A_CommandType"]),
@@ -183,7 +210,8 @@ class TemplatesTest(unittest.TestCase):
                           ("Enzo_X.csv", ("4", "60")), ("LVX.csv", ("4", "1")), ("MercuryX.csv", ("4", "1")),
                           ("Helix.csv", ("1", "2")), ("Helix_Stadium.csv", ("1", "2")), ("POD_Go.csv", ("1", "2")),
                           ("Nano_Cortex.csv", ("1", "1")), ("TONEX_Pedal.csv", ("11", "102")),
-                          ("GP-200.csv", ("11", "7"))):
+                          ("GP-200.csv", ("11", "7")), ("Tone_Master_Pro.csv", ("1", "2")),
+                          ("FM9.csv", ("16", "17")), ("AM4.csv", ("16", "17")), ("GX-100.csv", ("70", "71"))):
             with self.subTest(name):
                 settings = read(name)[0].set_index("Label")["Value"]
                 self.assertEqual((norm(settings["Exp1_CC"]), norm(settings["Exp2_CC"])), ccs)

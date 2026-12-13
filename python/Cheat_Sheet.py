@@ -21,7 +21,7 @@ from lib.configCsv import read_config_csv
 def device(text: str):
     channel, sep, name = text.partition("=")
     if not sep or not channel.strip().isdigit() or not name.strip():
-        raise argparse.ArgumentTypeError("as CHANNEL=NAME, e.g. 2=\"Fender Tone Master Pro\"")
+        raise argparse.ArgumentTypeError("as CHANNEL=NAME, e.g. 2=\"Tone Master Pro\"")
     return channel.strip(), name.strip()
 
 

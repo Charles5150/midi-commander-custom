@@ -1,11 +1,14 @@
 [
+  "AM4.csv",
   "Ableton_Live.csv",
   "Ampero_II.csv",
   "BigSky.csv",
   "Cantabile.csv",
   "Enzo_X.csv",
   "FM3.csv",
+  "FM9.csv",
   "GP-200.csv",
+  "GX-100.csv",
   "Gig_Performer.csv",
   "H90.csv",
   "HX_Stomp.csv",
@@ -30,6 +33,8 @@
   "TONEX_Board.csv",
   "TONEX_Pedal.csv",
   "TimeLine.csv",
+  "Tone_Master_Pro.csv",
+  "UAFX.csv",
   "Volante.csv",
   "Zoom.csv",
   "irio_Pro.csv"
