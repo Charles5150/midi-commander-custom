@@ -45,7 +45,7 @@ SHORT_COMMAND_TYPES = COMMAND_TYPES + ["Cycle"]
 # Leave splits a bank's enter list into the commands on entering and on leaving
 ENTER_COMMAND_TYPES = COMMAND_TYPES + ["Leave"]
 TAP_MODES = ["Tap", "Clock", "Set", "Up", "Down", "Up Repeat", "Down Repeat", "Record", "Playback", "Erase",
-             "Out", "Save"]
+             "Out", "Save", "Scale"]
 WAIT_MODES = ["Time", "Beat", "Bar", "Count"]
 CCINC_DIRECTIONS = ["Up", "Down", "Up Repeat", "Down Repeat"]
 # PCInc's Back: the program before the last one on the channel (firmware 1.48)
@@ -272,6 +272,8 @@ COMMAND_SPECS = {
     "Tap": {"fields": [_f(MODE, "Action", _choice(TAP_MODES)),
                        _f(ON, "BPM", _int(30, 300), default="120", **_when(MODE, "Set")),
                        _f(ON, "Taps", _int(0, 127), default="4", **_when(MODE, "Out")),
+                       _f(ON, "Percent", _int(10, 400), default="200", **_when(MODE, "Scale")),
+                       _f(TOG, "Toggle", CHECK, default="Y", **_when(MODE, "Scale")),
                        _f(OFF, "Step", _int(1, 127), default="1",
                           **_when(MODE, "Up", "Down", "Up Repeat", "Down Repeat"))],
             "hint_by": MODE,
@@ -284,7 +286,9 @@ COMMAND_SPECS = {
                       "Out": "sends the CC below on the next Taps beats, and again after each change of "
                              "tempo, until the bank changes (0: every beat), for a device with a tap CC",
                       "Save": "keeps the tempo for next time: writes it into this bank's enter list, in its "
-                              "Tap Set or in an empty command"}},
+                              "Tap Set or in an empty command",
+                      "Scale": "sets the tempo to Percent of itself: 200 doubles it, 50 halves it; "
+                               "as a toggle the next press puts it back (firmware 1.58)"}},
     "SysEx": {"fields": [_f(MODE, "Mode", _choice(SYSEX_MODES, blank=SYSEX_MODES[0])),
                          _f(NUM, "String", _choice([str(i) for i in range(SYSEX_STRING_COUNT)])),
                          _f(ON, "Value", _int(0, 127), **_when(MODE, "", "Send"))],

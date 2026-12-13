@@ -194,6 +194,7 @@ static const char *other_name(const uint8_t *c){
 		switch(c[0] & 0x0F){
 		case TAP_MODE_OUT:	return "Tap out";
 		case TAP_MODE_SAVE:	return "Tap save";
+		case TAP_MODE_SCALE:	return "Tap scale";
 		default:			return "Tap";
 		}
 	case CMD_PC_NIBBLE:		return "PC step";

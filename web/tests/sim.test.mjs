@@ -2390,6 +2390,62 @@ test("Tap Save keeps the tapped tempo in the bank's enter list, set again on ent
   assert.ok(after.length === 3 && after.every((g) => Math.abs(g - 600) <= 2), `100 BPM after a restart: ${after}`);
 });
 
+test("Tap Scale doubles or halves the tempo, and as a toggle the next press puts it back, lit meanwhile (before 1.58, nothing did)", async () => {
+  // Bank 6: STRT becomes x2 as a toggle, STOP /2 on every press
+  const scale = (b, pct, tog) => `r = (s.Bank_Number.astype(str) == '6') & (s.Button_Identifier.astype(str) == '${b}')\n`
+    + `s.loc[r, 'A_CommandType'] = 'Tap'\ns.loc[r, 'A_KeyMode_(Key)'] = 'Scale'\n`
+    + `s.loc[r, 'A_OnValue_(CC/PB)'] = '${pct}'\ns.loc[r, 'A_Toggle_(CC/PB/Note)'] = '${tog}'`;
+  const sim = simWithDemo(await flashWith(packDemo(["s = d['Button_Settings']", scale("3", 200, "Y"), scale("4", 50, "N")].join("\n"))));
+  sim.usbIn([0xb0, 32, 6]);                 // the tempo bank
+  sim.run(300);
+  const lit = (id) => { let l = 0; for (let i = 0; i < 20; i++) { sim.run(25); l = Math.max(l, sim.leds()[id]); } return l; };
+  const press = (id) => { sim.footswitch(id, true); sim.run(100); sim.footswitch(id, false); sim.run(100); };
+  for (let i = 0; i < 2; i++) {             // TAP twice, 500 ms apart: 120 BPM
+    sim.footswitch(0, true);
+    sim.run(100);
+    sim.footswitch(0, false);
+    sim.run(400);
+  }
+  assert.ok(infoLineIs(sim, "120 BPM"));
+  press(2);
+  assert.ok(infoLineIs(sim, "240 BPM"), "x2: double time");
+  assert.ok(lit(2) > 0, "lit while doubled");
+  press(2);
+  assert.ok(infoLineIs(sim, "120 BPM"), "pressed again: back");
+  assert.equal(lit(2), 0);
+
+  press(2);                                 // 240, then BPM- twice: 238
+  press(7);
+  press(7);
+  assert.ok(infoLineIs(sim, "238 BPM"));
+  press(2);
+  assert.ok(infoLineIs(sim, "119 BPM"), "moved since: the scale undone from where it is");
+
+  press(3);
+  assert.ok(infoLineIs(sim, "60 BPM"), "/2, rounded");
+  press(3);
+  assert.ok(infoLineIs(sim, "30 BPM"), "not a toggle: halved again");
+  press(3);
+  assert.ok(infoLineIs(sim, "30 BPM"), "no slower than 30");
+
+  sim.usbIn([0xb0, 32, 7]);                 // away and back: STRT is off again
+  sim.run(300);
+  sim.usbIn([0xb0, 32, 6]);
+  sim.run(300);
+  for (let i = 0; i < 2; i++) {             // TAP 180 BPM
+    sim.footswitch(0, true);
+    sim.run(100);
+    sim.footswitch(0, false);
+    sim.run(233);
+  }
+  sim.run(300);
+  assert.ok(infoLineIs(sim, "180 BPM"));
+  press(2);
+  assert.ok(infoLineIs(sim, "300 BPM"), "no faster than 300");
+  press(2);
+  assert.ok(infoLineIs(sim, "180 BPM"), "and back to 180, not 150");
+});
+
 test("Skip_Same_PC drops a PC the channel is already on, bank included, and Force sends it all the same (before 1.27, every one went out)", async () => {
   const sim = simWithDemo();
   sim.run(10000);

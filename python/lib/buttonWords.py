@@ -137,6 +137,8 @@ class _Words:
                 "Record": "records a run of presses", "Playback": "plays the recorded run back",
                 "Erase": "erases the recorded run", "Out": "taps a device's tempo",
                 "Save": "saves the tempo with the bank",
+                "Scale": {"200": "doubles the tempo", "50": "halves the tempo"}.get(
+                    on, f"sets the tempo to {on or 200}% of itself"),
             }.get(mode, "taps the tempo")
         if kind == "Key":
             bits = _int(number) or 0

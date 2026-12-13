@@ -863,6 +863,9 @@ class SlotEditor:
             self.initial["OnValue_(CC/PB)"] = ""  # each setting takes values of its own
         if cmd_type == "Exp" and "Loop" in (mode, clean(self.initial.get("KeyMode_(Key)"))):
             self.initial["Number_(PC/CC/Note)"] = ""  # a CC or a loop's length
+        if cmd_type == "Tap" and mode == "Scale" != clean(self.initial.get("KeyMode_(Key)")):
+            self.initial["OnValue_(CC/PB)"] = ""  # a percent, not a tempo
+            self.initial["Toggle_(CC/PB/Note)"] = "Y"  # the next press puts the tempo back
         self.initial = dict(self.initial, **{"KeyMode_(Key)": mode})
         self._rebuild(cmd_type)
 
@@ -1007,6 +1010,14 @@ class SlotEditor:
                 v = IntEntry(self.params, 1, 127, self.initial.get("OffValue_(CC)") or "1", width=50)
                 v.pack(side="left")
                 self.widgets["step"] = v
+            elif mode == "Scale":
+                self._label("Percent")
+                v = IntEntry(self.params, 10, 400, self.initial.get("OnValue_(CC/PB)") or "200", width=55)
+                v.pack(side="left")
+                self.widgets["bpm"] = v
+                self._check("toggle", "Toggle", "Toggle_(CC/PB/Note)")
+                ctk.CTkLabel(self.params, text="(200 doubles the tempo, 50 halves it; a toggle puts it back; firmware 1.58)",
+                             text_color=MUTED).pack(side="left", padx=8)
             else:
                 ctk.CTkLabel(
                     self.params,

@@ -560,9 +560,10 @@ def cmd_media(cmd):
 
 
 TAP_MODE_TAP, TAP_MODE_CLOCK, TAP_MODE_SET, TAP_MODE_UP, TAP_MODE_DOWN, \
-    TAP_MODE_RECORD, TAP_MODE_PLAYBACK, TAP_MODE_ERASE, TAP_MODE_OUT, TAP_MODE_SAVE = range(10)
+    TAP_MODE_RECORD, TAP_MODE_PLAYBACK, TAP_MODE_ERASE, TAP_MODE_OUT, TAP_MODE_SAVE, TAP_MODE_SCALE = range(11)
 TAP_REPEAT_BIT = 0x80
 TEMPO_BPM_MIN, TEMPO_BPM_MAX = 30, 300
+TAP_SCALE_MIN, TAP_SCALE_MAX, TAP_SCALE_DEFAULT = 10, 400, 200
 
 
 def cmd_tap(cmd):
@@ -572,8 +573,14 @@ def cmd_tap(cmd):
     Record, Playback and Erase work the bank's recorded presses (1.24).
     Out turns the CC below it into a device's tap, sent on OnValue beats
     (4 when empty, 0 for every beat) after each change of tempo (1.25).
-    Save writes the tempo into the bank's enter list (1.26)."""
+    Save writes the tempo into the bank's enter list (1.26). Scale sets the
+    tempo to OnValue percent of itself (200 when empty: double time, 50 half
+    time); as a toggle the next press puts it back (1.58)."""
     text = str(cmd.get("KeyMode_(Key)", "")).strip().upper()
+    if text.startswith("SCALE"):
+        pct = max(TAP_SCALE_MIN, min(TAP_SCALE_MAX, safe_int(cmd.get("OnValue_(CC/PB)", ""), TAP_SCALE_DEFAULT)))
+        toggle = get_toggle_bit(str(cmd.get("Toggle_(CC/PB/Note)", "")))
+        return [CMD_TAP_NIBBLE | TAP_MODE_SCALE, toggle, pct & 0x7F, pct >> 7]
     if text.startswith("OUT"):
         taps = max(0, min(127, safe_int(cmd.get("OnValue_(CC/PB)", ""), 4)))
         return [CMD_TAP_NIBBLE | TAP_MODE_OUT, 0, taps, 0]

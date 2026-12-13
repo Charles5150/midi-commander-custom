@@ -11,7 +11,7 @@ The pedal keeps a tempo of its own: tapped with your foot, set by a bank as you 
 - LFOs, which swing a CC up and down in time;
 - step sequences, which play a CC or a note a step at a time.
 
-Tempo commands are `Tap` commands, with an **Action** in the configurator (`KeyMode` in the CSV) saying which: `Tap`, `Clock`, `Set`, `Up`, `Down`, `Up Repeat` or `Down Repeat`, `Record`, `Playback` or `Erase` for [recorded presses](#recording-a-run-of-presses), `Out` to [tap a device's tempo](#tapping-a-devices-tempo), or `Save` to [keep the tempo you tapped](#keeping-the-tempo-you-tapped).
+Tempo commands are `Tap` commands, with an **Action** in the configurator (`KeyMode` in the CSV) saying which: `Tap`, `Clock`, `Set`, `Up`, `Down`, `Up Repeat` or `Down Repeat`, `Record`, `Playback` or `Erase` for [recorded presses](#recording-a-run-of-presses), `Out` to [tap a device's tempo](#tapping-a-devices-tempo), `Save` to [keep the tempo you tapped](#keeping-the-tempo-you-tapped), or `Scale` for [double time and half time](#double-time-and-half-time).
 
 ## Tap tempo
 
@@ -60,6 +60,22 @@ The demo's bank 6 has BPM+ and BPM- on C and D, and holding SYNC sets 120 BPM.
 <details><summary>Under the hood</summary>
 
 Stored in the low nibble of the `Tap` command: 2 for `Set`, with the BPM in bytes 2 (low 7 bits) and 3 (the rest); 3 for `Up` and 4 for `Down`, with the step in byte 2 and its top bit set to repeat. Firmware before 0.37 takes all three as a plain tap, so update the firmware first.
+
+</details>
+
+### Double time and half time
+
+You tap at the pace you feel, but the preset wants double time for a dotted eighth delay, or half time for a slow tremolo. A `Tap` command with **Action** `Scale` sets the tempo to a **Percent** of itself (`OnValue`): 200 doubles it, 50 halves it, 150 or 75 for anything in between; 200 when empty, from 10 to 400.
+
+- With **Toggle** on, which the configurators tick for you, the button stays lit while the tempo is scaled and the next press puts it back: tapped at 117, ×2 is 234 and the next press 117 again, even when 300 BPM stopped it short. If the tempo moved meanwhile, a tap or a BPM+, the scale is undone from where it is: 232 goes back to 116.
+- Without it, each press scales the tempo again: two presses of 50 are a quarter of it.
+- The tempo stops at 30 and 300 as ever, shows on the display, and a running clock, the LFOs and the tap LED follow it at once.
+
+*Firmware 1.58 or later.*
+
+<details><summary>Under the hood</summary>
+
+Stored as mode 10 in the low nibble of the `Tap` command, with the percent in bytes 2 (low 7 bits) and 3 (the rest) and the toggle in the top bit of byte 1. Firmware before 1.58 ignores it.
 
 </details>
 

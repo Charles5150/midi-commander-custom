@@ -575,6 +575,10 @@ def unpack_command(raw: bytes, cycle_labels=None) -> dict:
         elif mode == 8:
             cmd["KeyMode_(Key)"] = "Out"
             cmd["OnValue_(CC/PB)"] = str(b2 & 0x7F)
+        elif mode == 10:
+            cmd["KeyMode_(Key)"] = "Scale"
+            cmd["OnValue_(CC/PB)"] = str((b2 & 0x7F) | ((b3 & 0x7F) << 7))
+            cmd["Toggle_(CC/PB/Note)"] = "Y" if b1 & 0x80 else "N"
         else:
             cmd["KeyMode_(Key)"] = "Tap"
     elif cmd_type == CMD_SYSEX_NIBBLE:

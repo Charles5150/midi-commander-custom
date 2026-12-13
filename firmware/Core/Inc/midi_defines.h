@@ -356,6 +356,10 @@
 // the first Tap Set of its enter list, or in its first empty command when it
 // has none, above any Leave. The other bytes are 0. See save_tempo.
 #define TAP_MODE_SAVE		(9)
+// Tap Scale (1.58): the tempo times bytes 2 (low 7 bits) and 3 (high bits)
+// percent, 200 doubling it and 50 halving it. As a toggle (byte 1's top bit)
+// the next press puts the tempo back, and the LED stays lit meanwhile.
+#define TAP_MODE_SCALE		(10)
 #define TAP_REPEAT_BIT		(0x80)
 #define CMD_CCINC_NIBBLE	(0x50)	// Relative CC: byte1 = CC | wrap<<7, byte2 = step | repeat<<7, byte3 = down<<7 | start value
 #define CCINC_REPEAT_BIT	(0x80)	// In the step byte of CCInc: repeat while held

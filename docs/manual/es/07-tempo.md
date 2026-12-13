@@ -11,7 +11,7 @@ La pedalera lleva un tempo propio: marcado con el pie, fijado por un banco al en
 - los LFO, que mueven un CC arriba y abajo a tempo;
 - las secuencias por pasos, que tocan un CC o una nota paso a paso.
 
-Los comandos de tempo son comandos `Tap`, con una **Action** en el configurador (`KeyMode` en el CSV) que dice cuál: `Tap`, `Clock`, `Set`, `Up`, `Down`, `Up Repeat` o `Down Repeat`, `Record`, `Playback` o `Erase` para las [pulsaciones grabadas](#grabar-una-serie-de-pulsaciones), `Out` para [marcar el tempo de un aparato](#marcar-el-tempo-de-un-aparato), o `Save` para [guardar el tempo que has marcado](#guardar-el-tempo-que-has-marcado).
+Los comandos de tempo son comandos `Tap`, con una **Action** en el configurador (`KeyMode` en el CSV) que dice cuál: `Tap`, `Clock`, `Set`, `Up`, `Down`, `Up Repeat` o `Down Repeat`, `Record`, `Playback` o `Erase` para las [pulsaciones grabadas](#grabar-una-serie-de-pulsaciones), `Out` para [marcar el tempo de un aparato](#marcar-el-tempo-de-un-aparato), `Save` para [guardar el tempo que has marcado](#guardar-el-tempo-que-has-marcado), o `Scale` para [doble y medio tiempo](#doble-y-medio-tiempo).
 
 ## Tap tempo
 
@@ -60,6 +60,22 @@ En la demo, el banco 6 tiene BPM+ y BPM- en C y D, y mantener SYNC fija 120 BPM.
 <details><summary>Por dentro</summary>
 
 Se guarda en el nibble bajo del comando `Tap`: 2 para `Set`, con los BPM en los bytes 2 (los 7 bits bajos) y 3 (el resto); 3 para `Up` y 4 para `Down`, con el paso en el byte 2 y su bit alto puesto para repetir. El firmware anterior a 0.37 toma los tres como un tap normal, así que actualiza antes el firmware.
+
+</details>
+
+### Doble y medio tiempo
+
+Marcas el tempo al ritmo que sientes, pero el preset quiere el doble para un delay de corchea con puntillo, o la mitad para un trémolo lento. Un comando `Tap` con **Action** `Scale` pone el tempo a un **Percent** de sí mismo (`OnValue`): 200 lo dobla, 50 lo divide por dos, 150 o 75 para lo que quede entre medias; 200 si se deja vacío, de 10 a 400.
+
+- Con **Toggle**, que los configuradores marcan solos, el botón se queda encendido mientras el tempo está escalado y la siguiente pulsación lo devuelve: marcado a 117, ×2 da 234 y la siguiente pulsación otra vez 117, aunque los 300 BPM lo hubieran cortado. Si el tempo se movió entretanto, con un tap o un BPM+, la escala se deshace desde donde esté: 232 vuelve a 116.
+- Sin él, cada pulsación vuelve a escalar el tempo: dos pulsaciones de 50 lo dejan en la cuarta parte.
+- El tempo para en 30 y en 300 como siempre, sale en la pantalla, y el reloj en marcha, los LFO y el LED del tap lo siguen al instante.
+
+*Firmware 1.58 o posterior.*
+
+<details><summary>Por dentro</summary>
+
+Se guarda como modo 10 en el nibble bajo del comando `Tap`, con el porcentaje en los bytes 2 (los 7 bits bajos) y 3 (el resto) y el toggle en el bit alto del byte 1. El firmware anterior a 1.58 lo ignora.
 
 </details>
 

@@ -539,10 +539,24 @@ static bool tap_is_step(const uint8_t *pRom){
  * running clock and the free beat pick it up at once. Or record, play back
  * or erase a run of presses, see record.c.
  */
-static void send_tap(const uint8_t *pRom){
+static uint16_t scale_from, scale_to;	// a Tap Scale's tempo before and after it
+
+static void send_tap(const uint8_t *pRom, uint8_t toggleState){
 	uint16_t bpm = tempo_get_bpm();
 	uint8_t step = pRom[2] & 0x7F;
+	uint32_t pct = (uint32_t)((pRom[2] & 0x7F) | ((pRom[3] & 0x7F) << 7));
 	switch(pRom[0] & 0x0F){
+	case TAP_MODE_SCALE:
+		if(pct == 0) return;
+		if(!midiCmd_get_cmd_toggle((uint8_t *)pRom) || toggleState){
+			scale_from = bpm;
+			tempo_set_bpm((uint16_t)((bpm * pct + 50) / 100));
+			scale_to = tempo_get_bpm();
+		} else {
+			// Back where it was, unless the tempo moved since: then undo the scale
+			tempo_set_bpm(bpm == scale_to ? scale_from : (uint16_t)((bpm * 100 + pct / 2) / pct));
+		}
+		break;
 	case TAP_MODE_RECORD:	record_toggle(); return;
 	case TAP_MODE_PLAYBACK:	record_playback_toggle(); return;
 	case TAP_MODE_ERASE:	record_erase(); return;
@@ -1626,7 +1640,7 @@ void handle_cmd_sw_down(uint8_t *pRom, uint8_t toggleState){
 		send_ccinc(pRom, false);
 		break;
 	case CMD_TAP_NIBBLE:
-		send_tap(pRom);
+		send_tap(pRom, toggleState);
 		break;
 	case CMD_SYSEX_NIBBLE:
 		send_stored_sysex(pRom);
@@ -3229,7 +3243,7 @@ static void repeat_task(sw_t *sw, uint32_t now){
 			send_ccinc(pRom, true);
 			cc_param = NULL;
 		} else if((pRom[0] & 0xF0) == CMD_TAP_NIBBLE){
-			send_tap(pRom);
+			send_tap(pRom, MIDI_CONTROL_ON);
 		} else {
 			send_pc_relative(pRom, true);
 		}

@@ -364,6 +364,23 @@ class TempoCommandTest(unittest.TestCase):
         d = unpacker.unpack_command(self.tap("Out", bpm="6"))
         self.assertEqual((d["KeyMode_(Key)"], d["OnValue_(CC/PB)"]), ("Out", "6"))
 
+    def test_scale(self):
+        """Tap Scale (1.58): the percent in bytes 2-3, the toggle in byte 1."""
+        scale = lambda pct="", tog="N": self.pack("Tap", "Scale", step="", number="", start=pct, wrap=tog)
+        self.assertEqual(list(scale("200", "Y")), [0x7A, 0x80, 200 & 0x7F, 1])
+        self.assertEqual(list(scale("50")), [0x7A, 0, 50, 0])
+        self.assertEqual(list(scale()), [0x7A, 0, 200 & 0x7F, 1])        # empty: x2
+        self.assertEqual(list(scale("1")), [0x7A, 0, 10, 0])
+        self.assertEqual(list(scale("999")), [0x7A, 0, 400 & 0x7F, 3])
+        for pct, tog in (("200", "Y"), ("50", "N"), ("150", "Y"), ("400", "N")):
+            d = unpacker.unpack_command(scale(pct, tog))
+            self.assertEqual((d["CommandType"], d["KeyMode_(Key)"], d["OnValue_(CC/PB)"], d["Toggle_(CC/PB/Note)"]),
+                             ("Tap", "Scale", pct, tog))
+
+    def test_scale_in_the_firmware(self):
+        header = firmware_source("Inc", "midi_defines.h")
+        self.assertRegex(header, r"#define TAP_MODE_SCALE\s+\(%d\)" % cbp.TAP_MODE_SCALE)
+
     def test_demo_bank(self):
         sections = unpacker.unpack_config(packer.pack_config(read_config_csv(DEMO_CSV)))
         buttons, long_frame = sections[2], sections[3]
