@@ -61,7 +61,24 @@ EXP_TARGET_ARROWS = 0x85
 # long (an index into LFO_DIVISIONS), then plays it back round and round in
 # time; a toggling one stops when switched off (firmware 1.55)
 EXP_TARGET_LOOP = 0x86
+# Tempo: the pedal sets the tempo, its output range read as BPM (firmware 1.60).
+# A pedal's Output or a bank's target; no Exp command, which has no room for a
+# range of its own in BPM
+EXP_TARGET_TEMPO = 0x87
 EXP_TARGETS = ["CC", "Off", "Own", "Speed", "Add", "Wheel", "Arrows", "Loop"]
+# A range end of a pedal on Tempo, 0-127, is 30 + 2 x that BPM: 30 to 284
+TEMPO_EXP_MIN, TEMPO_EXP_MAX = 30, 284
+
+
+def tempo_range_byte(bpm: int) -> int:
+    """A BPM -> the range byte of a pedal on Tempo; odd BPMs round up."""
+    bpm = max(TEMPO_EXP_MIN, min(TEMPO_EXP_MAX, int(bpm)))
+    return (bpm - TEMPO_EXP_MIN + 1) // 2
+
+
+def tempo_range_bpm(byte: int) -> int:
+    """The range byte of a pedal on Tempo -> its BPM."""
+    return TEMPO_EXP_MIN + 2 * byte
 # And an LFO: turns the CC command right below it into an LFO locked to the
 # tempo, swinging between its Off and On values. Byte 2 is the cycle length,
 # an index into LFO_DIVISIONS, byte 3 the shape, an index into LFO_SHAPES.

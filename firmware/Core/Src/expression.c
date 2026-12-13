@@ -161,7 +161,7 @@ typedef struct {
 } exp_cal_t;
 
 // What a pedal sends at the moment
-typedef enum { SEND_CC7, SEND_CC14, SEND_PB, SEND_SPEED, SEND_SCROLL, SEND_SYSEX } send_kind_t;
+typedef enum { SEND_CC7, SEND_CC14, SEND_PB, SEND_SPEED, SEND_SCROLL, SEND_SYSEX, SEND_TEMPO } send_kind_t;
 
 typedef struct {
   exp_cal_t cal;
@@ -350,7 +350,7 @@ static void load_calibration(uint32_t i)
   c->auto_button = (p[13] >= 1 && p[13] <= MIDI_NUM_SWITCHES) ? p[13] - 1U : NO_BUTTON;
   c->auto_off_ms = (p[14] != 0 && p[14] != 0xFF) ? p[14] * AUTO_OFF_UNIT_MS : AUTO_OFF_DEFAULT_MS;
 
-  c->out_mode = (p[15] >= EXP_OUT_PITCHBEND && p[15] <= EXP_OUT_SWITCHES) ? p[15] : EXP_OUT_CC;
+  c->out_mode = (p[15] >= EXP_OUT_PITCHBEND && p[15] <= EXP_OUT_TEMPO) ? p[15] : EXP_OUT_CC;
   if ((p[15] & 0xF0U) == EXP_OUT_SYSEX) {
       c->out_mode = EXP_OUT_SYSEX;
       c->sysex = p[15] & 0x0FU;
@@ -493,6 +493,13 @@ static uint8_t midi_channel(const exp_cal_t *c)
   return (v <= 15U) ? v : 0U;	// erased flash is channel 1, not 16
 }
 
+// Targets that send no MIDI but set something: Speed, Wheel, Arrows, Tempo
+static bool mode_target(uint8_t cc)
+{
+  return cc == EXP_TARGET_SPEED || cc == EXP_TARGET_WHEEL || cc == EXP_TARGET_ARROWS
+      || cc == EXP_TARGET_TEMPO;
+}
+
 /*
  * Where a pedal sends in the current bank. A bank can give each pedal its own
  * CC, channel and output range, or turn it off; erased flash keeps the pedal's
@@ -507,6 +514,7 @@ static bool pedal_target(uint32_t i, uint8_t *cc, uint8_t *channel,
   const uint8_t *b = pBankExpSettings + page * CFG_BANK_EXP_STRIDE + i * 2U;
   const uint8_t *r = pBankExpRange + page * CFG_BANK_EXP_RANGE_STRIDE + i * 2U;
   *cc = (c->out_mode == EXP_OUT_SPEED) ? EXP_TARGET_SPEED
+      : (c->out_mode == EXP_OUT_TEMPO) ? EXP_TARGET_TEMPO
       : (c->out_mode == EXP_OUT_WHEEL || c->out_mode == EXP_OUT_ARROWS)
         ? EXP_TARGET_WHEEL + c->out_mode - EXP_OUT_WHEEL : c->cc_number;
   *channel = midi_channel(c);
@@ -514,8 +522,7 @@ static bool pedal_target(uint32_t i, uint8_t *cc, uint8_t *channel,
   *hi = (r[1] <= 127U) ? r[1] : c->out_max;
   bool enabled = (b[0] != EXP_TARGET_OFF);
   *own = true;
-  if ((b[0] <= 127U || b[0] == EXP_TARGET_SPEED
-       || b[0] == EXP_TARGET_WHEEL || b[0] == EXP_TARGET_ARROWS) && b[0] != *cc) {
+  if ((b[0] <= 127U || mode_target(b[0])) && b[0] != *cc) {
       *cc = b[0];
       *own = false;
   }
@@ -541,6 +548,7 @@ static bool pedal_target(uint32_t i, uint8_t *cc, uint8_t *channel,
 static send_kind_t send_kind(const exp_cal_t *c, uint8_t cc, bool own)
 {
   if (cc == EXP_TARGET_SPEED) return SEND_SPEED;
+  if (cc == EXP_TARGET_TEMPO) return SEND_TEMPO;
   if (cc == EXP_TARGET_WHEEL || cc == EXP_TARGET_ARROWS) return SEND_SCROLL;
   if (c->out_mode == EXP_OUT_PITCHBEND && own) return SEND_PB;
   if (c->out_mode == EXP_OUT_SYSEX && own) return SEND_SYSEX;
@@ -557,8 +565,7 @@ void expression_set_target(uint8_t pedal, uint8_t cc, uint8_t channel, const uin
 {
   if (pedal >= EXP_PEDAL_COUNT) return;
   exp_override_t *o = &overrides[pedal];
-  if (cc == EXP_TARGET_RESET || (cc > EXP_TARGET_OFF && cc != EXP_TARGET_SPEED
-                                 && cc != EXP_TARGET_WHEEL && cc != EXP_TARGET_ARROWS)) {
+  if (cc > EXP_TARGET_OFF && !mode_target(cc)) {	// Reset, or nothing it knows
       o->active = false;
       return;
   }
@@ -576,6 +583,18 @@ void expression_set_target(uint8_t pedal, uint8_t cc, uint8_t channel, const uin
 static uint8_t speed_index(uint8_t v)
 {
   return (uint8_t)(LFO_DIV_COUNT - 1U - (uint32_t)v * LFO_DIV_COUNT / 128U);
+}
+
+/*
+ * Tempo (1.60): the output range read as BPM, TEMPO_EXP_BPM of each end, and
+ * every whole BPM in between, from the 14-bit position. The pedal's value is
+ * the BPM, so it sets the tempo only when its own BPM changes: a pedal
+ * settling, or standing still, leaves a tapped tempo alone.
+ */
+static uint16_t pedal_bpm(uint16_t v)
+{
+  if (v > (127U << 7)) v = 127U << 7;	// the top of 14 bits is 127, not a bit past
+  return (uint16_t)(TEMPO_EXP_BPM(0U) + ((v + 32U) >> 6));
 }
 
 static void speed_release(uint32_t i)
@@ -1096,6 +1115,7 @@ static void process_pedal(uint32_t i)
   bool seven = (kind == SEND_CC7 || kind == SEND_SPEED || kind == SEND_SCROLL || kind == SEND_SYSEX);
   uint16_t out_value = seven ? scale_output(midi_value, lo, hi)
                              : scale_fine(fine_value, lo, hi);
+  if (kind == SEND_TEMPO) out_value = pedal_bpm(out_value);
   uint8_t out_midi = seven ? (uint8_t)out_value : (uint8_t)(out_value >> 7);
   uint8_t target = enabled ? cc : EXP_TARGET_OFF;
   if (target != p->target_cc || channel != p->target_channel
@@ -1143,6 +1163,10 @@ static void process_pedal(uint32_t i)
               speed_pedal = i;
               sw_set_mod_speed(speed_index((uint8_t)out_value));
           }
+          else if (kind == SEND_TEMPO) {
+              tempo_set_bpm(out_value);
+              tempo_show();	// as BPM+ does
+          }
           else if (kind == SEND_PB) sent = midiCmd_send_pb(channel, out_value);
           else if (kind == SEND_CC14) sent = midiCmd_send_cc14(channel, cc, send_value);
           else if (kind == SEND_SYSEX) sw_send_sysex(p->cal.sysex, (uint8_t)send_value);
@@ -1154,7 +1178,7 @@ static void process_pedal(uint32_t i)
           p->last_sent_midi = seven ? (uint8_t)send_value : (uint8_t)(send_value >> 7);
           // Show where it went, when the foot moved it (not on entering a bank)
           uint8_t show = flash_settings_exp_display((uint8_t)i);
-          if (show != EXP_DISPLAY_OFF && enabled && kind != SEND_SCROLL && !forced && !looping
+          if (show != EXP_DISPLAY_OFF && enabled && kind != SEND_SCROLL && kind != SEND_TEMPO && !forced && !looping
               && was != 0xFFU && was != p->last_sent_midi) {
               display_show_pedal((uint8_t)i, p->last_sent_midi, show,
                                  overrides[i].active ? overrides[i].label : NULL);

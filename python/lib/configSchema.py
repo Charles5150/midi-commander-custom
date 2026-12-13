@@ -433,8 +433,9 @@ EXPRESSION_FIELDS = [
     {"col": "Invert", "label": "Invert", **CHECK},
     {"col": "Channel", "label": "Channel", **_choice(["Global"] + CHANNELS)},
     {"col": "Output", "label": "Sends", **_choice(EXP_OUTPUT_CHOICES)},
-    {"col": "Out_Min", "label": "Out min", **_int(0, 127)},
-    {"col": "Out_Max", "label": "Out max", **_int(0, 127), "default": "127"},
+    # In BPM when it sends Tempo (firmware 1.60): 30 to 284
+    {"col": "Out_Min", "label": "Out min", **_int(0, 284)},
+    {"col": "Out_Max", "label": "Out max", **_int(0, 284), "default": "127"},
     {"col": "Toe_Button", "label": "Toe taps", **_choice(["None"] + BUTTON_IDS, blank="None")},
     {"col": "Toe_Level", "label": "\u2026 above", **_int(1, 127), "default": "120"},
     {"col": "Heel_Button", "label": "Heel taps", **_choice(["None"] + BUTTON_IDS, blank="None")},

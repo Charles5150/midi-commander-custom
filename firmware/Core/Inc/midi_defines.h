@@ -123,6 +123,12 @@
 // below), and then plays it back round and round in time, as if the foot did
 // it again, until a toggling one is switched off; another press records anew.
 #define EXP_TARGET_LOOP		(0x86)
+// EXP_TARGET_TEMPO (1.60) sets the tempo: the output range is read as BPM,
+// TEMPO_EXP_BPM(value), so heel to toe of 0-127 is 30 to 284 BPM. A bank's
+// target (and a pedal's Output EXP_OUT_TEMPO); the tools make no Exp command
+// with it, which would have no range of its own in BPM.
+#define EXP_TARGET_TEMPO	(0x87)
+#define TEMPO_EXP_BPM(v)	(30U + 2U * (v))
 // LFO: same empty command type, low nibble 6. Like a Ramp, turns the CC
 // command right below it into an LFO that swings between its Off and On
 // values, locked to the tempo. Byte 2 is the length of one cycle, an index

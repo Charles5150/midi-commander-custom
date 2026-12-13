@@ -52,6 +52,7 @@ Each song has its tempo. Put a `Tap` command with **Action** `Set` in a bank's [
 - All of them show the new tempo on the display, and a running clock and the tap LED follow it at once.
 - While `Clock_Follow` is following the host's clock, the host's tempo wins.
 - These buttons do not flash with the beat.
+- An expression pedal can set the tempo with your foot, heel to toe between two BPMs: see [The tempo under your foot](08-expression.md#the-tempo-under-your-foot).
 
 The demo's bank 6 has BPM+ and BPM- on C and D, and holding SYNC sets 120 BPM.
 

@@ -3468,3 +3468,42 @@ test("the AbleSet, MultiTracks Playback, Camelot Pro and Logic Live Loops templa
   assert.equal(lit(7), 16);
   assert.equal(lit(0), 0);
 });
+
+test("a pedal on Tempo sets the tempo, its range in BPM, and sends no CC (1.60)", async () => {
+  // Pedal 1 sends Tempo from 90 to 140 BPM, and from 100 to 120 in bank 1;
+  // HOME puts pedal 2 on Tempo from 60 to 200 BPM
+  const sim = simWithDemo(await flashWith(packDemo([
+    "e = d['Expression_Settings']",
+    "e.loc[e.Pedal == '1', ['Min_ADC', 'Max_ADC', 'Curve', 'Toe_Button', 'Heel_Button', 'Auto_Button', 'Output', 'Out_Min', 'Out_Max']] = ['0', '4000', 'Linear', '', '', '', 'Tempo', '90', '140']",
+    "e.loc[e.Pedal == '2', ['Min_ADC', 'Max_ADC', 'Curve', 'Invert', 'Toe_Button', 'Heel_Button', 'Auto_Button']] = ['0', '4000', 'Linear', 'N', '', '', '']",
+    "x = d['BankExpression_Settings']",
+    "x.loc[x.Bank_Number == '0', ['Exp1_CC', 'Exp1_Min', 'Exp1_Max', 'Exp2_CC', 'Exp2_Min', 'Exp2_Max']] = ['', '', '', 'Tempo', '60', '200']",
+    "x.loc[x.Bank_Number == '1', ['Exp1_CC', 'Exp1_Min', 'Exp1_Max']] = ['', '100', '120']",
+  ].join("\n"))));
+  sim.run(4000);  // the screen settles
+  const tempo = (bpm) => infoLineIs(sim, `${bpm} BPM`) || infoLineIs(sim, `*${bpm} BPM`);
+  const seen = watch(sim);
+  const move = (i, value) => { sim.pedal(i, value); sim.run(400); };
+  move(1, 2000);  // pedal 2 out of the way, at 130 BPM
+  move(0, 2000); move(0, 0);
+  assert.ok(tempo(90), "the heel is the low end");
+  move(0, 4095);
+  assert.ok(tempo(140), "the toe the high end");
+  move(0, 2000);
+  assert.ok(tempo(115), "every BPM in between");
+  move(1, 0);
+  assert.ok(tempo(60), "pedal 2 on Tempo in this bank");
+  move(1, 4095);
+  assert.ok(tempo(200), "200 BPM");
+  assert.deepEqual(seen.splice(0).filter((m) => / b[0-9a-f] /.test(m)), [], "no CC goes out");
+
+  sim.usbIn([0xb0, 32, 1]);  // bank 1: pedal 1 from 100 to 120, pedal 2 back on its CC
+  sim.run(3000);
+  move(0, 4095);
+  assert.ok(tempo(120), "the bank's range, in BPM");
+  move(0, 0);
+  assert.ok(tempo(100), "100 BPM");
+  seen.splice(0);
+  move(1, 2000);
+  assert.ok(seen.some((m) => / b[0-9a-f] /.test(m)), "pedal 2 sends its CC again");
+});

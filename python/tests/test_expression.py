@@ -53,6 +53,19 @@ class BankExpressionTest(unittest.TestCase):
         back = unpacker.unpack_bank_expression_settings(packed)
         self.assertEqual(list(back.loc[3, ["Exp1_CC", "Exp2_CC"]]), ["Speed", "Speed"])
 
+    def test_tempo(self):
+        """Tempo (firmware 1.60): its range in BPM, stored as (BPM - 30) / 2."""
+        df = unpacker.unpack_bank_expression_settings(packer.pack_config(self.sections))
+        df.loc[3, ["Exp1_CC", "Exp1_Min", "Exp1_Max"]] = ["tempo", "90", "141"]
+        df.loc[3, ["Exp2_CC", "Exp2_Min", "Exp2_Max"]] = ["7", "90", "141"]
+        packed = packer.pack_config({**self.sections, packer.BANK_EXPRESSION_SECTION: df})
+        self.assertEqual(self.region(packed, 3)[0::2], [0x87, 7])
+        base = layout.BANK_EXP_RANGE_OFFSET + 3 * layout.BANK_EXP_RANGE_STRIDE
+        self.assertEqual(list(packed[base:base + 4]), [30, 56, 90, 127])  # 141 rounds up to 142
+        back = unpacker.unpack_bank_expression_settings(packed)
+        self.assertEqual(list(back.loc[3, ["Exp1_CC", "Exp1_Min", "Exp1_Max", "Exp2_Min", "Exp2_Max"]]),
+                         ["Tempo", "90", "142", "90", "127"])
+
     def test_scroll(self):
         df = unpacker.unpack_bank_expression_settings(packer.pack_config(self.sections))
         df.loc[3, "Exp1_CC"] = "wheel"
@@ -286,11 +299,25 @@ class ExpressionOutputTest(unittest.TestCase):
 
     def test_every_kind_round_trips(self):
         for name, code in (("CC", 0), ("PitchBend", 1), ("CC14", 2), ("Speed", 3), ("Wheel", 4),
-                           ("Arrows", 5), ("Switches", 6)):
+                           ("Arrows", 5), ("Switches", 6), ("Tempo", 7)):
             packed = self.with_outputs(name, "CC")
             self.assertEqual(self.output_bytes(packed), [code, 0])
             exp = unpacker.unpack_config(packed)[4]
             self.assertEqual(list(exp["Output"]), [name, "CC"])
+
+    def test_tempo_range_in_bpm(self):
+        """On Tempo Out_Min and Out_Max are BPM, 30 to 284 (firmware 1.60)."""
+        from lib.configPacker import empty_expression_settings
+        df = empty_expression_settings()
+        df.loc[0, ["Output", "Out_Min", "Out_Max"]] = ["Tempo", "60", "180"]
+        df.loc[1, ["Output", "Out_Min", "Out_Max"]] = ["Tempo", "10", "400"]
+        packed = packer.pack_config({**self.sections, packer.EXPRESSION_SECTION: df})
+        for i, want in ((0, [15, 75]), (1, [0, 127])):
+            base = layout.EXP_OFFSET + i * layout.EXP_STRIDE
+            self.assertEqual(list(packed[base + 11:base + 13]), want)
+        exp = unpacker.unpack_config(packed)[4]
+        self.assertEqual(list(exp["Out_Min"]), ["60", "30"])
+        self.assertEqual(list(exp["Out_Max"]), ["180", "284"])
 
     def test_spellings(self):
         for text, code in (("pitchbend", 1), ("PB", 1), ("Pitch Bend", 1), ("cc14", 2),

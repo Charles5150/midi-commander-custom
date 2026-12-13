@@ -154,6 +154,10 @@ bool tempo_keeping_time(void){
 	return clock_running || (HAL_GetTick() - last) <= EXT_TIMEOUT_MS;
 }
 
+void tempo_show(void){
+	display_update = true;
+}
+
 bool tempo_take_display_update(void){
 	bool u = display_update;
 	display_update = false;

@@ -1715,10 +1715,10 @@ class MidiCommanderGUI(ctk.CTk):
             "Each bank's name, and where the expression pedals send while it is selected.",
             "Pedal CC and channel: Default keeps the pedal's own (Expression and Global tabs), "
             "a number replaces it in this bank, Off silences the pedal here while its toe and "
-            "heel switches keep working, Speed makes it set how fast the LFOs and Seqs go, and Wheel and "
-            "Arrows make it scroll on the computer. Min "
-            "and Max, the values sent at the heel and at the toe, are left empty to keep the "
-            "pedal's own range. After a bank change the pedal sends to the new target as soon as "
+            "heel switches keep working, Speed makes it set how fast the LFOs and Seqs go, Tempo "
+            "makes it set the tempo, and Wheel and Arrows make it scroll on the computer. Min "
+            "and Max, the values sent at the heel and at the toe (in BPM on Tempo), are left empty to "
+            "keep the pedal's own range. After a bank change the pedal sends to the new target as soon as "
             "it moves.",
         ).pack(anchor="w", padx=10, pady=(10, 6))
         Help(
@@ -2737,11 +2737,11 @@ class MidiCommanderGUI(ctk.CTk):
                 for col, field in enumerate(BANK_EXP_COLUMNS[1:], start=4):
                     kind = field.split("_")[1]
                     if kind == "CC":
-                        w = Combo(self.bank_scroll, ["Default", "Off", "Speed", "Wheel", "Arrows"], clean(e.get(field)) or "Default", width=100)
+                        w = Combo(self.bank_scroll, ["Default", "Off", "Speed", "Tempo", "Wheel", "Arrows"], clean(e.get(field)) or "Default", width=100)
                     elif kind == "Channel":
                         w = Option(self.bank_scroll, ["Default"] + CHANNELS, clean(e.get(field)) or "Default", width=100)
                     else:  # output range, empty keeps the pedal's own
-                        w = IntEntry(self.bank_scroll, 0, 127, e.get(field), width=50)
+                        w = IntEntry(self.bank_scroll, 0, 284, e.get(field), width=50)  # BPM on Tempo
                     w.grid(row=row, column=col, padx=(16 if kind == "CC" else 5, 5), pady=2)
                     widgets[field] = w
                 self.bank_exp_widgets[self.df_bank_exp.index[row - 1]] = widgets
@@ -3507,10 +3507,10 @@ class MidiCommanderGUI(ctk.CTk):
             out = ctk.CTkFrame(box, fg_color="transparent")
             out.pack(fill="x", padx=8, pady=(0, 8))
             ctk.CTkLabel(out, text="Sends from").pack(side="left")
-            w["out_min"] = IntEntry(out, 0, 127, clean(r.get("Out_Min")) or "0", width=55)
+            w["out_min"] = IntEntry(out, 0, 284, clean(r.get("Out_Min")) or "0", width=55)
             w["out_min"].pack(side="left", padx=(6, 2))
             ctk.CTkLabel(out, text="at the heel to").pack(side="left", padx=(6, 2))
-            w["out_max"] = IntEntry(out, 0, 127, clean(r.get("Out_Max")) or "127", width=55)
+            w["out_max"] = IntEntry(out, 0, 284, clean(r.get("Out_Max")) or "127", width=55)
             w["out_max"].pack(side="left", padx=(6, 2))
             ctk.CTkLabel(out, text="at the toe, as").pack(side="left", padx=(6, 2))
             w["output"] = Option(out, EXP_OUTPUT_CHOICES,
@@ -3586,6 +3586,9 @@ class MidiCommanderGUI(ctk.CTk):
             "Speed sends nothing: the pedal sets how fast every LFO and Seq goes, the heel slowest "
             "(4/1) and the toe fastest (1/16T), each note division taking an equal share of 0-127, "
             "so 37 to 127 sweeps from 1/2 up. Moving it off Speed gives each its own speed back.\n"
+            "Tempo sends nothing either: the pedal sets the tempo, and the range is in BPM, 30 to 284, "
+            "so 90 to 140 goes from 90 BPM at the heel to 140 at the toe, every BPM in between. The "
+            "clock, Tap Out and the LFOs follow it; a clock coming in wins over it.\n"
             "Wheel and Arrows send no MIDI either: the pedal scrolls on the computer, for lyrics, a "
             "score or a teleprompter, as a mouse wheel or by tapping the Down arrow key. At the heel "
             "it stands still, and it goes faster the further the pedal goes, up to 20 steps a second "
@@ -4690,7 +4693,7 @@ class MidiCommanderGUI(ctk.CTk):
             text = text.strip()
             if text.lower() in ("", "default"):
                 return ""
-            for word in ("Off", "Speed", "Wheel", "Arrows"):
+            for word in ("Off", "Speed", "Tempo", "Wheel", "Arrows"):
                 if text.lower() == word.lower():
                     return word
             try:

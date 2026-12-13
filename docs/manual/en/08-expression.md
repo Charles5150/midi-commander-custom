@@ -148,7 +148,35 @@ In the demo's bank 6, pedal 1 sets the speed of TREM and of the arpeggio held on
 
 <details><summary>Under the hood</summary>
 
-Stored in byte 15 of each pedal's record, 0 for CC, 1 for Pitch Bend, 2 for 14-bit CC, 3 for Speed, 4 for Wheel, 5 for Arrows, 6 for Switches, 0x10 plus n for SysEx message n and 0x20 plus the number of zones for Zones, where older tools wrote a zero.
+Stored in byte 15 of each pedal's record, 0 for CC, 1 for Pitch Bend, 2 for 14-bit CC, 3 for Speed, 4 for Wheel, 5 for Arrows, 6 for Switches, 7 for [Tempo](#the-tempo-under-your-foot), 0x10 plus n for SysEx message n and 0x20 plus the number of zones for Zones, where older tools wrote a zero.
+
+</details>
+
+## The tempo under your foot
+
+A pedal can send no MIDI and set the tempo instead: heel to toe goes from one BPM to another, for a ritardando at the end of a song, an accelerando, or a tempo found by ear without tapping. The clock, [Tap Out](07-tempo.md#tapping-a-devices-tempo), the LFOs and the sequences follow it, as they follow a tap.
+
+Put it there in either of two ways:
+
+- **Sends** `Tempo` in the Expression tab (`Output`), for good;
+- `Tempo` as the pedal's CC in a bank, in the Banks tab (`Exp1_CC` or `Exp2_CC` in [BankExpression_Settings](#bankexpression_settings)), for that bank: a song that slows down at the end.
+
+How it behaves:
+
+- The output range is in BPM: `Out_Min` is the tempo at the heel and `Out_Max` at the toe, 30 to 284, and the pedal goes through every BPM in between. 90 and 140 go from 90 BPM at the heel to 140 at the toe. The range takes even BPMs; an odd one is rounded up.
+- A bank's range is in BPM too where the pedal is on Tempo there: when the bank says `Tempo`, or keeps a pedal that sends `Tempo`. So one pedal can sweep 60 to 90 BPM in a ballad's bank and 120 to 180 in a fast one's.
+- It sets the tempo only when it moves, and only by a whole BPM: a pedal standing still leaves a tempo you tapped or nudged with BPM+ alone, until the foot moves it again.
+- The display shows the new tempo for a moment, `112 BPM`, as BPM+ does.
+- While `Clock_Follow` is following the host's clock, the host's tempo wins.
+- Leaving Tempo, by a bank change, leaves the tempo where the pedal put it.
+- Curve, Invert, the toe and heel switches and auto-engage work as before. Takeover does not: the tempo always jumps to the pedal.
+- No [`Exp` command](06-commands.md#changing-an-expression-pedals-target) puts a pedal on Tempo: a command has no room for a range of its own in BPM. A bank does.
+
+*Firmware 1.60 or later. Older firmware sends the pedal's own CC instead.*
+
+<details><summary>Under the hood</summary>
+
+Byte 15 of the pedal's record is 7; in a bank, the pedal's CC byte is 0x87. A range end of a pedal on Tempo is stored as (BPM − 30) / 2, 0–127, so 0–127 covers 30 to 284 BPM, and the firmware takes the BPM from the 14-bit position. The CSV and both configurators write and read it in BPM.
 
 </details>
 
@@ -384,10 +412,10 @@ Optional; two rows, `Pedal` 1 and 2.
 | `Toe_Level` | 1–127 | Value the pedal must reach for that. Default 120. |
 | `Heel_Button` | None or 1–4, A–D | Button tapped when the pedal returns to the heel. |
 | `Heel_Level` | 0–127 | Value it must fall to for that. Default 7. |
-| `Out_Min`, `Out_Max` | 0–127 | Values sent at the heel and at the toe. Defaults 0 and 127. |
+| `Out_Min`, `Out_Max` | 0–127 | Values sent at the heel and at the toe. Defaults 0 and 127. With `Output` Tempo, the [tempo](#the-tempo-under-your-foot) at each, 30–284 BPM. |
 | `Auto_Button` | None or 1–4, A–D | Button switched on as the pedal leaves the heel and off after resting there (auto-engage). |
 | `Auto_Off_ms` | 10–2540 | How long the pedal must rest at the heel before that button goes off. Default 500. |
-| `Output` | CC, PitchBend, CC14, Speed, Wheel, Arrows, Switches, Zones or SysEx 0–15 | What the pedal sends: its CC with 7 bits, Pitch Bend, a 14-bit CC pair, [a stored SysEx message](#a-sysex-parameter) with its value in it, nothing but the [speed of the LFOs and sequences](#speed-of-the-lfos-and-sequences), or [scrolling on the computer](#scrolling-on-the-computer); Switches for a [box of switches](#a-box-of-switches-on-the-jack) in the jack; Zones to [tap a button in each zone](#zones-a-stepped-pedal). Default CC. |
+| `Output` | CC, PitchBend, CC14, Speed, Tempo, Wheel, Arrows, Switches, Zones or SysEx 0–15 | What the pedal sends: its CC with 7 bits, Pitch Bend, a 14-bit CC pair, [a stored SysEx message](#a-sysex-parameter) with its value in it, nothing but the [speed of the LFOs and sequences](#speed-of-the-lfos-and-sequences) or [the tempo](#the-tempo-under-your-foot) (firmware 1.60), or [scrolling on the computer](#scrolling-on-the-computer); Switches for a [box of switches](#a-box-of-switches-on-the-jack) in the jack; Zones to [tap a button in each zone](#zones-a-stepped-pedal). Default CC. |
 | `Send_On_Bank` | Y / N | Send the pedal's position as a bank is entered, after its enter commands. Default N. Firmware 0.87. |
 | `Takeover` | Jump, CatchUp or Scaled | What the pedal does with a CC left at another value than the foot's: jump to the foot, wait for the foot to reach it, or go on from it. Default Jump. Firmware 1.18. |
 | `Display` | Off, Number, Bar or Bar+Label | Pedal readout. Bar+Label adds the assigning button’s label to the bar. Default Off. |
@@ -400,9 +428,9 @@ Optional; one row per `Bank_Number` (0–31), rows may be missing or in any orde
 
 | Column | Values | Meaning |
 |---|---|---|
-| `Exp1_CC`, `Exp2_CC` | empty, 0–127, Off, Speed, Wheel or Arrows | CC the pedal sends while this bank is selected. Empty keeps `Exp1_CC` / `Exp2_CC` from `Global_Settings`; Off silences the pedal in this bank; Speed makes it set the [speed of the LFOs and sequences](#speed-of-the-lfos-and-sequences), stored as 0x82 (firmware 0.70); Wheel and Arrows make it [scroll on the computer](#scrolling-on-the-computer), 0x84 and 0x85 (firmware 0.95). |
+| `Exp1_CC`, `Exp2_CC` | empty, 0–127, Off, Speed, Tempo, Wheel or Arrows | CC the pedal sends while this bank is selected. Empty keeps `Exp1_CC` / `Exp2_CC` from `Global_Settings`; Off silences the pedal in this bank; Speed makes it set the [speed of the LFOs and sequences](#speed-of-the-lfos-and-sequences), stored as 0x82 (firmware 0.70); Tempo makes it set [the tempo](#the-tempo-under-your-foot), 0x87 (firmware 1.60), with Min and Max in BPM; Wheel and Arrows make it [scroll on the computer](#scrolling-on-the-computer), 0x84 and 0x85 (firmware 0.95). |
 | `Exp1_Channel`, `Exp2_Channel` | empty or 1–16 | Channel for that pedal in this bank. Empty keeps the pedal's `Channel` from `Expression_Settings`. |
-| `Exp1_Min`, `Exp1_Max`, `Exp2_Min`, `Exp2_Max` | empty or 0–127 | Values the pedal sends at the heel and at the toe in this bank. Empty keeps its `Out_Min` / `Out_Max` from `Expression_Settings`; each end is taken on its own. Firmware 0.33 or later. |
+| `Exp1_Min`, `Exp1_Max`, `Exp2_Min`, `Exp2_Max` | empty or 0–127 | Values the pedal sends at the heel and at the toe in this bank. Empty keeps its `Out_Min` / `Out_Max` from `Expression_Settings`; each end is taken on its own. Firmware 0.33 or later. Where the pedal is on [Tempo](#the-tempo-under-your-foot) in this bank, BPM, 30–284. |
 
 ---
 

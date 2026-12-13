@@ -52,6 +52,7 @@ Cada canción tiene su tempo. Pon un comando `Tap` con **Action** `Set` en los [
 - Todos muestran el nuevo tempo en la pantalla, y el reloj en marcha y el LED del tap lo siguen al instante.
 - Mientras `Clock_Follow` sigue el reloj del ordenador, manda el tempo del ordenador.
 - Estos botones no parpadean con el pulso.
+- Un pedal de expresión puede marcar el tempo con el pie, del talón a la punta entre dos BPM: mira [El tempo bajo el pie](08-expression.md#el-tempo-bajo-el-pie).
 
 En la demo, el banco 6 tiene BPM+ y BPM- en C y D, y mantener SYNC fija 120 BPM.
 

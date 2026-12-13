@@ -52,12 +52,14 @@ MIDI_MAP_OUT_TYPES = {**MIDI_MAP_TYPES, MIDI_MAP_RUN: 0x01, MIDI_MAP_NOTHING: 0x
 EXP_CURVES = {"LINEAR": 0, "LOG": 1, "EXP": 2}
 # What a pedal sends: a 7-bit CC, Pitch Bend, or a 14-bit CC pair (MSB on the
 # CC, LSB on CC + 32)
-EXP_OUTPUTS = {"CC": 0, "PITCHBEND": 1, "CC14": 2, "SPEED": 3, "WHEEL": 4, "ARROWS": 5, "SWITCHES": 6}
+EXP_OUTPUTS = {"CC": 0, "PITCHBEND": 1, "CC14": 2, "SPEED": 3, "WHEEL": 4, "ARROWS": 5, "SWITCHES": 6,
+               "TEMPO": 7}
 EXP_OUT_SWITCHES = 6
+EXP_OUT_TEMPO = 7  # the tempo, Out_Min and Out_Max in BPM (firmware 1.60)
 EXP_OUT_SYSEX = 0x10   # + the stored SysEx string (firmware 1.30)
 EXP_OUT_ZONES = 0x20   # + the number of zones, 2-8 (firmware 1.31)
 EXP_ZONES_MAX = 8
-EXP_OUTPUT_CHOICES = (["CC", "PitchBend", "CC14", "Speed", "Wheel", "Arrows", "Switches", "Zones"]
+EXP_OUTPUT_CHOICES = (["CC", "PitchBend", "CC14", "Speed", "Wheel", "Arrows", "Switches", "Zones", "Tempo"]
                       + [f"SysEx {i}" for i in range(16)])
 # How a pedal takes over a CC left at another value (firmware 1.18)
 EXP_TAKEOVERS = {"JUMP": 0, "CATCHUP": 1, "SCALED": 2}
@@ -886,7 +888,10 @@ def pack_expression_settings(df) -> bytes:
             output = EXP_OUTPUTS[out_text]
         else:
             raise ValueError(f"Expression pedal {i + 1}: Output must be CC, PitchBend, CC14, Speed, Wheel, Arrows, "
-                             f"Switches, Zones or SysEx 0-15, not {get('Output')!r}")
+                             f"Switches, Zones, Tempo or SysEx 0-15, not {get('Output')!r}")
+        if output == EXP_OUT_TEMPO:  # the range in BPM
+            out_min = cbp.tempo_range_byte(_to_int(get("Out_Min"), cbp.TEMPO_EXP_MIN))
+            out_max = cbp.tempo_range_byte(_to_int(get("Out_Max"), cbp.TEMPO_EXP_MAX))
         if output == EXP_OUT_SWITCHES:
             box = []
             for col in BOX_COLUMNS:
@@ -962,7 +967,7 @@ def _cell(value) -> str:
 
 def bank_exp_cc_byte(value) -> int:
     """CSV cell -> stored byte: empty/Default 0xFF, Off 0x80, Speed 0x82, Wheel 0x84,
-    Arrows 0x85, otherwise a CC 0-127."""
+    Arrows 0x85, Tempo 0x87, otherwise a CC 0-127."""
     text = _cell(value)
     if text == "":
         return 0xFF
@@ -974,6 +979,8 @@ def bank_exp_cc_byte(value) -> int:
         return cbp.EXP_TARGET_WHEEL
     if text.lower() == "arrows":
         return cbp.EXP_TARGET_ARROWS
+    if text.lower() == "tempo":
+        return cbp.EXP_TARGET_TEMPO
     try:
         return max(0, min(127, int(float(text))))
     except ValueError:
@@ -990,10 +997,13 @@ def bank_exp_channel_byte(value) -> int:
     return channel if 1 <= channel <= 16 else 0xFF
 
 
-def bank_exp_range_byte(value) -> int:
-    """CSV cell -> stored byte: empty/Default 0xFF, otherwise a value 0-127."""
+def bank_exp_range_byte(value, tempo=False) -> int:
+    """CSV cell -> stored byte: empty/Default 0xFF, otherwise a value 0-127,
+    or a BPM when the bank puts the pedal on Tempo."""
     text = _cell(value)
     try:
+        if tempo:
+            return cbp.tempo_range_byte(int(float(text)))
         return max(0, min(127, int(float(text))))
     except ValueError:
         return 0xFF
@@ -1012,15 +1022,29 @@ def _bank_rows(df):
             yield bank, row
 
 
-def pack_bank_expression_range(df) -> bytes:
-    """Four bytes per bank: pedal 1 lowest, highest, pedal 2 lowest, highest (0xFF = the pedal's own)."""
+def expression_tempo(df) -> list:
+    """Whether each pedal's own Output is Tempo."""
+    tempo = [False, False]
+    if df is not None:
+        for _, row in df.iterrows():
+            pedal = _pedal(row)
+            if pedal in ("1", "2"):
+                tempo[int(pedal) - 1] = str(row.get("Output", "")).strip().upper() == "TEMPO"
+    return tempo
+
+
+def pack_bank_expression_range(df, own_tempo=(False, False)) -> bytes:
+    """Four bytes per bank: pedal 1 lowest, highest, pedal 2 lowest, highest (0xFF = the pedal's own).
+    In BPM where the pedal is on Tempo there: the bank says Tempo, or keeps a pedal whose own
+    Output (``own_tempo``) is Tempo."""
     out = bytearray(b"\xff" * (NUM_BANKS * 4))
     for bank, row in _bank_rows(df):
         base = bank * 4
-        out[base] = bank_exp_range_byte(row.get("Exp1_Min"))
-        out[base + 1] = bank_exp_range_byte(row.get("Exp1_Max"))
-        out[base + 2] = bank_exp_range_byte(row.get("Exp2_Min"))
-        out[base + 3] = bank_exp_range_byte(row.get("Exp2_Max"))
+        for k, pedal in enumerate(("Exp1", "Exp2")):
+            target = bank_exp_cc_byte(row.get(f"{pedal}_CC"))
+            tempo = target == cbp.EXP_TARGET_TEMPO or (target == 0xFF and own_tempo[k])
+            out[base + 2 * k] = bank_exp_range_byte(row.get(f"{pedal}_Min"), tempo)
+            out[base + 2 * k + 1] = bank_exp_range_byte(row.get(f"{pedal}_Max"), tempo)
     return bytes(out)
 
 
@@ -1203,7 +1227,8 @@ def pack_config(sections: dict, has_double=None) -> bytes:
 
     out += list(pack_setlist(sections.get(SETLIST_SECTION)))
     out += list(pack_bank_expression(sections.get(BANK_EXPRESSION_SECTION)))
-    out += list(pack_bank_expression_range(sections.get(BANK_EXPRESSION_SECTION)))
+    out += list(pack_bank_expression_range(sections.get(BANK_EXPRESSION_SECTION),
+                                           expression_tempo(sections.get(EXPRESSION_SECTION))))
     out += list(cbp.pack_cycle_labels(cycle_labels))
     out += list(pack_combos(sections.get(COMBO_SECTION)))
 

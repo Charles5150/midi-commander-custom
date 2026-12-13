@@ -28,6 +28,11 @@ export function settingsOf(get) {
   const curve = ["Linear", "Log", "Exp"].find((c) => c.toLowerCase() === String(get("Curve") || "").trim().toLowerCase()) || "Linear";
   const invert = /^y/i.test(String(get("Invert") || "").trim());
   let outMin = int(get("Out_Min"), 0), outMax = int(get("Out_Max"), 127);
+  // On Tempo the range is in BPM, 30 + 2 x the stored value (tempo_range_byte)
+  if (/^tempo$/i.test(String(get("Output") || "").trim())) {
+    const byte = (bpm) => Math.floor((Math.max(30, Math.min(284, bpm)) - 29) / 2);
+    outMin = byte(outMin); outMax = byte(outMax);
+  }
   if (outMin < 0 || outMin > 127) outMin = 0;
   if (outMax < 0 || outMax > 127) outMax = 127;
   if (outMin === 0 && outMax === 0) outMax = 127;

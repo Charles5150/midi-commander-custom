@@ -102,7 +102,9 @@ void tempo_tapout_start(uint8_t channel, uint8_t cc, uint8_t value, uint8_t coun
 void tempo_tapout_stop(uint8_t channel, uint8_t cc);
 void tempo_tapout_stop_all(void);
 
-// True once each time the display should show a changed external tempo.
+// True once each time the display should show a changed external tempo, or
+// one tempo_show asked for (an expression pedal moving it).
+void tempo_show(void);
 bool tempo_take_display_update(void);
 
 #endif /* INC_TEMPO_H_ */

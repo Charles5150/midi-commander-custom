@@ -53,7 +53,7 @@ extern uint8_t *pCombos;		// Two switch combinations, COMBO_STRIDE bytes each
  *   [11]   lowest value sent (0-127)          [12] highest value sent
  *   [13]   auto-engage button + 1 (0 none)    [14] auto-engage rest, 10 ms units
  *   [15]   what it sends: EXP_OUT_CC, EXP_OUT_PITCHBEND, EXP_OUT_CC14, EXP_OUT_SPEED,
- *          EXP_OUT_WHEEL, EXP_OUT_ARROWS or EXP_OUT_SWITCHES, or EXP_OUT_SYSEX
+ *          EXP_OUT_WHEEL, EXP_OUT_ARROWS, EXP_OUT_SWITCHES or EXP_OUT_TEMPO, or EXP_OUT_SYSEX
  *          plus the number of the stored SysEx string it sends (1.30), or
  *          EXP_OUT_ZONES plus the number of zones, 2-8 (1.31)
  *   Blank flash (0xFF) means "not set" everywhere. The tools used to write
@@ -80,6 +80,7 @@ extern uint8_t *pCombos;		// Two switch combinations, COMBO_STRIDE bytes each
 #define EXP_OUT_WHEEL			(4)	// no MIDI: a mouse wheel turning as fast as the pedal says
 #define EXP_OUT_ARROWS			(5)	// no MIDI: the Down (or Up) arrow key, repeated as fast
 #define EXP_OUT_SWITCHES		(6)	// no MIDI: a box of up to three switches on the jack (1.10)
+#define EXP_OUT_TEMPO			(7)	// no MIDI: the tempo, the range read as BPM (1.60)
 #define EXP_OUT_SYSEX			(0x10)	// + 0-15: that stored SysEx string, the value in it (1.30)
 #define EXP_OUT_ZONES			(0x20)	// + 2-8: the travel cut into zones, each tapping a switch (1.31)
 #define EXP_BOX_SWITCHES		(3)
@@ -248,7 +249,8 @@ extern uint8_t *pCombos;		// Two switch combinations, COMBO_STRIDE bytes each
  * Expression pedals per bank: [pedal 1 CC, pedal 1 channel, pedal 2 CC, pedal 2
  * channel]. CC 0-127 replaces the pedal's CC in that bank, EXP_TARGET_OFF
  * silences it there, EXP_TARGET_SPEED makes it set the speed of the LFOs
- * and sequences, and EXP_TARGET_WHEEL and EXP_TARGET_ARROWS make it scroll;
+ * and sequences, EXP_TARGET_TEMPO the tempo (1.60), and EXP_TARGET_WHEEL and
+ * EXP_TARGET_ARROWS make it scroll;
  * channel 1-16 replaces its channel. Erased flash (0xFF),
  * which is all a configuration written before 0.28 holds here, keeps the
  * pedal's own settings.

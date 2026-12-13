@@ -96,6 +96,8 @@ from lib.cmdBinaryPacker import (
     EXP_TARGET_WHEEL,
     EXP_TARGET_ARROWS,
     EXP_TARGET_LOOP,
+    EXP_TARGET_TEMPO,
+    tempo_range_bpm,
     CYCLE_LABEL_COUNT,
     CYCLE_LABEL_LEN,
     PC_FORCE,
@@ -124,7 +126,9 @@ from lib.cmdBinaryPacker import (
 )
 
 EXP_CURVE_NAMES = {0: "Linear", 1: "Log", 2: "Exp"}
-EXP_OUTPUT_NAMES = {0: "CC", 1: "PitchBend", 2: "CC14", 3: "Speed", 4: "Wheel", 5: "Arrows", 6: "Switches"}
+EXP_OUTPUT_NAMES = {0: "CC", 1: "PitchBend", 2: "CC14", 3: "Speed", 4: "Wheel", 5: "Arrows", 6: "Switches",
+                    7: "Tempo"}
+EXP_OUT_TEMPO = 7
 EXP_TAKEOVER_NAMES = {0: "Jump", 1: "CatchUp", 2: "Scaled"}
 EXP_DISPLAY_NAMES = {0: "Off", 1: "Number", 2: "Bar", 3: "Bar+Label"}
 EXP_OUT_SWITCHES = 6
@@ -734,13 +738,22 @@ def unpack_bank_expression_settings(data: bytes) -> pd.DataFrame:
             return "Wheel"
         if b == EXP_TARGET_ARROWS:
             return "Arrows"
+        if b == EXP_TARGET_TEMPO:
+            return "Tempo"
         return str(b) if b <= 127 else ""
 
     def channel_text(b):
         return str(b) if 1 <= b <= 16 else ""
 
-    def range_text(b):
-        return str(b) if b <= 127 else ""
+    # On Tempo, as the bank says or the pedal's own Output, the range is in BPM
+    own_tempo = [len(data) > EXP_OFFSET + i * EXP_STRIDE + 15 and data[EXP_OFFSET + i * EXP_STRIDE + 15] == EXP_OUT_TEMPO
+                 for i in range(2)]
+
+    def range_text(b, cc, pedal):
+        if b > 127:
+            return ""
+        tempo = cc == EXP_TARGET_TEMPO or (cc == 0xFF and own_tempo[pedal])
+        return str(tempo_range_bpm(b) if tempo else b)
 
     def chunk_at(offset, stride):
         chunk = bytes(data[offset : offset + stride])
@@ -754,12 +767,12 @@ def unpack_bank_expression_settings(data: bytes) -> pd.DataFrame:
             "Bank_Number": str(bank),
             "Exp1_CC": cc_text(chunk[0]),
             "Exp1_Channel": channel_text(chunk[1]),
-            "Exp1_Min": range_text(rng[0]),
-            "Exp1_Max": range_text(rng[1]),
+            "Exp1_Min": range_text(rng[0], chunk[0], 0),
+            "Exp1_Max": range_text(rng[1], chunk[0], 0),
             "Exp2_CC": cc_text(chunk[2]),
             "Exp2_Channel": channel_text(chunk[3]),
-            "Exp2_Min": range_text(rng[2]),
-            "Exp2_Max": range_text(rng[3]),
+            "Exp2_Min": range_text(rng[2], chunk[2], 1),
+            "Exp2_Max": range_text(rng[3], chunk[2], 1),
         })
     return pd.DataFrame(rows, columns=["Bank_Number", "Exp1_CC", "Exp1_Channel", "Exp1_Min", "Exp1_Max",
                                        "Exp2_CC", "Exp2_Channel", "Exp2_Min", "Exp2_Max"])
@@ -809,6 +822,8 @@ def unpack_expression_settings(data: bytes) -> pd.DataFrame:
                 middle = " ".join(str(v) for v in vals)
         if output is None:
             output = f"SysEx {p[15] & 0x0F}" if p[15] & 0xF0 == EXP_OUT_SYSEX else EXP_OUTPUT_NAMES.get(p[15], "CC")
+        if p[15] == EXP_OUT_TEMPO:  # the range in BPM
+            out_min, out_max = tempo_range_bpm(out_min), tempo_range_bpm(out_max)
         rows.append(
             {
                 "Pedal": str(i + 1),

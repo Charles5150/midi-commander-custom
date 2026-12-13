@@ -148,7 +148,35 @@ En el banco 6 de la demo, el pedal 1 marca la velocidad de TREM y del arpegio qu
 
 <details><summary>Por dentro</summary>
 
-Se guarda en el byte 15 del registro de cada pedal: 0 para CC, 1 para Pitch Bend, 2 para CC de 14 bits, 3 para Speed, 4 para Wheel, 5 para Arrows, 6 para Switches, 0x10 más n para el mensaje SysEx n y 0x20 más el número de zonas para Zones, donde las herramientas antiguas escribían un cero.
+Se guarda en el byte 15 del registro de cada pedal: 0 para CC, 1 para Pitch Bend, 2 para CC de 14 bits, 3 para Speed, 4 para Wheel, 5 para Arrows, 6 para Switches, 7 para [Tempo](#el-tempo-bajo-el-pie), 0x10 más n para el mensaje SysEx n y 0x20 más el número de zonas para Zones, donde las herramientas antiguas escribían un cero.
+
+</details>
+
+## El tempo bajo el pie
+
+Un pedal puede no enviar MIDI y marcar el tempo: del talón a la punta va de un BPM a otro, para un ritardando al final de un tema, un accelerando, o un tempo encontrado de oído sin marcarlo con tap. El reloj, el [Tap Out](07-tempo.md#marcar-el-tempo-de-un-aparato), los LFO y las secuencias lo siguen, como siguen un tap.
+
+Se pone de una de estas dos maneras:
+
+- **Sends** `Tempo` en la pestaña Expression (`Output`), para siempre;
+- `Tempo` como CC del pedal en un banco, en la pestaña Banks (`Exp1_CC` o `Exp2_CC` en [BankExpression_Settings](#bankexpression_settings)), para ese banco: un tema que frena al final.
+
+Cómo se comporta:
+
+- El rango de salida va en BPM: `Out_Min` es el tempo en el talón y `Out_Max` en la punta, de 30 a 284, y el pedal pasa por todos los BPM intermedios. 90 y 140 van de 90 BPM en el talón a 140 en la punta. El rango toma BPM pares; uno impar se redondea hacia arriba.
+- El rango de un banco también va en BPM donde el pedal está en Tempo: cuando el banco dice `Tempo`, o deja un pedal que envía `Tempo`. Así un mismo pedal puede ir de 60 a 90 BPM en el banco de una balada y de 120 a 180 en el de un tema rápido.
+- Solo marca el tempo cuando se mueve, y solo de BPM en BPM: un pedal quieto respeta el tempo que hayas marcado con tap o retocado con BPM+, hasta que el pie lo vuelva a mover.
+- La pantalla muestra el tempo nuevo un momento, `112 BPM`, como BPM+.
+- Mientras `Clock_Follow` sigue el reloj del ordenador, manda el tempo del ordenador.
+- Al salir de Tempo, con un cambio de banco, el tempo se queda donde lo dejó el pedal.
+- Curve, Invert, los pulsadores de punta y talón y el auto-engage funcionan como siempre. El Takeover no: el tempo siempre salta al pedal.
+- Ningún [comando `Exp`](06-commands.md#cambiar-el-destino-de-un-pedal-de-expresión) pone un pedal en Tempo: un comando no tiene sitio para un rango propio en BPM. Un banco sí.
+
+*Firmware 1.60 o posterior. Un firmware anterior envía el CC propio del pedal.*
+
+<details><summary>Por dentro</summary>
+
+El byte 15 del registro del pedal es 7; en un banco, el byte del CC del pedal es 0x87. Un extremo del rango de un pedal en Tempo se guarda como (BPM − 30) / 2, 0–127, así que 0–127 cubre de 30 a 284 BPM, y el firmware saca el BPM de la posición de 14 bits. El CSV y los dos configuradores lo escriben y lo leen en BPM.
 
 </details>
 
@@ -384,10 +412,10 @@ Opcional; dos filas, `Pedal` 1 y 2.
 | `Toe_Level` | 1–127 | Valor que tiene que alcanzar el pedal para eso. Por defecto 120. |
 | `Heel_Button` | None o 1–4, A–D | Botón que se pulsa cuando el pedal vuelve al talón. |
 | `Heel_Level` | 0–127 | Valor al que tiene que bajar para eso. Por defecto 7. |
-| `Out_Min`, `Out_Max` | 0–127 | Valores que se envían en el talón y en la punta. Por defecto 0 y 127. |
+| `Out_Min`, `Out_Max` | 0–127 | Valores que se envían en el talón y en la punta. Por defecto 0 y 127. Con `Output` Tempo, el [tempo](#el-tempo-bajo-el-pie) en cada uno, 30–284 BPM. |
 | `Auto_Button` | None o 1–4, A–D | Botón que se enciende cuando el pedal sale del talón y se apaga tras quedarse ahí (auto-engage). |
 | `Auto_Off_ms` | 10–2540 | Cuánto tiempo tiene que quedarse el pedal en el talón antes de que se apague ese botón. Por defecto 500. |
-| `Output` | CC, PitchBend, CC14, Speed, Wheel, Arrows, Switches, Zones o SysEx 0–15 | Qué envía el pedal: su CC con 7 bits, Pitch Bend, una pareja de CC de 14 bits, [un mensaje SysEx guardado](#un-parámetro-por-sysex) con su valor dentro, nada más que la [velocidad de los LFO y las secuencias](#velocidad-de-los-lfo-y-las-secuencias), o [scroll en el ordenador](#hacer-scroll-en-el-ordenador); Switches para una [caja de pulsadores](#una-caja-de-pulsadores-en-el-jack) en el jack; Zones para [pulsar un botón en cada zona](#zonas-un-pedal-por-tramos). Por defecto CC. |
+| `Output` | CC, PitchBend, CC14, Speed, Tempo, Wheel, Arrows, Switches, Zones o SysEx 0–15 | Qué envía el pedal: su CC con 7 bits, Pitch Bend, una pareja de CC de 14 bits, [un mensaje SysEx guardado](#un-parámetro-por-sysex) con su valor dentro, nada más que la [velocidad de los LFO y las secuencias](#velocidad-de-los-lfo-y-las-secuencias) o [el tempo](#el-tempo-bajo-el-pie) (firmware 1.60), o [scroll en el ordenador](#hacer-scroll-en-el-ordenador); Switches para una [caja de pulsadores](#una-caja-de-pulsadores-en-el-jack) en el jack; Zones para [pulsar un botón en cada zona](#zonas-un-pedal-por-tramos). Por defecto CC. |
 | `Send_On_Bank` | Y / N | Enviar la posición del pedal al entrar en un banco, después de sus comandos de entrada. Por defecto N. Firmware 0.87. |
 | `Takeover` | Jump, CatchUp o Scaled | Qué hace el pedal con un CC que se dejó en un valor distinto del del pie: saltar al pie, esperar a que el pie llegue a él, o seguir desde él. Por defecto Jump. Firmware 1.18. |
 | `Display` | Off, Number, Bar o Bar+Label | Lectura del pedal. Bar+Label añade a la barra la etiqueta del botón que asignó el destino. Por defecto Off. |
@@ -400,9 +428,9 @@ Opcional; una fila por `Bank_Number` (0–31); pueden faltar filas o venir en cu
 
 | Columna | Valores | Significado |
 |---|---|---|
-| `Exp1_CC`, `Exp2_CC` | vacío, 0–127, Off, Speed, Wheel o Arrows | El CC que envía el pedal mientras este banco está seleccionado. Vacío mantiene `Exp1_CC` / `Exp2_CC` de `Global_Settings`; Off silencia el pedal en este banco; Speed hace que marque la [velocidad de los LFO y las secuencias](#velocidad-de-los-lfo-y-las-secuencias), guardado como 0x82 (firmware 0.70); Wheel y Arrows hacen que haga [scroll en el ordenador](#hacer-scroll-en-el-ordenador), 0x84 y 0x85 (firmware 0.95). |
+| `Exp1_CC`, `Exp2_CC` | vacío, 0–127, Off, Speed, Tempo, Wheel o Arrows | El CC que envía el pedal mientras este banco está seleccionado. Vacío mantiene `Exp1_CC` / `Exp2_CC` de `Global_Settings`; Off silencia el pedal en este banco; Speed hace que marque la [velocidad de los LFO y las secuencias](#velocidad-de-los-lfo-y-las-secuencias), guardado como 0x82 (firmware 0.70); Wheel y Arrows hacen que haga [scroll en el ordenador](#hacer-scroll-en-el-ordenador), 0x84 y 0x85 (firmware 0.95); Tempo hace que marque [el tempo](#el-tempo-bajo-el-pie), 0x87 (firmware 1.60), con Min y Max en BPM. |
 | `Exp1_Channel`, `Exp2_Channel` | vacío o 1–16 | Canal de ese pedal en este banco. Vacío mantiene el `Channel` del pedal de `Expression_Settings`. |
-| `Exp1_Min`, `Exp1_Max`, `Exp2_Min`, `Exp2_Max` | vacío o 0–127 | Valores que envía el pedal en el talón y en la punta en este banco. Vacío mantiene su `Out_Min` / `Out_Max` de `Expression_Settings`; cada extremo se toma por separado. Firmware 0.33 o posterior. |
+| `Exp1_Min`, `Exp1_Max`, `Exp2_Min`, `Exp2_Max` | vacío o 0–127 | Valores que envía el pedal en el talón y en la punta en este banco. Vacío mantiene su `Out_Min` / `Out_Max` de `Expression_Settings`; cada extremo se toma por separado. Firmware 0.33 o posterior. Donde el pedal está en [Tempo](#el-tempo-bajo-el-pie) en este banco, BPM, 30–284. |
 
 ---
 
