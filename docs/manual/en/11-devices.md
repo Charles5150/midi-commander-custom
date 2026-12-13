@@ -564,7 +564,7 @@ Contributed by Johnny Marnell.
 
 ## Templates for programs on the computer
 
-Five templates for the programs that play live from a computer, with the pedal on its USB, one for [Neural DSP's plugins](#neural-dsp-plugins), one for the [Loopy Pro](#loopy-pro) looper, one for the [irio pro](#irio-pro) guitar rig app, and another, [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig), for the transport of nearly any DAW. They lean on what works without learning anything: a Program Change where the program answers one, and its own keyboard shortcuts, which the pedal types as a USB keyboard would. The shortcuts go to the window in front, so keep the program there on stage. What a program has no shortcut for goes out as a CC, to learn once; the expression pedals send CC 11 and CC 1, expression and the modulation wheel, which most instruments answer as they are.
+Templates for the programs that play live from a computer, with the pedal on its USB: four for MainStage, Gig Performer, Cantabile and Ableton Live, one for [Neural DSP's plugins](#neural-dsp-plugins), one for the [Loopy Pro](#loopy-pro) looper, one for the [irio pro](#irio-pro) guitar rig app, another, [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig), for the transport of nearly any DAW, three for the players of songs and backing tracks, [MultiTracks Playback](#multitracks-playback), [Camelot Pro](#camelot-pro) and [AbleSet](#ableset), and one for [Logic Pro's Live Loops](#logic-pro-live-loops). They lean on what works without learning anything: a Program Change where the program answers one, and its own keyboard shortcuts, which the pedal types as a USB keyboard would. The shortcuts go to the window in front, so keep the program there on stage. What a program has no shortcut for goes out as a CC, to learn once; the expression pedals send CC 11 and CC 1, expression and the modulation wheel, which most instruments answer as they are.
 
 In the tables, Ctrl, Shift and Cmd are the keys the pedal holds with the key; the Key command's modifiers are listed in [Keyboard keys](06-commands.md#keyboard-keys).
 
@@ -724,6 +724,99 @@ A setlist keeps the three banks on Bank Up and Bank Down. The scene and preset b
 **The lights** show what the pedal pressed: irio pro sends nothing back that is known, so a scene or a stomp changed on the screen leaves the pedal's light where it was, until the next press.
 
 Tried on the pedal and the simulated pedal: each button's CC on the press and nothing on the release, the scene and preset lit, the stomps and the tuner on and off, and Bank Up going round the three banks. Not yet tried with irio pro itself. Made by `python/make_irio_pro_template.py`; what irio pro does is on [its site](https://iriopro.com/) and [its App Store page](https://apps.apple.com/us/app/id6791682190).
+
+### MultiTracks Playback
+
+**`python/templates/MultiTracks_Playback.csv`**, for Playback, MultiTracks.com's app for backing tracks on iPad, iPhone and Mac. Playback has no MIDI numbers of its own: each control answers what its MIDI Mapping taught it. It takes buttons best as notes, a Note On with a velocity from 1 to 126, and ignores the Note Off, so each button is a note on channel 1 at velocity 100, held while the foot is down.
+
+| Banks | Buttons |
+|---|---|
+| 0, `MTP` | 1 and 2 the song before and after, 3 and 4 the section before and after, A play / pause, B JUMP to the song or section highlighted, C the pad player on and off, D tap tempo: notes 36–43 |
+| 1, `MIX` | 1 back to the start of the song, 2 fade out and in, 3 and 4 the click's and the guide's mute, A–D four stems' mutes: notes 44–51 |
+
+A setlist keeps the two banks on Bank Up and Bank Down. The pedals send CC 11 and CC 7.
+
+**Teaching it.** In Playback, tap **Edit**, then **MIDI Mapping** at the bottom right, tap a control on the screen and press its button on the pedal; Playback shows the channel and the note it heard. The song and section before and after are Playback's **Highlight Previous / Next Song** and **Highlight Previous / Next Song Section**, which only highlight: JUMP, **Select (Jump to)**, goes there, so a song can be lined up while another plays. The transport and the pad player stay mapped across setlists; the click, guide and stem mutes belong to the setlist they were mapped in, so map them again in another. The labels STM1 to STM4 are only a suggestion: rename them after the stems you mute.
+
+**The lights** show the press: Playback sends nothing back that is known, so the buttons light while the foot is down.
+
+Tried on the pedal and the simulated pedal: each button's note on the press and its Note Off on the release, at velocity 100. Not yet tried with Playback itself. Made by `python/make_multitracks_template.py`; what Playback maps is in MultiTracks' [MIDI Mapping Controls Explained](https://helpcenter.multitracks.com/en/articles/8280193-midi-mapping-controls-explained), and what it takes in [MIDI Mapping Troubleshooting](https://helpcenter.multitracks.com/en/articles/8107531-midi-mapping-troubleshooting).
+
+### Camelot Pro
+
+**`python/templates/Camelot_Pro.csv`**, for Camelot Pro, Audio Modeling's live host for Mac, Windows and iPad. Camelot answers a Program Change with a scene of the song playing, and CC 32 with a song of the setlist, once each is switched on; the rest are Camelot's remote functions, each given its CC once.
+
+| Banks | Buttons |
+|---|---|
+| 0, `CAM` | 1 and 2 the scene before and after, 3 and 4 the song before and after, A play / pause, B stop, C tap tempo, D panic: CC 20–27, 127 on the press and 0 on the release |
+| 1, `SCNS` | 1–4 and A–D scenes 1–8 of the song playing, Program Change 0–7 |
+| 2, `SONG` | 1–4 and A–D songs 1–8 of the setlist, CC 32 with the song's number, 1–8, lit while it is the song the pedal chose |
+
+A setlist keeps the three banks on Bank Up and Bank Down. The pedals send CC 11 and CC 7, for **Main Out Master level** or a layer's level if you like.
+
+**Setting it up.** In Camelot, **Settings > Remote Control > MIDI > From/By**, add the pedal with **+**, **Create Custom**, then **Edit** from its "three dots" menu and pick the pedal as its **Controller MIDI Port**. In the list of functions:
+
+| Function | Set to |
+|---|---|
+| **Select Scene with Program Change** | **Enable remote** on, channel 1 or ANY |
+| **Select Song with CC32** | **Enable remote** on, channel 1 |
+| **Previous Scene**, **Next Scene** | Control Change, channel 1, CC 20 and 21, value = 127 |
+| **Previous Song**, **Next Song** | CC 22 and 23, value = 127 |
+| **Play/Pause**, **Stop**, **Tap Tempo**, **Panic** | CC 24, 25, 26 and 27, value = 127 |
+
+**Learn** fills the same in from a press. Scene 1 is the scene numbered 1 in the song, and a scene the song does not have is let go by; Next Scene on the song's last one goes on to the next song's first. A song is the one with that number in Camelot's **Songs** view.
+
+Tried on the pedal and the simulated pedal: each button's CC, Program Change and CC 32, and the song lit. Not yet tried with Camelot itself. Made by `python/make_camelot_template.py`; what Camelot does with each message is in Audio Modeling's Camelot Tutorial 10, Remote Control.
+
+### Logic Pro Live Loops
+
+**`python/templates/Logic_Live_Loops.csv`**, for the Live Loops grid of Logic Pro on the Mac. Nothing to learn for bank 0: its buttons are Logic's own key commands for the grid, from the U.S. default set, which the pedal types as a USB keyboard to the Logic window in front. Bank 1's scenes are CCs to assign once.
+
+| Banks | Buttons |
+|---|---|
+| 0, `LOOP` | 1 and 2 the scene before and after (Option+← →), 3 trigger the cells or scene selected (Return), 4 queue them (Option+Return), A play / stop (Space), B stop all cells (Cmd+Return), C record (R), D performance recording on and off (Ctrl+P) |
+| 1, `SCNS` | 1–4 and A–D scenes 1–8, CC 110–117, 127 on the press, lit while it is the scene the pedal triggered |
+
+A setlist keeps the two banks on Bank Up and Bank Down. The pedals send CC 11 and CC 7.
+
+**Assigning the scenes.** Click a scene's trigger at the bottom of the grid, choose **Logic Pro > Control Surfaces > Learn Assignment** (Command-L), press its button in bank 1, then click the next scene's trigger and press the next button; Command-L again ends it. A key command can be given a pedal button the same way, in the Key Commands window (Option-K) with **Learn New Assignment**.
+
+Return triggers what is selected, so 1 and 2 pick a scene and 3 starts it, at the grid's quantize start, and 4 queues it to start with playback. Option+arrow and Return are Live Loops grid commands: they act while the grid has the focus, so click it once; with the Tracks area in front, Return goes to the beginning instead.
+
+Tried on the simulated pedal: each key and its modifiers, and the CCs of the scenes; on the pedal, the scenes' CCs. The keys were not typed on the pedal, which would have typed them into the computer. Not yet tried with Logic itself. Made by `python/make_logic_live_loops_template.py`; the key commands and Learn Assignment are in the [Logic Pro User Guide](https://support.apple.com/guide/logicpro/control-live-loops-with-other-devices-lgcp00c0b301/mac), Control Live Loops with other devices and Key commands for Live Loops Grid.
+
+### AbleSet
+
+For [AbleSet](https://ableset.com/), the setlist player for Ableton Live: songs and sections, play, the loop and Go under your feet, with the LEDs lit by AbleSet and the song's and section's names on the display. Two parts work together, as for [OBS](#obs-studio-scenes-recording-and-streaming): **`python/templates/AbleSet.csv`**, loaded on the pedal, and `AbleSet_Bridge.py`, a small program on the computer that talks to AbleSet over OSC. AbleSet Standard or Pro takes OSC out of the box; nothing to set in it.
+
+| Banks | Buttons |
+|---|---|
+| 0, `ABLE` | 1 and 2 the song before and after, 3 and 4 the section before and after, A PLAY play / pause, B STOP, C LOOP the loop on and off, D GO |
+| 1, `SONG` | 1–4 and A–D songs 1–8 of the setlist |
+
+- **PLAY** is lit while Live plays and **LOOP** while the loop is on, whatever switched them, and the song playing's button is lit in bank 1.
+- **GO** does what AbleSet's Go does: at the end of a song it goes to the next, stopped it plays, in a loop it leaves the loop, and with a song or section queued it jumps there at once.
+- **The display** says the song and the section on its top line, *Lights Out / Chorus*, moving along when it is longer than fits.
+
+A setlist keeps the two banks on Bank Up and Bank Down. The pedals send CC 11 and CC 7.
+
+**To set it up**, load the template on the pedal, open AbleSet, and start the bridge on the computer the pedal is plugged into:
+
+```bash
+.venv/bin/python python/AbleSet_Bridge.py
+```
+
+It says *Connected to AbleSet* and lights the buttons as AbleSet is. Leave it running; Ctrl+C stops it and darkens the LEDs. If AbleSet is not open, or closes, the display says *no AbleSet* and the bridge asks again until it answers. The options are in [AbleSet_Bridge](13-command-line-tools.md#ableset_bridge-ableset-from-the-pedal).
+
+**Without the bridge**, the same CCs can be mapped in AbleSet itself: **Settings > Edit MIDI Mapping**, **Add New Mapping** under the pedal, press a button and pick its function. The buttons then light only while they are on in the pedal, and nothing shows on the display. Use one or the other: with both, each press acts twice.
+
+<details><summary>Under the hood</summary>
+
+Every button is a CC on channel 1: the song before and after 20 and 21, the section before and after 22 and 23, PLAY 24, STOP 25, LOOP 26, GO 27, and songs 1 to 8 30 to 37. The bridge sends AbleSet the OSC commands `/setlist/jumpBySongs`, `/setlist/jumpBySections`, `/global/playPause`, `/global/stop`, `/loop/toggle`, `/setlist/go` and `/setlist/jumpToSong` on port 39051, and asks with `/subscribe` for its values on port 39061 (`--listen`): `/global/isPlaying` and `/setlist/loopEnabled` come back as CCs 24 and 26, which light PLAY and LOOP through `LED_Feedback`, on in the template; `/setlist/songs` and `/setlist/activeSongName` as 127 for the song playing's button and 0 for the others; and the song and `/setlist/activeSectionName` as [text from the computer](09-the-display.md#text-from-the-computer). PLAY and LOOP are toggles on the pedal, and each press toggles AbleSet whatever value it sends; the song buttons are an [exclusive group](05-buttons.md#exclusive-groups), whose 0s the bridge lets go by. AbleSet sends a heartbeat every two seconds; after five without a word the bridge darkens the LEDs and subscribes again. Its OSC is a page of Python, so it needs nothing beyond the tools' own requirements. The commands and values are in [AbleSet's OSC documentation](https://ableset.com/docs/osc). The template is a whole configuration, kept out of [Your rig](#your-rig-several-devices-at-once).
+
+</details>
+
+Tried on the pedal with a stand-in AbleSet speaking its OSC on the computer: the command of every button, PLAY, LOOP and the songs lit and darkened by AbleSet's values, a song the setlist does not have relighting the one playing, the names on the display, and the bridge subscribing again after a silence; and on the simulated pedal, the CCs and the exclusive group. Not yet tried with AbleSet itself. Made by `python/make_ableset_template.py`.
 
 ## Turning pages and video calls
 

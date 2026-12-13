@@ -564,7 +564,7 @@ Aportada por Johnny Marnell.
 
 ## Plantillas para programas del ordenador
 
-Cinco plantillas para los programas que tocan en directo desde un ordenador, con la pedalera en su USB, una para los [plugins de Neural DSP](#plugins-de-neural-dsp), otra para el looper [Loopy Pro](#loopy-pro), otra para la app de rack de guitarra [irio pro](#irio-pro), y otra, [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig), para el transporte de casi cualquier DAW. Se apoyan en lo que funciona sin aprender nada: un Program Change donde el programa responde a uno, y sus propios atajos de teclado, que la pedalera teclea como lo haría un teclado USB. Los atajos van a la ventana que está delante, así que en el escenario deja el programa ahí. Lo que un programa no tiene como atajo sale como un CC, para aprenderlo una vez; los pedales de expresión envían los CC 11 y 1, expresión y rueda de modulación, a los que la mayoría de instrumentos responden tal cual.
+Plantillas para los programas que tocan en directo desde un ordenador, con la pedalera en su USB: cuatro para MainStage, Gig Performer, Cantabile y Ableton Live, una para los [plugins de Neural DSP](#plugins-de-neural-dsp), otra para el looper [Loopy Pro](#loopy-pro), otra para la app de rack de guitarra [irio pro](#irio-pro), otra, [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig), para el transporte de casi cualquier DAW, tres para los reproductores de canciones y pistas de acompañamiento, [MultiTracks Playback](#multitracks-playback), [Camelot Pro](#camelot-pro) y [AbleSet](#ableset), y una para los [Live Loops de Logic Pro](#live-loops-de-logic-pro). Se apoyan en lo que funciona sin aprender nada: un Program Change donde el programa responde a uno, y sus propios atajos de teclado, que la pedalera teclea como lo haría un teclado USB. Los atajos van a la ventana que está delante, así que en el escenario deja el programa ahí. Lo que un programa no tiene como atajo sale como un CC, para aprenderlo una vez; los pedales de expresión envían los CC 11 y 1, expresión y rueda de modulación, a los que la mayoría de instrumentos responden tal cual.
 
 En las tablas, Ctrl, Shift y Cmd son las teclas que la pedalera mantiene con la tecla; los modificadores del comando Key están en [Teclas del teclado](06-commands.md#teclas-del-teclado).
 
@@ -724,6 +724,99 @@ Una setlist deja los tres bancos en Bank Up y Bank Down. Los botones de escena y
 **Las luces** muestran lo que ha pisado la pedalera: no se conoce que irio pro devuelva nada, así que una escena o un stomp cambiados en la pantalla dejan la luz de la pedalera donde estaba, hasta la siguiente pisada.
 
 Probado en la pedalera y en la simulada: el CC de cada botón al pisar y nada al soltar, la escena y el preset encendidos, los stomps y el afinador encendiéndose y apagándose, y Bank Up dando la vuelta a los tres bancos. Aún no probado con irio pro. Lo genera `python/make_irio_pro_template.py`; lo que hace irio pro está en [su web](https://iriopro.com/) y en [su página de la App Store](https://apps.apple.com/us/app/id6791682190).
+
+### MultiTracks Playback
+
+**`python/templates/MultiTracks_Playback.csv`**, para Playback, la app de pistas de acompañamiento de MultiTracks.com para iPad, iPhone y Mac. Playback no tiene números MIDI propios: cada control responde a lo que le haya enseñado su MIDI Mapping. Los botones los toma mejor como notas, un Note On con una velocidad de 1 a 126, y no hace caso del Note Off, así que cada botón es una nota en el canal 1 con velocidad 100, mantenida mientras el pie pisa.
+
+| Bancos | Botones |
+|---|---|
+| 0, `MTP` | 1 y 2 la canción anterior y la siguiente, 3 y 4 la sección anterior y la siguiente, A reproducir / pausar, B JUMP a la canción o sección resaltada, C el reproductor de pads encendido y apagado, D tap tempo: notas 36–43 |
+| 1, `MIX` | 1 volver al principio de la canción, 2 fundido de salida y de entrada, 3 y 4 silenciar el clic y la guía, A–D silenciar cuatro stems: notas 44–51 |
+
+Una setlist deja los dos bancos en Bank Up y Bank Down. Los pedales envían los CC 11 y 7.
+
+**Cómo enseñárselo.** En Playback, toca **Edit** y luego **MIDI Mapping**, abajo a la derecha, toca un control en la pantalla y pisa su botón en la pedalera; Playback muestra el canal y la nota que ha oído. La canción y la sección anterior y siguiente son **Highlight Previous / Next Song** y **Highlight Previous / Next Song Section** de Playback, que solo resaltan: JUMP, **Select (Jump to)**, va allí, así que se puede preparar una canción mientras suena otra. El transporte y el reproductor de pads siguen asignados de una setlist a otra; los silencios del clic, la guía y los stems pertenecen a la setlist en que se asignaron, así que asígnalos otra vez en otra. Las etiquetas STM1 a STM4 son solo una sugerencia: cámbialas por los stems que silencies.
+
+**Las luces** muestran la pisada: no se conoce que Playback devuelva nada, así que los botones se encienden mientras el pie pisa.
+
+Probado en la pedalera y en la simulada: la nota de cada botón al pisar y su Note Off al soltar, con velocidad 100. Aún no probado con Playback. Lo genera `python/make_multitracks_template.py`; lo que asigna Playback está en [MIDI Mapping Controls Explained](https://helpcenter.multitracks.com/en/articles/8280193-midi-mapping-controls-explained) de MultiTracks, y lo que acepta en [MIDI Mapping Troubleshooting](https://helpcenter.multitracks.com/en/articles/8107531-midi-mapping-troubleshooting).
+
+### Camelot Pro
+
+**`python/templates/Camelot_Pro.csv`**, para Camelot Pro, el host de directo de Audio Modeling para Mac, Windows e iPad. Camelot responde a un Program Change con una escena de la canción que suena, y al CC 32 con una canción de la setlist, una vez activado cada uno; lo demás son funciones remotas de Camelot, a cada una de las cuales se le da su CC una vez.
+
+| Bancos | Botones |
+|---|---|
+| 0, `CAM` | 1 y 2 la escena anterior y la siguiente, 3 y 4 la canción anterior y la siguiente, A reproducir / pausar, B parar, C tap tempo, D pánico: CC 20–27, 127 al pisar y 0 al soltar |
+| 1, `SCNS` | 1–4 y A–D las escenas 1–8 de la canción que suena, Program Change 0–7 |
+| 2, `SONG` | 1–4 y A–D las canciones 1–8 de la setlist, CC 32 con el número de la canción, 1–8, encendido mientras es la canción que eligió la pedalera |
+
+Una setlist deja los tres bancos en Bank Up y Bank Down. Los pedales envían los CC 11 y 7, para **Main Out Master level** o el nivel de una capa si quieres.
+
+**Cómo configurarlo.** En Camelot, **Settings > Remote Control > MIDI > From/By**, añade la pedalera con **+**, **Create Custom**, luego **Edit** desde su menú de "tres puntos" y elige la pedalera como su **Controller MIDI Port**. En la lista de funciones:
+
+| Función | Ajuste |
+|---|---|
+| **Select Scene with Program Change** | **Enable remote** activado, canal 1 o ANY |
+| **Select Song with CC32** | **Enable remote** activado, canal 1 |
+| **Previous Scene**, **Next Scene** | Control Change, canal 1, CC 20 y 21, value = 127 |
+| **Previous Song**, **Next Song** | CC 22 y 23, value = 127 |
+| **Play/Pause**, **Stop**, **Tap Tempo**, **Panic** | CC 24, 25, 26 y 27, value = 127 |
+
+**Learn** rellena lo mismo a partir de una pisada. La escena 1 es la escena con el número 1 en la canción, y una escena que la canción no tiene se pasa por alto; Next Scene en la última de la canción pasa a la primera de la canción siguiente. Una canción es la que tiene ese número en la vista **Songs** de Camelot.
+
+Probado en la pedalera y en la simulada: el CC, el Program Change y el CC 32 de cada botón, y la canción encendida. Aún no probado con Camelot. Lo genera `python/make_camelot_template.py`; lo que hace Camelot con cada mensaje está en el Camelot Tutorial 10, Remote Control, de Audio Modeling.
+
+### Live Loops de Logic Pro
+
+**`python/templates/Logic_Live_Loops.csv`**, para la cuadrícula de Live Loops de Logic Pro en el Mac. Nada que aprender en el banco 0: sus botones son los propios atajos de teclado de Logic para la cuadrícula, del juego por defecto de EE. UU., que la pedalera teclea como un teclado USB en la ventana de Logic que está delante. Las escenas del banco 1 son CC que se asignan una vez.
+
+| Bancos | Botones |
+|---|---|
+| 0, `LOOP` | 1 y 2 la escena anterior y la siguiente (Option+← →), 3 dispara las celdas o la escena seleccionadas (Return), 4 las pone en cola (Option+Return), A reproducir / parar (Espacio), B parar todas las celdas (Cmd+Return), C grabar (R), D grabación de interpretación activada y desactivada (Ctrl+P) |
+| 1, `SCNS` | 1–4 y A–D las escenas 1–8, CC 110–117, 127 al pisar, encendido mientras es la escena que disparó la pedalera |
+
+Una setlist deja los dos bancos en Bank Up y Bank Down. Los pedales envían los CC 11 y 7.
+
+**Cómo asignar las escenas.** Haz clic en el disparador de una escena, abajo en la cuadrícula, elige **Logic Pro > Control Surfaces > Learn Assignment** (Comando-L), pisa su botón en el banco 1, luego haz clic en el disparador de la escena siguiente y pisa el botón siguiente; Comando-L otra vez lo termina. A un atajo de teclado se le puede dar un botón de la pedalera de la misma forma, en la ventana Key Commands (Opción-K) con **Learn New Assignment**.
+
+Return dispara lo seleccionado, así que 1 y 2 eligen una escena y 3 la arranca, en el inicio de cuantización de la cuadrícula, y 4 la pone en cola para que arranque con la reproducción. Option+flecha y Return son comandos de la cuadrícula de Live Loops: actúan mientras la cuadrícula tiene el foco, así que haz clic en ella una vez; con el área de pistas delante, Return va al principio.
+
+Probado en la pedalera simulada: cada tecla con sus modificadores, y los CC de las escenas; en la pedalera, los CC de las escenas. Las teclas no se teclearon en la pedalera, que las habría escrito en el ordenador. Aún no probado con Logic. Lo genera `python/make_logic_live_loops_template.py`; los atajos de teclado y Learn Assignment están en el [Manual de uso de Logic Pro](https://support.apple.com/guide/logicpro/control-live-loops-with-other-devices-lgcp00c0b301/mac), en Control Live Loops with other devices y Key commands for Live Loops Grid.
+
+### AbleSet
+
+Para [AbleSet](https://ableset.com/), el reproductor de setlists para Ableton Live: canciones y secciones, reproducir, el loop y Go bajo tus pies, con los LED encendidos por AbleSet y los nombres de la canción y de la sección en la pantalla. Trabajan juntas dos partes, como con [OBS](#obs-studio-escenas-grabación-y-emisión): **`python/templates/AbleSet.csv`**, cargada en la pedalera, y `AbleSet_Bridge.py`, un programa pequeño en el ordenador que habla con AbleSet por OSC. AbleSet Standard o Pro acepta OSC de fábrica; no hay nada que configurar en él.
+
+| Bancos | Botones |
+|---|---|
+| 0, `ABLE` | 1 y 2 la canción anterior y la siguiente, 3 y 4 la sección anterior y la siguiente, A PLAY reproducir / pausar, B STOP, C LOOP el loop activado y desactivado, D GO |
+| 1, `SONG` | 1–4 y A–D las canciones 1–8 de la setlist |
+
+- **PLAY** se enciende mientras Live reproduce y **LOOP** mientras el loop está activado, los active quien los active, y el botón de la canción que suena se enciende en el banco 1.
+- **GO** hace lo que hace el Go de AbleSet: al final de una canción pasa a la siguiente, parado reproduce, en un loop sale del loop, y con una canción o sección en cola salta allí en el acto.
+- **La pantalla** dice la canción y la sección en su línea de arriba, *Lights Out / Chorus*, desplazándose cuando no caben.
+
+Una setlist deja los dos bancos en Bank Up y Bank Down. Los pedales envían los CC 11 y 7.
+
+**Para ponerlo en marcha**, carga la plantilla en la pedalera, abre AbleSet y arranca el puente en el ordenador donde está enchufada la pedalera:
+
+```bash
+.venv/bin/python python/AbleSet_Bridge.py
+```
+
+Dice *Connected to AbleSet* y enciende los botones según esté AbleSet. Déjalo funcionando; Ctrl+C lo para y apaga los LED. Si AbleSet no está abierto, o se cierra, la pantalla dice *no AbleSet* y el puente vuelve a preguntar hasta que conteste. Las opciones están en [AbleSet_Bridge](13-command-line-tools.md#ableset_bridge-ableset-desde-la-pedalera).
+
+**Sin el puente**, los mismos CC se pueden asignar en el propio AbleSet: **Settings > Edit MIDI Mapping**, **Add New Mapping** bajo la pedalera, pisa un botón y elige su función. Entonces los botones solo se encienden mientras están activados en la pedalera, y no sale nada en la pantalla. Usa una cosa o la otra: con las dos, cada pisada actúa dos veces.
+
+<details><summary>Por dentro</summary>
+
+Cada botón es un CC en el canal 1: la canción anterior y la siguiente 20 y 21, la sección anterior y la siguiente 22 y 23, PLAY 24, STOP 25, LOOP 26, GO 27, y las canciones 1 a 8 del 30 al 37. El puente envía a AbleSet los comandos OSC `/setlist/jumpBySongs`, `/setlist/jumpBySections`, `/global/playPause`, `/global/stop`, `/loop/toggle`, `/setlist/go` y `/setlist/jumpToSong` al puerto 39051, y le pide con `/subscribe` sus valores en el puerto 39061 (`--listen`): `/global/isPlaying` y `/setlist/loopEnabled` vuelven como los CC 24 y 26, que encienden PLAY y LOOP con `LED_Feedback`, activado en la plantilla; `/setlist/songs` y `/setlist/activeSongName` como 127 para el botón de la canción que suena y 0 para los demás; y la canción y `/setlist/activeSectionName` como [texto desde el ordenador](09-the-display.md#texto-desde-el-ordenador). PLAY y LOOP son toggles en la pedalera, y cada pisada cambia el estado de AbleSet, sea cual sea el valor que envíe; los botones de canción son un [grupo exclusivo](05-buttons.md#grupos-exclusivos), y el puente no hace caso de sus valores 0. AbleSet envía un latido cada dos segundos; tras cinco sin noticias, el puente apaga los LED y se vuelve a suscribir. Su OSC es una página de Python, así que no necesita nada aparte de los requisitos de las herramientas. Los comandos y los valores están en [la documentación OSC de AbleSet](https://ableset.com/docs/osc). La plantilla es una configuración completa, que queda fuera de [Tu equipo](#tu-equipo-varios-aparatos-a-la-vez).
+
+</details>
+
+Probada en la pedalera con un AbleSet de pega que habla su OSC en el ordenador: el comando de cada botón, PLAY, LOOP y las canciones encendidos y apagados por los valores de AbleSet, una canción que la setlist no tiene volviendo a encender la que suena, los nombres en la pantalla, y el puente volviendo a suscribirse tras un silencio; y en la pedalera simulada, los CC y el grupo exclusivo. Todavía no probada con AbleSet de verdad. La hace `python/make_ableset_template.py`.
 
 ## Pasar página y videollamadas
 

@@ -31,17 +31,20 @@ TEMPLATE_CHANNEL = "1"          # what every template sends on
 CHANNEL = "Channel_(PC/CC/Note/PB)"
 ENTER = "BankEnter_Settings"
 # The bank of a template that controls the device; 31 for the others
-CONTROL_BANKS = {"Ableton_Live": 1, "GX-100": 0, "Kemper_Player": 10, "Neural_DSP": 0, "UAFX": 0, "irio_Pro": 1}
+CONTROL_BANKS = {"Ableton_Live": 1, "Camelot_Pro": 0, "GX-100": 0, "Kemper_Player": 10, "Logic_Live_Loops": 0,
+                 "MultiTracks_Playback": 0, "Neural_DSP": 0, "UAFX": 0, "irio_Pro": 1}
 # The templates of programs on the computer, which take MIDI over USB
-HOSTS = {"Ableton_Live": "Ableton Live", "Cantabile": "Cantabile", "Gig_Performer": "Gig Performer",
-         "MainStage": "MainStage", "Neural_DSP": "Neural DSP plugins", "irio_Pro": "irio pro"}
+HOSTS = {"Ableton_Live": "Ableton Live", "Camelot_Pro": "Camelot Pro", "Cantabile": "Cantabile",
+         "Gig_Performer": "Gig Performer", "Logic_Live_Loops": "Logic Pro Live Loops", "MainStage": "MainStage",
+         "MultiTracks_Playback": "MultiTracks Playback", "Neural_DSP": "Neural DSP plugins", "irio_Pro": "irio pro"}
 
 
 # Templates that are a whole configuration for no device, not one to put in a rig;
 # a Mackie Control's notes only mean anything on channel 1, the page turner and
-# Zoom send keys, not MIDI, OBS's CCs are OBS_Bridge.py's, and Loopy Pro's
-# lights need LED_Feedback, a global setting the rig does not take from it
-STANDALONE = {"Jam_Momentary", "Loopy_Pro", "Mackie_Control", "OBS", "Page_Turner", "Zoom"}
+# Zoom send keys, not MIDI, OBS's CCs are OBS_Bridge.py's and AbleSet's
+# AbleSet_Bridge.py's, and Loopy Pro's lights need LED_Feedback, a global
+# setting the rig does not take from it
+STANDALONE = {"AbleSet", "Jam_Momentary", "Loopy_Pro", "Mackie_Control", "OBS", "Page_Turner", "Zoom"}
 
 
 def templates(folder=TEMPLATES_DIR) -> list:

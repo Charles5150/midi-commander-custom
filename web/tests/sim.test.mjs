@@ -3409,3 +3409,62 @@ test("an Exp Loop records how the pedal moves and plays it back in time until sw
   sim.run(2 * cycle);
   assert.deepEqual(cc11(), [], "at the heel, nothing more moves");
 });
+
+test("the AbleSet, MultiTracks Playback, Camelot Pro and Logic Live Loops templates send what the manual says", async () => {
+  const open = async (file) => {
+    const sim = simWithDemo(await flashWith(packDemo(`d = read_config_csv('templates/${file}')`)));
+    const seen = watch(sim);
+    sim.run(300);
+    seen.splice(0);
+    const usb = () => seen.splice(0).filter((m) => m.startsWith("USB"));
+    const lit = (id) => { let l = 0; for (let i = 0; i < 20; i++) { sim.run(25); l = Math.max(l, sim.leds()[id]); } return l; };
+    return { sim, seen, usb, lit, press: (id) => { tap(sim, id); sim.run(300); return usb(); } };
+  };
+
+  let { sim, seen, usb, lit, press } = await open("AbleSet.csv");
+  assert.deepEqual(press(0), ["USB b0 14 7f"], "SNG-: CC 20, nothing on the release");
+  assert.deepEqual(press(4), ["USB b0 18 7f"], "PLAY: CC 24 on");
+  assert.deepEqual(press(4), ["USB b0 18 00"], "and 0, which the bridge reads as a press too");
+  assert.deepEqual(press(7), ["USB b0 1b 7f"], "GO: CC 27");
+  tap(sim, 9); sim.run(300); usb();
+  assert.deepEqual(press(2), ["USB b0 20 7f"], "song 3: CC 32");
+  assert.deepEqual(press(1), ["USB b0 20 00", "USB b0 1f 7f"], "song 2: song 3 switched off first, its 0 let go by the bridge");
+  sim.usbIn([0xb0, 0x22, 0x7f]); sim.usbIn([0xb0, 0x1f, 0x00]);
+  assert.equal(lit(4), 16, "the bridge saying song 5 lights it");
+  assert.equal(lit(1), 0, "and its 0 darkens song 2");
+
+  ({ sim, seen, usb, lit, press } = await open("MultiTracks_Playback.csv"));
+  assert.deepEqual(press(0), ["USB 90 24 64", "USB 80 24 00"], "SNG-: note 36 at velocity 100, the Note Off Playback lets go by");
+  assert.deepEqual(press(7), ["USB 90 2b 64", "USB 80 2b 00"], "TAP: note 43");
+  tap(sim, 9); sim.run(300); usb();
+  assert.deepEqual(press(4), ["USB 90 30 64", "USB 80 30 00"], "STM1: note 48");
+
+  ({ sim, seen, usb, lit, press } = await open("Camelot_Pro.csv"));
+  assert.deepEqual(press(1), ["USB b0 15 7f", "USB b0 15 00"], "SCN+: CC 21, 127 then 0");
+  assert.deepEqual(press(7), ["USB b0 1b 7f", "USB b0 1b 00"], "PANC: CC 27");
+  tap(sim, 9); sim.run(300); usb();
+  assert.deepEqual(press(0), ["USB c0 00"], "scene 1: Program Change 0");
+  assert.deepEqual(press(7), ["USB c0 07"], "scene 8: Program Change 7");
+  tap(sim, 9); sim.run(300); usb();
+  assert.deepEqual(press(2), ["USB b0 20 03"], "song 3: CC 32 3");
+  assert.deepEqual(press(5), ["USB b0 20 06"], "song 6, song 3 switched off sending nothing");
+  assert.equal(lit(5), 16);
+  assert.equal(lit(2), 0);
+
+  ({ sim, seen, usb, lit, press } = await open("Logic_Live_Loops.csv"));
+  const keys = (mods, key) => `keys 01 ${hex([mods, 0, key, 0, 0, 0, 0, 0])}`;
+  const typed = (id) => { tap(sim, id); sim.run(300); return seen.splice(0).filter((m) => m.startsWith("keys"))[0]; };
+  assert.equal(typed(0), keys(0x04, 0x50), "SCN-: Option+Left");
+  assert.equal(typed(1), keys(0x04, 0x4f), "SCN+: Option+Right");
+  assert.equal(typed(2), keys(0, 0x28), "TRIG: Return");
+  assert.equal(typed(3), keys(0x04, 0x28), "QUE: Option+Return");
+  assert.equal(typed(4), keys(0, 0x2c), "PLAY: Space");
+  assert.equal(typed(5), keys(0x08, 0x28), "STOP: Command+Return");
+  assert.equal(typed(6), keys(0, 0x15), "REC: R");
+  assert.equal(typed(7), keys(0x01, 0x13), "PERF: Control+P");
+  tap(sim, 9); sim.run(300); usb();
+  assert.deepEqual(press(0), ["USB b0 6e 7f"], "scene 1: CC 110, to learn");
+  assert.deepEqual(press(7), ["USB b0 75 7f"], "scene 8: CC 117");
+  assert.equal(lit(7), 16);
+  assert.equal(lit(0), 0);
+});

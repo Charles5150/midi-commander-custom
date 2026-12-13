@@ -69,6 +69,11 @@ CC_BUTTONS = {
     "GX-100.csv": [(0, "A", "CC", "80", "127", "0"), (29, "C", "CC", "82", "127", "0"),
                    (29, "D", "CC", "83", "127", "0")],
     "UAFX.csv": [(0, "A", "CC", "12", "1", "0"), (0, "B", "CC", "13", "1", "0"), (29, "D", "CC", "19", "0", "1")],
+    "AbleSet.csv": [(0, "1", "CC", "20", "127", ""), (0, "A", "CC", "24", "127", "0"),
+                    (0, "D", "CC", "27", "127", ""), (1, "1", "CC", "30", "127", "0"), (1, "D", "CC", "37", "127", "0")],
+    "Camelot_Pro.csv": [(0, "1", "CC", "20", "127", "0"), (0, "D", "CC", "27", "127", "0"),
+                        (2, "1", "CC", "32", "1", ""), (2, "D", "CC", "32", "8", "")],
+    "Logic_Live_Loops.csv": [(1, "1", "CC", "110", "127", ""), (1, "D", "CC", "117", "127", "")],
     "GP-200.csv": [(0, "1", "CC", "49", "127", "0"), (0, "C", "CC", "58", "127", "0"),
                    (0, "D", "CC", "75", "127", ""), (30, "A", "CC", "63", "0", "127"),
                    (31, "A", "CC", "76", "127", "0")],
@@ -79,6 +84,9 @@ KEYS = {
     "Gig_Performer.csv": [(0, "2", "down", "0"), (0, "C", "t", "2")],
     "Cantabile.csv": [(0, "1", "t", "2"), (0, "2", "t", "0")],
     "Ableton_Live.csv": [(0, "3", "enter", "0"), (0, "C", "f9", "0"), (0, "B", "space", "2")],
+    "Logic_Live_Loops.csv": [(0, "1", "left", "4"), (0, "2", "right", "4"), (0, "3", "enter", "0"),
+                             (0, "4", "enter", "4"), (0, "A", "space", "0"), (0, "B", "enter", "8"),
+                             (0, "C", "r", "0"), (0, "D", "p", "1")],
 }
 # The Program Change each bank sends on entering, bank: program
 PROGRAMS = {
@@ -185,7 +193,8 @@ class TemplatesTest(unittest.TestCase):
         # (bank, button, program, label): the presets as Program Changes on 1-4
         for name, rows in (("AM4.csv", [(0, "1", "0", "A1"), (25, "4", "103", "Z4")]),
                            ("GX-100.csv", [(0, "1", "0", "MEM1"), (29, "4", "119", "MEM4")]),
-                           ("UAFX.csv", [(0, "1", "0", "P001"), (29, "4", "119", "P120")])):
+                           ("UAFX.csv", [(0, "1", "0", "P001"), (29, "4", "119", "P120")]),
+                           ("Camelot_Pro.csv", [(1, "1", "0", "SC1"), (1, "D", "7", "SC8")])):
             buttons = read(name)[2]
             for bank, btn, program, label in rows:
                 with self.subTest(f"{name} {bank} {btn}"):
@@ -194,6 +203,16 @@ class TemplatesTest(unittest.TestCase):
                                      ("PC", program, label))
         r = row(read("GX-100.csv")[2], 5, "2")      # CC#0 0 with each memory
         self.assertEqual((norm(r["A_BankSelect_(PC)"]), norm(r["A_BankSelectHighByte_(PC)"])), ("0", "Y"))
+
+    def test_notes_for_multitracks_playback(self):
+        # Every button a note at velocity 100, 1 to 126 being what Playback takes
+        buttons = read("MultiTracks_Playback.csv")[2]
+        for bank, first in ((0, 36), (1, 44)):
+            for i, btn in enumerate(("1", "2", "3", "4", "A", "B", "C", "D")):
+                with self.subTest(f"{bank} {btn}"):
+                    r = row(buttons, bank, btn)
+                    self.assertEqual((r["A_CommandType"], norm(r["A_Number_(PC/CC/Note)"]),
+                                      norm(r["A_Velocity_(Note)"])), ("Note", str(first + i), "100"))
 
     def test_start_and_stop_for_the_rc600(self):
         buttons = read("RC-600.csv")[2]

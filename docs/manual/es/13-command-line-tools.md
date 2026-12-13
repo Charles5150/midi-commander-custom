@@ -164,6 +164,19 @@ Se conecta al servidor WebSocket de OBS Studio y a la pedalera, con la [plantill
 - **Dónde.** `--host` y `--port` (4455 por defecto) llegan a OBS en otro ordenador; la pedalera va enchufada al que ejecuta el puente. `--place` pone el nombre de la escena en otro sitio de la pantalla (`info` por defecto, a la derecha del nombre del banco), y `--channel` sigue a una plantilla pasada a otro canal. `--midi` toma parte del nombre de otro puerto, de `--list`.
 - **Cuando OBS se va.** Si OBS no está abierto, o se cierra, la pantalla dice *no OBS*, los LED se apagan, y el puente lo vuelve a intentar cada tres segundos.
 
+## AbleSet_Bridge: AbleSet desde la pedalera
+
+```bash
+.venv/bin/python python/AbleSet_Bridge.py
+.venv/bin/python python/AbleSet_Bridge.py --host 192.168.1.20
+```
+
+Habla OSC con AbleSet y MIDI con la pedalera, con la [plantilla de AbleSet](11-devices.md#ableset) cargada, hasta Ctrl+C: los botones van a canciones y secciones, reproducen, paran, activan el loop y dan Go, y el estado de AbleSet enciende PLAY, LOOP y la canción que suena y pone los nombres de la canción y de la sección en la pantalla.
+
+- **Dónde.** `--host` llega a AbleSet en otro ordenador, y `--port` a otro puerto OSC que no sea el 39051 de AbleSet; la pedalera va enchufada al que ejecuta el puente. AbleSet envía su estado al puerto 39061 de ese ordenador; `--listen` elige otro cuando ese está ocupado.
+- **La pantalla.** `--place` pone la canción y la sección en otro sitio (`small` por defecto, toda la línea de arriba en letra pequeña), y `--channel` sigue a una plantilla pasada a otro canal. `--midi` toma parte del nombre de otro puerto, de `--list`.
+- **Cuando AbleSet se va.** Si AbleSet no está abierto, o deja de contestar durante cinco segundos, la pantalla dice *no AbleSet*, los LED se apagan, y el puente vuelve a preguntar cada cinco segundos. Mientras tanto, los comandos de los botones siguen saliendo.
+
 ## Kemper_Sim: un Kemper para probar Kemper_Mode sin tenerlo
 
 ```bash

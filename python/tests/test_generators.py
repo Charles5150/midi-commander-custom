@@ -63,6 +63,10 @@ GENERATORS = {
     "make_page_turner_template": os.path.join("templates", "Page_Turner.csv"),
     "make_zoom_template": os.path.join("templates", "Zoom.csv"),
     "make_obs_template": os.path.join("templates", "OBS.csv"),
+    "make_ableset_template": os.path.join("templates", "AbleSet.csv"),
+    "make_multitracks_template": os.path.join("templates", "MultiTracks_Playback.csv"),
+    "make_camelot_template": os.path.join("templates", "Camelot_Pro.csv"),
+    "make_logic_live_loops_template": os.path.join("templates", "Logic_Live_Loops.csv"),
 }
 
 

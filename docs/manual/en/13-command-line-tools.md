@@ -164,6 +164,19 @@ Connects to OBS Studio's WebSocket server and to the pedal, with the [OBS templa
 - **Where.** `--host` and `--port` (4455 by default) reach OBS on another computer; the pedal is plugged into the one the bridge runs on. `--place` puts the scene's name elsewhere on the display (`info` by default, right of the bank's name), and `--channel` follows a template moved to another channel. `--midi` takes part of another port's name, from `--list`.
 - **When OBS goes.** If OBS is not open, or closes, the display says *no OBS*, the LEDs go dark, and the bridge tries again every three seconds.
 
+## AbleSet_Bridge: AbleSet from the pedal
+
+```bash
+.venv/bin/python python/AbleSet_Bridge.py
+.venv/bin/python python/AbleSet_Bridge.py --host 192.168.1.20
+```
+
+Talks OSC to AbleSet and MIDI to the pedal, with the [AbleSet template](11-devices.md#ableset) on it, until Ctrl+C: the buttons go to songs and sections, play, stop, loop and Go, and AbleSet's state lights PLAY, LOOP and the song playing and puts the song's and section's names on the display.
+
+- **Where.** `--host` reaches AbleSet on another computer, and `--port` another OSC port than AbleSet's 39051; the pedal is plugged into the one the bridge runs on. AbleSet sends its state to port 39061 of that computer; `--listen` picks another when that one is taken.
+- **The display.** `--place` puts the song and section elsewhere (`small` by default, the whole top line in small letters), and `--channel` follows a template moved to another channel. `--midi` takes part of another port's name, from `--list`.
+- **When AbleSet goes.** If AbleSet is not open, or stops answering for five seconds, the display says *no AbleSet*, the LEDs go dark, and the bridge asks again every five seconds. The buttons' commands still go out meanwhile.
+
 ## Kemper_Sim: a Kemper to try Kemper_Mode without one
 
 ```bash

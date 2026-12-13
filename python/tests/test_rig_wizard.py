@@ -104,7 +104,9 @@ class RigTest(unittest.TestCase):
             with self.subTest(t):
                 s, _ = rw.build_rig([part("HX_Stomp", "1"), part(t, "2")])
                 pack_sections(s)
-                self.assertEqual({ch for _, ch, _ in sent(s, "Button_Settings", 29)} - {"nan"}, {"2"})
+                # Logic's Live Loops bank is its key commands, on no channel
+                want = set() if t == "Logic_Live_Loops" else {"2"}
+                self.assertEqual({ch for _, ch, _ in sent(s, "Button_Settings", 29)} - {"nan"}, want)
 
     def test_mistakes(self):
         with self.assertRaisesRegex(ValueError, "TimeLine and HX Stomp are both on channel 1"):
