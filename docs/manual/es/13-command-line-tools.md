@@ -89,6 +89,14 @@ Hace una configuración para los aparatos de tu equipo, como **Start from Your R
 
 Pone los nombres de los patches de un concierto de MainStage en los [nombres de preset](09-the-display.md#nombres-de-preset) de la configuración, cada uno bajo su número de Program Change, para que `$N` muestre el patch; sin `--csv` solo los lista. `-o` escribe otro archivo y `--replace` quita los nombres de otros programas. Ver [Apple MainStage](11-devices.md#apple-mainstage). Una carpeta que no es un concierto termina con 2.
 
+## Setlist_Import: un setlist de otra app
+
+```bash
+.venv/bin/python python/Setlist_Import.py viernes.csv --csv mi-config.csv --list 2
+```
+
+Pone un setlist exportado de BandHelper, OnSong, AbleSet o una hoja de cálculo, o un archivo de texto con una canción por línea, en el setlist `--list` (el 1 si no se indica) de la configuración, como hace **Import setlist…** en los configuradores: cada canción en el banco que lleva su nombre, o en un banco libre con su nombre, y su tempo como el del banco; mira [Importar un setlist](04-banks.md#importar-un-setlist). Sin `--csv` solo lista las canciones leídas. `-o` escribe otro archivo, `--name` da nombre al setlist (si no, el del archivo), `--no-new-banks` deja fuera las canciones que ningún banco lleva y `--no-tempo` no toca el tempo de los bancos. Un archivo sin canciones termina con 2.
+
 ## import_openmidi: los equipos de la comunidad
 
 ```bash

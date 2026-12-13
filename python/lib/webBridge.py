@@ -23,6 +23,7 @@ from lib.cheatSheet import cheat_sheet as _cheat_sheet
 import lib.deviceDictionary as devices
 import lib.rigWizard as rig
 import lib.songFile as songs
+import lib.setlistImport as setlist_import
 from lib.displayText import display_text
 # The sizes the page needs to read a slot come from here too
 from lib.flashLayout import (  # noqa: F401
@@ -216,6 +217,19 @@ def load_song(text: str, data: bytes, bank: int) -> str:
     # Through a CSV and back, as the page keeps them
     csv = sections_to_csv(_to_json({k: v for k, v in sections.items() if v is not None}))
     return json.dumps({"sections": json.loads(csv_to_sections(csv.encode("utf-8"))), "notes": notes})
+
+
+def import_setlist(text: str, data: bytes, filename: str, which: int, name: str, new_banks: bool,
+                   tempo: bool) -> str:
+    """{"sections", "places", "notes"}: sections JSON with a setlist export's
+    songs as setlist which (lib/setlistImport.py); places [[title, bank or
+    null, "found", "new" or ""]]."""
+    songs_read = setlist_import.read_songs(_bytes(data), filename)
+    sections, places, notes = setlist_import.import_setlist(
+        _from_json(text), songs_read, int(which), name or None, bool(new_banks), bool(tempo))
+    csv = sections_to_csv(_to_json({k: v for k, v in sections.items() if v is not None}))
+    return json.dumps({"sections": json.loads(csv_to_sections(csv.encode("utf-8"))),
+                       "places": [[s.title, b, how] for s, b, how in places], "notes": notes})
 
 
 def rig_titles(names: str) -> str:

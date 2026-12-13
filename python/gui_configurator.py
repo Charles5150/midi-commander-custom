@@ -96,6 +96,7 @@ from lib import pedalCheck as pedal_check  # noqa: E402
 from lib import selfTest as self_test  # noqa: E402
 from lib import rigWizard as rig_wizard  # noqa: E402
 from lib import songFile as song_file  # noqa: E402
+from lib import setlistImport as setlist_import  # noqa: E402
 from lib import midiMonitor as midi_monitor  # noqa: E402
 from lib import appFonts  # noqa: E402
 from lib import buttonWords as button_words  # noqa: E402
@@ -4283,8 +4284,48 @@ class MidiCommanderGUI(ctk.CTk):
         ctk.CTkLabel(top, text="Name").pack(side="left", padx=(16, 6))
         self.setlist_name = ctk.CTkEntry(top, width=110, placeholder_text="8 characters")
         self.setlist_name.pack(side="left")
+        ctk.CTkButton(top, text="Import setlist…", width=130, command=self.import_setlist).pack(side="right")
         self.setlist_frame = ctk.CTkScrollableFrame(tab)
         self.setlist_frame.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+
+    def import_setlist(self, path=None, ask=True, new_banks=True, tempo=True):
+        """A setlist exported from BandHelper, OnSong, AbleSet or a text file,
+        into the setlist shown (lib/setlistImport.py)."""
+        if self.df_buttons is None:
+            return
+        path = path or filedialog.askopenfilename(
+            title=f"Import a setlist into setlist {self.setlist_shown}",
+            filetypes=[("Setlists", "*.csv *.txt *.tsv *.html *.htm"), ("All files", "*")])
+        if not path:
+            return
+        try:
+            with open(path, "rb") as f:
+                songs = setlist_import.read_songs(f.read(), os.path.basename(path))
+            self._keep_setlist()
+            self.df_setlist = setlist_frame(self.setlist_lists)
+            name = self.setlist_lists[self.setlist_shown][0] or os.path.splitext(os.path.basename(path))[0]
+            loaded, places, notes = setlist_import.import_setlist(
+                self._sections(), songs, self.setlist_shown, name, new_banks=new_banks, tempo=tempo)
+        except (OSError, ValueError) as e:
+            messagebox.showerror("Import setlist", f"{os.path.basename(path)} cannot be imported: {e}.")
+            return
+        found = sum(1 for p in places if p[2] == "found")
+        new = [f"{p[1]} {p[0].title}" for p in places if p[2] == "new"]
+        said = f"{len(songs)} songs: {found} found in a bank by name"
+        if new:
+            said += f", {len(new)} in free banks named after them ({', '.join(new[:6])}{'…' if len(new) > 6 else ''})"
+        said += "." + "".join(f"\n• {n[0].upper()}{n[1:]}." for n in notes)
+        if ask and not messagebox.askyesno(
+                "Import setlist", f"Replace setlist {self.setlist_shown} with {os.path.basename(path)}?\n\n{said}"):
+            return
+        shown = self.setlist_shown
+        chosen = dict(DeviceContext.chosen)
+        self._load(loaded)
+        DeviceContext.chosen.update(chosen)
+        DeviceContext.update(loaded)
+        self.setlist_shown = shown
+        self._show_setlist()
+        self._show_file()
 
     def _pick_setlist(self, value):
         self._keep_setlist()

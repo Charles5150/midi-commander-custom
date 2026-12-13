@@ -126,7 +126,7 @@ Un nombre para cada programa 0–127, de hasta 8 caracteres, en cuatro columnas.
 
 ## Setlist
 
-El orden que siguen Bank Up / Down cuando **Follow the setlist** (`Setlist_Mode`) está activado: un desplegable por posición, con cada banco por número y nombre. La lista termina en la primera fila vacía. **Setlist 1** a **Setlist 4**, encima, eligen cuál de los cuatro editas, y **Name** le pone nombre. Mira [Setlist](04-banks.md#setlist).
+El orden que siguen Bank Up / Down cuando **Follow the setlist** (`Setlist_Mode`) está activado: un desplegable por posición, con cada banco por número y nombre. La lista termina en la primera fila vacía. **Setlist 1** a **Setlist 4**, encima, eligen cuál de los cuatro editas, y **Name** le pone nombre. **Import setlist…** lee uno exportado de BandHelper, OnSong, AbleSet o un archivo de texto; mira [Importar un setlist](04-banks.md#importar-un-setlist). Mira [Setlist](04-banks.md#setlist).
 
 ## Expression
 

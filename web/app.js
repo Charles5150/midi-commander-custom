@@ -1510,7 +1510,8 @@ function renderSetlist(main) {
   const name = h("input", { type: "text", maxlength: state.schema.setlistNameLen, value: list.name, "aria-label": `Name of setlist ${n}`, placeholder: "no name" });
   name.addEventListener("change", () => { list.name = name.value.trim(); writeSetlists(lists); });
   main.append(h("p", { class: "hint" }, "The order Bank Up and Bank Down follow when Follow the setlist (Global) is on. Up to four, one for each show: the pedal follows the first until a Bank command with the action Setlist picks another, and shows its name as it does."),
-    h("div", { class: "setlist-head" }, picks, h("label", { class: "field" }, "Name ", name)),
+    h("div", { class: "setlist-head" }, picks, h("label", { class: "field" }, "Name ", name),
+      h("button", { onclick: () => importSetlist(n, list.name), title: "A setlist exported from BandHelper, OnSong or AbleSet, or a text file with a song a line" }, "Import setlist")),
     h("table", { class: "grid setlist" },
       h("thead", {}, h("tr", {}, h("th", {}, "Position"), h("th", {}, spec.label), h("th", {}, "Song"))),
       h("tbody", {}, list.banks.map((b, i) => {
@@ -1774,6 +1775,37 @@ function loadSong() {
     changed();
     render();
     toast(`${file.name} is in bank ${bank}`);
+  });
+  input.click();
+}
+
+// A setlist exported from another app, as setlist n: each song to the bank
+// carrying its name, or to a free bank named after it (lib/setlistImport.py)
+function importSetlist(n, name) {
+  const input = h("input", { type: "file", accept: ".csv,.txt,.tsv,.html,.htm,text/csv,text/plain,text/html" });
+  input.addEventListener("change", async () => {
+    const file = input.files[0];
+    if (!file) return;
+    let done;
+    try {
+      done = state.tools.importSetlist(state.config, new Uint8Array(await file.arrayBuffer()), file.name, n,
+        name || file.name.replace(/\.[^.]*$/, ""), true, true);
+    } catch (e) {
+      toast(`${file.name} cannot be imported: ${e.message}`, "error");
+      return;
+    }
+    const found = done.places.filter((p) => p[2] === "found").length;
+    const fresh = done.places.filter((p) => p[2] === "new");
+    const notes = done.notes.map((t) => t[0].toUpperCase() + t.slice(1) + ".");
+    const said = `${done.places.length} songs: ${found} found in a bank by name` +
+      (fresh.length ? `, ${fresh.length} in free banks named after them (${fresh.slice(0, 6).map((p) => `${p[1]} ${p[0]}`).join(", ")}${fresh.length > 6 ? "…" : ""})` : "") + ".";
+    if (!(await confirmDialog("Import setlist", [`Replace setlist ${n} with ${file.name}?`, said,
+      ...(notes.length ? [h("ul", {}, notes.map((t) => h("li", {}, t)))] : [])], "Import"))) return;
+    state.config = done.sections;
+    state.setlist = n;
+    changed();
+    render();
+    toast(`${file.name} is setlist ${n}`);
   });
   input.click();
 }

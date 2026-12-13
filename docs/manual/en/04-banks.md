@@ -76,6 +76,18 @@ In the demo, A and B pressed together go on to the next setlist: the 10 songs of
 
 *Firmware 1.33 or later.*
 
+### Importing a setlist
+
+The night's running order usually lives in another app already: BandHelper, OnSong, AbleSet, a spreadsheet, an email. **Import setlist…** in the **Setlist** tab, in the desktop configurator and in the browser, reads it into the setlist shown, replacing it; the other three are kept. It reads:
+
+- a CSV, with commas, semicolons or tabs, whose header has a `Title`, `Song` or `Name` column, and maybe a `Tempo` or `BPM` one; without such a header, the first column is the song;
+- an HTML song list, as OnSong exports one: the cells of its Title column;
+- a text file, one song a line. A leading number, `1.`, `01 -` or `3)`, and a length or tempo at the end, `4:05` or `120 BPM`, are taken off; lines saying only `Set 2`, `Encore` or `Break` are skipped. Lines numbered `1 Heroes`, `2 Jump` lose their numbers only when every line counts up from 1, so `99 Luftballons` keeps its own.
+
+Each song goes to the bank that carries its name: the bank whose info line, or large name, starts the song's title, comparing letters and digits only, case and accents ignored. `Sweet Ch` or `SCOM` carries *Sweet Child O' Mine*; the longest such name wins. A song no bank carries takes the first free bank, one with no name and no commands on its buttons or on entering it, and names it: the large name from the initials of a title of three words or more, or else its first four letters, and the info line the title cut to eight characters. With its tempo in the file, the song's BPM becomes the tempo the bank sets on entering, a `Tap` `Set`, changing the one there is or taking the first empty command. The setlist takes the file's name when it has none.
+
+Before replacing anything, the configurator says how many songs it found in a bank, which went to new banks, and what did not fit: no free bank left, more than 32 songs, or **Follow the setlist** still off. The new banks have names but nothing on their buttons yet; [Load song](#songs-a-bank-in-a-file-of-its-own) fills one from a song file. `Setlist_Import.py` does the same from the command line; see [Setlist_Import](13-command-line-tools.md#setlist_import-a-setlist-from-another-app).
+
 ### Picking a song from the computer
 
 A DAW playing the backing tracks, or a show control, can tell the pedal which song comes next. With **Change bank from MIDI** in the **Global** tab at `PC` or `CC`, the number it sends is a bank, so moving a song in the setlist means changing the session too. At `Song PC` or `Song CC` it is the song's place in the setlist the pedal follows: 0 is the first song, 4 the fifth, wherever those songs live and however the list was reordered, on the computer or on the pedal.

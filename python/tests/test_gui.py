@@ -440,6 +440,25 @@ class GuiTest(unittest.TestCase):
         self.assertEqual(buttons[(buttons["Bank_Number"] == "20") & (buttons["Button_Identifier"] == "1")]["Label"].iloc[0], "REC")
         app.load_csv(CSVS[0])               # back as it was, for the other tests
 
+    def test_a_setlist_imported(self):
+        app = self.app
+        app.load_csv(os.path.join(ROOT, "templates", "AbleSet.csv"))
+        app._pick_setlist("Setlist 3")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "friday.csv")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("Title,BPM\nHeroes,112\nAbleSet,\n")
+            app.import_setlist(path, ask=False)
+        app.update()
+        self.assertEqual(app.setlist_shown, 3)
+        self.assertEqual(app.setlist_name.get(), "friday")
+        app._keep_setlist()
+        self.assertEqual(app.setlist_lists[3], ("friday", [2, 0]))
+        self.assertEqual(app.df_banks.set_index("Bank_Number").at["2", "Bank_Name_Large"], "HERO")
+        self.assertTrue(app._unsaved())
+        app.load_csv(CSVS[0])               # back as it was, for the other tests
+        app._pick_setlist("Setlist 1")
+
     def test_a_rig(self):
         from unittest import mock
         import gui_configurator as g

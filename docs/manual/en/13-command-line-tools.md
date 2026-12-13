@@ -89,6 +89,14 @@ Makes a configuration for the devices on your board, as **Start from Your Rig…
 
 Puts the names of a MainStage concert's patches into the configuration's [preset names](09-the-display.md#preset-names), each under its Program Change number, so `$N` shows the patch; without `--csv` it only lists them. `-o` writes another file, `--replace` drops the names of other programs. See [Apple MainStage](11-devices.md#apple-mainstage). A folder that is not a concert ends with 2.
 
+## Setlist_Import: a setlist from another app
+
+```bash
+.venv/bin/python python/Setlist_Import.py friday.csv --csv my-config.csv --list 2
+```
+
+Puts a setlist exported from BandHelper, OnSong, AbleSet or a spreadsheet, or a text file with a song a line, into setlist `--list` (1 when not given) of the configuration, as **Import setlist…** does in the configurators: each song in the bank carrying its name, or in a free bank named after it, and its tempo as the bank's; see [Importing a setlist](04-banks.md#importing-a-setlist). Without `--csv` it only lists the songs read. `-o` writes another file, `--name` names the setlist (the file's name otherwise), `--no-new-banks` leaves out the songs no bank carries, and `--no-tempo` leaves the banks' tempo alone. A file with no songs ends with 2.
+
 ## import_openmidi: the community devices
 
 ```bash

@@ -8,7 +8,7 @@ const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.7/full/";
 // Everything webBridge.py imports; tests/test_web_bridge.py keeps this complete
 const FILES = [
   "webBridge.py", "bankClipboard.py", "bankReorder.py", "bulkEdit.py", "binaryUnpacker.py", "buttonWords.py", "channelPorts.py", "cheatSheet.py", "cmdBinaryPacker.py", "configCsv.py", "configDiff.py", "configPacker.py",
-  "configSchema.py", "deviceDictionary.py", "devices.json", "displayText.py", "flashLayout.py", "rigWizard.py", "settingsBinaryPacker.py", "songFile.py",
+  "configSchema.py", "deviceDictionary.py", "devices.json", "displayText.py", "flashLayout.py", "rigWizard.py", "settingsBinaryPacker.py", "setlistImport.py", "songFile.py",
 ];
 
 // Published, the tools' files sit next to the page; in the repository, in python/
@@ -130,6 +130,11 @@ export class Tools {
   // {name, text}: a bank as a song file (lib/songFile.py)
   saveSong(sections, bank) {
     return JSON.parse(this._call(this.bridge.save_song, JSON.stringify(sections), bank));
+  }
+
+  // {sections, places, notes}: a setlist export's songs as setlist `which`
+  importSetlist(sections, bytes, filename, which, name, newBanks, tempo) {
+    return JSON.parse(this._call(this.bridge.import_setlist, JSON.stringify(sections), bytes, filename, which, name, newBanks, tempo));
   }
 
   // {sections, notes}: a song file's bytes loaded into a bank

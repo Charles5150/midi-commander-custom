@@ -76,6 +76,18 @@ En la demo, A y B pulsados a la vez pasan al siguiente setlist: las 10 canciones
 
 *Firmware 1.33 o posterior.*
 
+### Importar un setlist
+
+El orden de la noche suele estar ya en otra app: BandHelper, OnSong, AbleSet, una hoja de cálculo, un correo. **Import setlist…**, en la pestaña **Setlist** del configurador de escritorio y del navegador, lo lee en el setlist que se ve y lo sustituye; los otros tres se quedan como están. Lee:
+
+- un CSV, con comas, puntos y coma o tabuladores, cuya cabecera tiene una columna `Title`, `Song` o `Name`, y quizá una `Tempo` o `BPM`; sin esa cabecera, la canción es la primera columna;
+- una lista de canciones en HTML, como la que exporta OnSong: las celdas de su columna Title;
+- un archivo de texto, una canción por línea. Se quitan un número delante, `1.`, `01 -` o `3)`, y una duración o un tempo al final, `4:05` o `120 BPM`; se saltan las líneas que solo dicen `Set 2`, `Encore` o `Break`. Las líneas numeradas `1 Heroes`, `2 Jump` pierden el número solo cuando todas cuentan desde 1, así que `99 Luftballons` conserva el suyo.
+
+Cada canción va al banco que lleva su nombre: aquel cuya línea de información, o nombre grande, es el principio del título, comparando solo letras y cifras, sin mayúsculas ni acentos. `Sweet Ch` o `SCOM` llevan *Sweet Child O' Mine*; gana el nombre más largo. Una canción que ningún banco lleva ocupa el primer banco libre, sin nombre y sin comandos en sus botones ni al entrar, y le pone nombre: el grande, las iniciales de un título de tres palabras o más, o si no sus cuatro primeras letras, y la línea de información, el título cortado a ocho caracteres. Si el archivo trae el tempo, los BPM de la canción pasan a ser el tempo que el banco pone al entrar, un `Tap` `Set`: cambia el que haya o usa el primer comando vacío. El setlist toma el nombre del archivo si no tiene uno.
+
+Antes de sustituir nada, el configurador dice cuántas canciones encontró en un banco, cuáles fueron a bancos nuevos y qué no cupo: no quedan bancos libres, más de 32 canciones, o **Follow the setlist** sigue desactivado. Los bancos nuevos tienen nombre pero aún nada en los botones; [Load song](#canciones-un-banco-en-un-archivo-propio) llena uno desde un archivo de canción. `Setlist_Import.py` hace lo mismo desde la línea de comandos; mira [Setlist_Import](13-command-line-tools.md#setlist_import-un-setlist-de-otra-app).
+
 ### Elegir una canción desde el ordenador
 
 Un DAW que reproduce las pistas de acompañamiento, o un control de show, puede decirle a la pedalera qué canción viene. Con **Change bank from MIDI** en la pestaña **Global** en `PC` o `CC`, el número que envía es un banco, así que mover una canción en el setlist obliga a cambiar también la sesión. En `Song PC` o `Song CC` es el puesto de la canción en el setlist que sigue la pedalera: 0 es la primera canción, 4 la quinta, estén donde estén esas canciones y se haya reordenado como se haya reordenado la lista, en el ordenador o en la pedalera.
