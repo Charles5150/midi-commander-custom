@@ -11,6 +11,8 @@ on:
     paths-ignore:
       - "docs/**"
       - "**.md"
+  # Run by hand (Actions > Build > Run workflow) to try the install on macOS too
+  workflow_dispatch:
 
 jobs:
   firmware:
@@ -148,8 +150,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-15, ubuntu-latest]
+        # GitHub has had too few macOS arm64 runners since November 2026: the job
+        # waited 15 minutes and was cancelled, failing the build, on most pushes
+        # (actions/runner-images#15291). So macOS only runs when the workflow is
+        # started by hand, and even then a runner that never comes fails nothing.
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["windows-latest", "macos-15", "ubuntu-latest"]' || '["windows-latest", "ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.os == 'macos-15' }}
     steps:
       - uses: actions/checkout@v4
 
