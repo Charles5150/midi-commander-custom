@@ -2266,8 +2266,9 @@ static HAL_StatusTypeDef PCD_EP_ISR_Handler(PCD_HandleTypeDef *hpcd)
         /* clear int flag */
         PCD_CLEAR_TX_EP_CTR(hpcd->Instance, epindex);
 
-        /* Manage all non bulk/isoc transaction Bulk Single Buffer Transaction */
-        if ((ep->type == EP_TYPE_INTR) || (ep->type == EP_TYPE_CTRL) ||
+        /* Manage all non bulk/isoc transaction Bulk Single Buffer Transaction
+           (MIDI Commander: every endpoint is single buffered, see USB_EP_IS_DBL_BUF) */
+        if ((USB_EP_IS_DBL_BUF(ep) == 0U) || (ep->type == EP_TYPE_INTR) || (ep->type == EP_TYPE_CTRL) ||
            ((ep->type == EP_TYPE_BULK) && ((wEPVal & USB_EP_KIND) == 0U)))
         {
           /* multi-packet on the NON control IN endpoint */

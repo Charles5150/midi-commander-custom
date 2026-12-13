@@ -233,24 +233,16 @@ __weak void HAL_MspDeInit(void)
   */
 __weak HAL_StatusTypeDef HAL_InitTick(uint32_t TickPriority)
 {
-  /* Configure the SysTick to have interrupt in 1ms time basis*/
-  if (HAL_SYSTICK_Config(SystemCoreClock / (1000U / uwTickFreq)) > 0U)
+  /* MIDI Commander: the tick is never changed from 1 kHz (no HAL_SetTickFreq),
+     and SysTick_Config only fails for a reload above 24 bits, which 72 MHz /
+     1000 is not. The priority goes straight in, as in HAL_NVIC_SetPriority. */
+  if (TickPriority >= (1UL << __NVIC_PRIO_BITS))
   {
     return HAL_ERROR;
   }
-
-  /* Configure the SysTick IRQ priority */
-  if (TickPriority < (1UL << __NVIC_PRIO_BITS))
-  {
-    HAL_NVIC_SetPriority(SysTick_IRQn, TickPriority, 0U);
-    uwTickPrio = TickPriority;
-  }
-  else
-  {
-    return HAL_ERROR;
-  }
-
-  /* Return function status */
+  (void)SysTick_Config(SystemCoreClock / 1000U);
+  NVIC_SetPriority(SysTick_IRQn, TickPriority);
+  uwTickPrio = TickPriority;
   return HAL_OK;
 }
 

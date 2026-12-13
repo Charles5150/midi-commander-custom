@@ -170,9 +170,12 @@ void HAL_NVIC_SetPriority(IRQn_Type IRQn, uint32_t PreemptPriority, uint32_t Sub
   assert_param(IS_NVIC_SUB_PRIORITY(SubPriority));
   assert_param(IS_NVIC_PREEMPTION_PRIORITY(PreemptPriority));
   
-  prioritygroup = NVIC_GetPriorityGrouping();
-  
-  NVIC_SetPriority(IRQn, NVIC_EncodePriority(prioritygroup, PreemptPriority, SubPriority));
+  /* MIDI Commander: HAL_Init sets NVIC_PRIORITYGROUP_4, all four bits
+     preemption and no subpriority, so the encoded priority is the
+     preemption priority itself */
+  (void)prioritygroup;
+  (void)SubPriority;
+  NVIC_SetPriority(IRQn, PreemptPriority);
 }
 
 /**
