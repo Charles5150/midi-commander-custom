@@ -863,6 +863,10 @@ class SlotEditor:
             self.initial["OnValue_(CC/PB)"] = ""  # each setting takes values of its own
         if cmd_type == "Exp" and "Loop" in (mode, clean(self.initial.get("KeyMode_(Key)"))):
             self.initial["Number_(PC/CC/Note)"] = ""  # a CC or a loop's length
+        if cmd_type == "Tap" and "Out" in (mode, clean(self.initial.get("KeyMode_(Key)"))) \
+                and mode != clean(self.initial.get("KeyMode_(Key)")):
+            self.initial["OnValue_(CC/PB)"] = ""  # a count of taps
+            self.initial["Number_(PC/CC/Note)"] = ""  # how often they go
         if cmd_type == "Tap" and mode == "Scale" != clean(self.initial.get("KeyMode_(Key)")):
             self.initial["OnValue_(CC/PB)"] = ""  # a percent, not a tempo
             self.initial["Toggle_(CC/PB/Note)"] = "Y"  # the next press puts the tempo back
@@ -1010,6 +1014,18 @@ class SlotEditor:
                 v = IntEntry(self.params, 1, 127, self.initial.get("OffValue_(CC)") or "1", width=50)
                 v.pack(side="left")
                 self.widgets["step"] = v
+            elif mode == "Out":
+                self._label("Taps")
+                v = IntEntry(self.params, 0, 127, self.initial.get("OnValue_(CC/PB)") or "4", width=50)
+                v.pack(side="left")
+                self.widgets["bpm"] = v
+                self._label("Every")
+                d = clean(self.initial.get("Number_(PC/CC/Note)"))
+                n = Option(self.params, LFO_DIVISIONS, d if d in LFO_DIVISIONS else "1/4", width=70)
+                n.pack(side="left")
+                self.widgets["tapdiv"] = n
+                ctk.CTkLabel(self.params, text="(taps the CC below; 0 taps: all the time; Every needs firmware 1.59)",
+                             text_color=MUTED).pack(side="left", padx=8)
             elif mode == "Scale":
                 self._label("Percent")
                 v = IntEntry(self.params, 10, 400, self.initial.get("OnValue_(CC/PB)") or "200", width=55)
@@ -1479,6 +1495,9 @@ class SlotEditor:
                 out["OnValue_(CC/PB)"] = w["bpm"].value()
             if "step" in w:
                 out["OffValue_(CC)"] = w["step"].value()
+            if "tapdiv" in w:
+                div = w["tapdiv"].value()
+                out["Number_(PC/CC/Note)"] = "" if div == "1/4" else div
         if cmd_type == "MMC":
             out["KeyMode_(Key)"] = w["mmcaction"].value()
             out["OnValue_(CC/PB)"] = w["mmcvalue"].value() if "mmcvalue" in w else ""

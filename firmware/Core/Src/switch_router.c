@@ -3044,7 +3044,8 @@ static bool run_list_stack(frame_t *st, uint8_t depth, uint8_t toggle,
 		}
 		if(tapout_cmd && (*pRom & 0xF0) == CMD_CC_NIBBLE){
 			if(!midiCmd_get_cmd_toggle(pRom) || toggle){
-				tempo_tapout_start(pRom[0] & 0x0F, pRom[1] & 0x7F, pRom[2] & 0x7F, tapout_cmd[2] & 0x7F);
+				tempo_tapout_start(pRom[0] & 0x0F, pRom[1] & 0x7F, pRom[2] & 0x7F, tapout_cmd[2] & 0x7F,
+					tapout_cmd[3] ? lfo_div_ticks[tapout_cmd[3] <= LFO_DIV_COUNT ? tapout_cmd[3] - 1 : LFO_DIV_COUNT - 1] : 0);
 				continue;
 			}
 			tempo_tapout_stop(pRom[0] & 0x0F, pRom[1] & 0x7F);	// switched off: then its Off value

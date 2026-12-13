@@ -104,9 +104,10 @@ Mucho equipo toma el tempo de un CC de tap y no del reloj MIDI, o está configur
 
 Pon un comando `Tap` con **Action** `Out` justo encima del CC de tap del aparato, con su número y su valor de encendido, y ese CC pasa a ser el tap del aparato:
 
-- Sale en los **Taps** pulsos siguientes, 4 si está vacío (`OnValue`), a partir del próximo pulso, así que los dos primeros van separados un pulso entero y el aparato lee bien el tempo.
-- Y otra vez tras cada cambio de tempo mientras sigas en el banco: un `Set`, `Up` o `Down`, o tus taps en el botón `Tap` de la propia pedalera. Un tap en la pedalera es un pulso, así que el aparato recibe los taps de tu pie, y luego tantos pulsos más.
-- Con **Taps** a 0 sale en todos los pulsos, hasta que cambias de banco.
+- Sale **Taps** veces, 4 si está vacío (`OnValue`), a partir del próximo pulso, así que los dos primeros van separados un pulso entero y el aparato lee bien el tempo.
+- **Every** (`Number`) marca a una subdivisión del tempo en vez de al pulso: `1/8.` le da a un delay su corchea con puntillo, `1/8` una corchea, `1/8T` un tresillo de corchea, `1/2` una blanca; vale cualquiera de las divisiones del [LFO](#lfo-sincronizado-al-tempo), de `1/16T` a `4/1`. Los taps empiezan en un pulso y van a esa distancia, así que un aparato sin subdivisión propia la recibe, mientras la pedalera y su reloj siguen a negras. Vacío, o `1/4`, es el pulso (firmware 1.59 o posterior; antes, siempre el pulso).
+- Y otra vez tras cada cambio de tempo mientras sigas en el banco: un `Set`, `Up` o `Down`, o tus taps en el botón `Tap` de la propia pedalera. Un tap en la pedalera es un pulso, así que el aparato recibe los taps de tu pie, y luego tantos taps más, a la subdivisión si **Every** la indica.
+- Con **Taps** a 0 sale todo el rato, en cada pulso o subdivisión, hasta que cambias de banco.
 - Salir del banco lo para, y también un [Panic](06-commands.md#panic) y cambiar a otra configuración; ir a la segunda página de un banco no. En un botón empieza al dispararse el botón; con un CC que alterna, apagar el botón lo para.
 - Los pulsos son los mismos en los que parpadea el [LED del tap](#led-del-tap): el tempo de la pedalera, su reloj en marcha, o el reloj del ordenador con `Clock_Follow` activado. El tap sale por USB y DIN, como un CC.
 

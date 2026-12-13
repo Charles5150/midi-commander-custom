@@ -575,6 +575,8 @@ def unpack_command(raw: bytes, cycle_labels=None) -> dict:
         elif mode == 8:
             cmd["KeyMode_(Key)"] = "Out"
             cmd["OnValue_(CC/PB)"] = str(b2 & 0x7F)
+            if b3:
+                cmd["Number_(PC/CC/Note)"] = LFO_DIVISIONS[min(b3 - 1, len(LFO_DIVISIONS) - 1)]
         elif mode == 10:
             cmd["KeyMode_(Key)"] = "Scale"
             cmd["OnValue_(CC/PB)"] = str((b2 & 0x7F) | ((b3 & 0x7F) << 7))

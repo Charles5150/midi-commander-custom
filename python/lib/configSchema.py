@@ -272,6 +272,7 @@ COMMAND_SPECS = {
     "Tap": {"fields": [_f(MODE, "Action", _choice(TAP_MODES)),
                        _f(ON, "BPM", _int(30, 300), default="120", **_when(MODE, "Set")),
                        _f(ON, "Taps", _int(0, 127), default="4", **_when(MODE, "Out")),
+                       _f(NUM, "Every", _choice(LFO_DIVISIONS), default="1/4", **_when(MODE, "Out")),
                        _f(ON, "Percent", _int(10, 400), default="200", **_when(MODE, "Scale")),
                        _f(TOG, "Toggle", CHECK, default="Y", **_when(MODE, "Scale")),
                        _f(OFF, "Step", _int(1, 127), default="1",
@@ -283,8 +284,9 @@ COMMAND_SPECS = {
                                 "or the clock stops; they play back on their beats whenever the clock runs here",
                       "Playback": "switches playing back recorded presses off and on",
                       "Erase": "drops this bank's recorded presses",
-                      "Out": "sends the CC below on the next Taps beats, and again after each change of "
-                             "tempo, until the bank changes (0: every beat), for a device with a tap CC",
+                      "Out": "sends the CC below Taps times, every beat or note division, and again after each "
+                             "change of tempo, until the bank changes (0: all the time), for a device with a tap "
+                             "CC; Every other than 1/4 needs firmware 1.59",
                       "Save": "keeps the tempo for next time: writes it into this bank's enter list, in its "
                               "Tap Set or in an empty command",
                       "Scale": "sets the tempo to Percent of itself: 200 doubles it, 50 halves it; "

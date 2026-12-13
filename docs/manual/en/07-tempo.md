@@ -104,9 +104,10 @@ Plenty of gear takes its tempo from a tap CC and not from MIDI clock, or is set 
 
 Put a `Tap` command with **Action** `Out` right above the device's tap CC, its tap number with its on value, and that CC becomes the device's tap:
 
-- It goes out on the next **Taps** beats, 4 when empty (`OnValue`), from the next beat on, so the first two are a whole beat apart and the device reads the tempo right.
-- And again after every change of tempo while you stay in the bank: a `Set`, `Up` or `Down`, or your taps on the pedal's own `Tap` button. A tap on the pedal is a beat, so the device is tapped with your foot, then for as many beats more.
-- With **Taps** at 0 it goes out on every beat, until the bank changes.
+- It goes out **Taps** times, 4 when empty (`OnValue`), from the next beat on, so the first two are a whole beat apart and the device reads the tempo right.
+- **Every** (`Number`) taps at a note division of the tempo instead of the beat: `1/8.` gives a delay its dotted eighth, `1/8` an eighth, `1/8T` an eighth triplet, `1/2` a half note, any of the [LFO's](#tempo-synced-lfo) divisions from `1/16T` to `4/1`. The taps start on a beat and come that far apart, so a device with no subdivision of its own gets one, while the pedal and its clock stay on the beat. Empty, or `1/4`, is the beat (firmware 1.59 or later; before, always the beat).
+- And again after every change of tempo while you stay in the bank: a `Set`, `Up` or `Down`, or your taps on the pedal's own `Tap` button. A tap on the pedal is a beat, so the device is tapped with your foot, then for as many taps more, at the division if **Every** gives one.
+- With **Taps** at 0 it goes out all the time, on every beat or division, until the bank changes.
 - Leaving the bank stops it, and so do a [Panic](06-commands.md#panic) and a switch to another configuration; a bank's second page does not. On a button it starts as the button fires; with a toggling CC, switching the button off stops it.
 - The beats are the ones the [tap LED](#tap-led) flashes on: the pedal's tempo, its running clock, or the host's clock with `Clock_Follow` on. The tap goes to USB and DIN, as a CC does.
 

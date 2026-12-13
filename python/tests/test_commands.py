@@ -377,6 +377,27 @@ class TempoCommandTest(unittest.TestCase):
             self.assertEqual((d["CommandType"], d["KeyMode_(Key)"], d["OnValue_(CC/PB)"], d["Toggle_(CC/PB/Note)"]),
                              ("Tap", "Scale", pct, tog))
 
+    def test_out_division(self):
+        """Tap Out at a division (1.59): byte 3 is 1 + its LFO_DIVISIONS index, 0 for the beat as before."""
+        out = lambda div: self.pack("Tap", "Out", step="", number=div, start="0")
+        self.assertEqual(list(out("")), [0x78, 0, 0, 0])
+        self.assertEqual(list(out("1/4")), [0x78, 0, 0, 0])
+        self.assertEqual(list(out("1/8.")), [0x78, 0, 0, cbp.LFO_DIVISIONS.index("1/8.") + 1])
+        self.assertEqual(list(out("1/16T")), [0x78, 0, 0, 1])
+        self.assertRaises(ValueError, out, "1/5")
+        self.assertEqual(list(out("7")), [0x78, 0, 0, 0])   # a number left there before 1.59
+        for div in cbp.LFO_DIVISIONS:
+            d = unpacker.unpack_command(out(div))
+            self.assertEqual((d["KeyMode_(Key)"], d.get("Number_(PC/CC/Note)", "") or "1/4"), ("Out", div))
+        self.assertEqual(unpacker.unpack_command(out("1/4")).get("Number_(PC/CC/Note)", ""), "")
+
+    def test_out_division_in_the_firmware(self):
+        """The firmware reads byte 3 through the same table."""
+        header = firmware_source("Inc", "midi_defines.h")
+        self.assertIn("#define LFO_DIV_TICKS\t\t{%s}" % ", ".join(map(str, cbp.LFO_DIV_TICKS)), header)
+        self.assertIn("tapout_cmd[3] ? lfo_div_ticks[tapout_cmd[3] <= LFO_DIV_COUNT ? tapout_cmd[3] - 1",
+                      firmware_source("Src", "switch_router.c"))
+
     def test_scale_in_the_firmware(self):
         header = firmware_source("Inc", "midi_defines.h")
         self.assertRegex(header, r"#define TAP_MODE_SCALE\s+\(%d\)" % cbp.TAP_MODE_SCALE)

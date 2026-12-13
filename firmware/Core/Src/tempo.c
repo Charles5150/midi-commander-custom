@@ -367,25 +367,31 @@ uint32_t tempo_grid_wait(uint8_t beats, uint32_t *target, bool *ext, bool count)
 
 /*
  * Tap out. A device that takes a tap CC but not the clock gets one on each
- * beat the tap LED shows, so the first two are a whole beat apart and the
- * taps line up with the pedal's own; a tap on the pedal is a beat too, so
- * tapping the pedal taps the device as well, and the run goes on after it.
+ * beat the tap LED shows, or on each `div` clocks (24ths of a beat) from the
+ * beat a run starts on (1.59), so the first two are a whole interval apart
+ * and the taps line up with the pedal's own beats; a tap on the pedal is a
+ * beat too, so tapping the pedal taps the device as well, and the run goes
+ * on after it.
  */
 #define TAPOUT_SLOTS	(4)
+#define TAPOUT_NONE		(0xFFFFFFFFUL)
 
 typedef struct {
 	uint32_t beat;		// the last beat seen
+	uint32_t base;		// the beat the run counts its taps from
+	uint32_t slot;		// the last tap's interval from base
 	uint32_t sent;		// when the last tap went
 	uint8_t sets;		// the tempo set the run is for
 	uint8_t channel, cc, value;
-	uint8_t count;		// taps a run sends, 0 for every beat
+	uint8_t count;		// taps a run sends, 0 for every one
 	uint8_t left;
+	uint8_t div;		// clocks between taps
 	bool active;
 } tapout_t;
 
 static tapout_t tapouts[TAPOUT_SLOTS];
 
-void tempo_tapout_start(uint8_t channel, uint8_t cc, uint8_t value, uint8_t count){
+void tempo_tapout_start(uint8_t channel, uint8_t cc, uint8_t value, uint8_t count, uint8_t div){
 	tapout_t *t = NULL;
 	for(uint8_t i=0; i<TAPOUT_SLOTS && t == NULL; i++){
 		if(tapouts[i].active && tapouts[i].channel == channel && tapouts[i].cc == cc) t = &tapouts[i];
@@ -396,6 +402,8 @@ void tempo_tapout_start(uint8_t channel, uint8_t cc, uint8_t value, uint8_t coun
 	if(t == NULL) return;
 	uint32_t ms;
 	tempo_beat_now(&t->beat, &ms);
+	t->base = t->beat + 1;	// from the next beat on
+	t->slot = TAPOUT_NONE;
 	t->sets = tempo_sets;
 	t->sent = HAL_GetTick() - 60000UL;
 	t->channel = channel;
@@ -403,6 +411,7 @@ void tempo_tapout_start(uint8_t channel, uint8_t cc, uint8_t value, uint8_t coun
 	t->value = value;
 	t->count = count;
 	t->left = count;
+	t->div = div ? div : CLOCKS_PER_BEAT;
 	t->active = true;
 }
 
@@ -419,19 +428,32 @@ void tempo_tapout_stop_all(void){
 static void tapout_task(void){
 	uint32_t beat, ms;
 	tempo_beat_now(&beat, &ms);
+	uint32_t beat_ms = 60000UL / (bpm ? bpm : 120);
+	uint32_t clk = ms * CLOCKS_PER_BEAT / beat_ms;	// clocks into the beat
+	if(clk >= CLOCKS_PER_BEAT) clk = CLOCKS_PER_BEAT - 1;
+	uint32_t now = HAL_GetTick();
 	for(uint8_t i=0; i<TAPOUT_SLOTS; i++){
 		tapout_t *t = &tapouts[i];
 		if(!t->active) continue;
 		if(t->sets != tempo_sets){	// a tempo set, even the same again: a new run
 			t->sets = tempo_sets;
 			t->left = t->count;
+			// counted from this beat: a tap that made it a new beat goes out now
+			t->slot = (beat == t->beat) ? clk / t->div : TAPOUT_NONE;
+			t->base = beat;
 		}
-		if(beat == t->beat) continue;
 		t->beat = beat;
+		int32_t rel = (int32_t)((beat - t->base) * CLOCKS_PER_BEAT + clk);
+		if(rel < 0){
+			if(rel < -CLOCKS_PER_BEAT) t->base = beat + 1;	// the beat went elsewhere: the host's clock
+			continue;
+		}
+		uint32_t slot = (uint32_t)rel / t->div;
+		if(slot == t->slot) continue;
+		t->slot = slot;
 		// A tap on the pedal right on the free beat makes two beats at once:
 		// the device gets one tap, never two a moment apart
-		uint32_t now = HAL_GetTick();
-		if(now - t->sent < 30000UL / (bpm ? bpm : 120)) continue;
+		if(now - t->sent < (uint32_t)t->div * beat_ms / (2 * CLOCKS_PER_BEAT)) continue;
 		if(t->count){
 			if(!t->left) continue;
 			t->left--;

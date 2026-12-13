@@ -93,11 +93,12 @@ void tempo_external_position(uint16_t sixteenths);	// interrupt context, 0xF2
 bool tempo_external_present(void);
 
 /*
- * Tap out: a device's tap CC sent on the beat, `count` beats after it starts
- * and after every change of tempo, or on every beat with count 0. Started
- * again for the same CC it starts over; stopped by a bank change.
+ * Tap out: a device's tap CC sent on the beat, or every `div` clocks (24ths
+ * of a beat, 0 for a beat), `count` times after it starts and after every
+ * change of tempo, or all the time with count 0. Started again for the same
+ * CC it starts over; stopped by a bank change.
  */
-void tempo_tapout_start(uint8_t channel, uint8_t cc, uint8_t value, uint8_t count);
+void tempo_tapout_start(uint8_t channel, uint8_t cc, uint8_t value, uint8_t count, uint8_t div);
 void tempo_tapout_stop(uint8_t channel, uint8_t cc);
 void tempo_tapout_stop_all(void);
 

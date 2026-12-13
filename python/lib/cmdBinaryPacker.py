@@ -564,6 +564,7 @@ TAP_MODE_TAP, TAP_MODE_CLOCK, TAP_MODE_SET, TAP_MODE_UP, TAP_MODE_DOWN, \
 TAP_REPEAT_BIT = 0x80
 TEMPO_BPM_MIN, TEMPO_BPM_MAX = 30, 300
 TAP_SCALE_MIN, TAP_SCALE_MAX, TAP_SCALE_DEFAULT = 10, 400, 200
+TAPOUT_DEFAULT_DIV = "1/4"  # stored as 0, as before 1.59; others as 1 + their index
 
 
 def cmd_tap(cmd):
@@ -571,8 +572,9 @@ def cmd_tap(cmd):
     clock, Set to set the tempo to OnValue BPM, or Up/Down to move it by
     OffValue BPM (1 when empty), with Repeat to keep moving while held.
     Record, Playback and Erase work the bank's recorded presses (1.24).
-    Out turns the CC below it into a device's tap, sent on OnValue beats
-    (4 when empty, 0 for every beat) after each change of tempo (1.25).
+    Out turns the CC below it into a device's tap, sent OnValue times
+    (4 when empty, 0 for all the time) after each change of tempo (1.25),
+    on the beat or every Number_ note division (LFO_DIVISIONS, 1.59).
     Save writes the tempo into the bank's enter list (1.26). Scale sets the
     tempo to OnValue percent of itself (200 when empty: double time, 50 half
     time); as a toggle the next press puts it back (1.58)."""
@@ -583,7 +585,12 @@ def cmd_tap(cmd):
         return [CMD_TAP_NIBBLE | TAP_MODE_SCALE, toggle, pct & 0x7F, pct >> 7]
     if text.startswith("OUT"):
         taps = max(0, min(127, safe_int(cmd.get("OnValue_(CC/PB)", ""), 4)))
-        return [CMD_TAP_NIBBLE | TAP_MODE_OUT, 0, taps, 0]
+        div = str(cmd.get("Number_(PC/CC/Note)", "")).strip()
+        if div in ("", "nan") or div.replace(".", "").isdigit():
+            div = TAPOUT_DEFAULT_DIV  # empty, or a number from before 1.59, which read none
+        if div not in LFO_DIVISIONS:
+            raise ValueError(f"Tap Out division must be one of {', '.join(LFO_DIVISIONS)}, not {div!r}")
+        return [CMD_TAP_NIBBLE | TAP_MODE_OUT, 0, taps, 0 if div == TAPOUT_DEFAULT_DIV else LFO_DIVISIONS.index(div) + 1]
     for name, mode in (("RECORD", TAP_MODE_RECORD), ("PLAYBACK", TAP_MODE_PLAYBACK), ("ERASE", TAP_MODE_ERASE),
                        ("SAVE", TAP_MODE_SAVE)):
         if text.startswith(name):

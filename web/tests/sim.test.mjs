@@ -2390,6 +2390,50 @@ test("Tap Save keeps the tapped tempo in the bank's enter list, set again on ent
   assert.ok(after.length === 3 && after.every((g) => Math.abs(g - 600) <= 2), `100 BPM after a restart: ${after}`);
 });
 
+test("Tap Out taps at a note division: a dotted eighth, a half, a triplet, after entering and after each change of tempo (before 1.59, only on the beat)", async () => {
+  const tapAt = async (div, taps) => {
+    const tweak = [
+      "e = d['BankEnter_Settings']",
+      "r = e.index[e.Bank_Number.astype(str) == '6'][0]",
+      `e.loc[r, 'A_Number_(PC/CC/Note)'] = '${div}'`,
+      `e.loc[r, 'A_OnValue_(CC/PB)'] = '${taps}'`,
+    ].join("\n");
+    const sim = simWithDemo(await flashWith(packDemo(tweak)));
+    sim.run(10000);
+    const seen = [];
+    sim.onOutput = (port, msg) => {
+      if (port === "USB" && msg[0] === 0xb2 && msg[1] === 64) seen.push(sim.e.sim_tick());
+    };
+    const run = (ms) => { for (let t = 0; t < ms; t += 5) sim.run(5); };
+    sim.usbIn([0xb0, 32, 6]);               // the tempo bank, at 120 BPM
+    return { sim, seen, run };
+  };
+  const gaps = (seen) => seen.slice(1).map((t, i) => t - seen[i]);
+
+  let { sim, seen, run } = await tapAt("1/8.", 6);
+  run(4000);
+  assert.equal(seen.length, 6, "six taps on entering");
+  assert.ok(gaps(seen).every((g) => Math.abs(g - 375) <= 6), `a dotted eighth apart at 120 BPM: ${gaps(seen)}`);
+  seen.length = 0;
+  sim.footswitch(6, true);                  // BPM+: 121, six taps more
+  run(100);
+  sim.footswitch(6, false);
+  run(4000);
+  assert.equal(seen.length, 6, "six taps after the new tempo");
+  assert.ok(gaps(seen).every((g) => Math.abs(g - 372) <= 6), `at 121 BPM: ${gaps(seen)}`);
+
+  ({ sim, seen, run } = await tapAt("1/2", 3));
+  run(5000);
+  assert.equal(seen.length, 3);
+  assert.ok(gaps(seen).every((g) => Math.abs(g - 1000) <= 6), `a half note apart: ${gaps(seen)}`);
+
+  ({ sim, seen, run } = await tapAt("1/8T", 0));
+  run(2000);
+  const g = gaps(seen.slice(0, 9));
+  assert.ok(seen.length >= 9, `all the time: ${seen.length}`);
+  assert.ok(g.every((x) => Math.abs(x - 167) <= 6), `an eighth triplet apart: ${g}`);
+});
+
 test("Tap Scale doubles or halves the tempo, and as a toggle the next press puts it back, lit meanwhile (before 1.58, nothing did)", async () => {
   // Bank 6: STRT becomes x2 as a toggle, STOP /2 on every press
   const scale = (b, pct, tog) => `r = (s.Bank_Number.astype(str) == '6') & (s.Button_Identifier.astype(str) == '${b}')\n`

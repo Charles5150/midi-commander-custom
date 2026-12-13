@@ -135,7 +135,8 @@ class _Words:
                 "Up": "nudges the tempo up", "Down": "nudges the tempo down",
                 "Up Repeat": "nudges the tempo up while held", "Down Repeat": "nudges the tempo down while held",
                 "Record": "records a run of presses", "Playback": "plays the recorded run back",
-                "Erase": "erases the recorded run", "Out": "taps a device's tempo",
+                "Erase": "erases the recorded run",
+                "Out": "taps a device's tempo" + (f" every {number}" if number not in ("", "1/4") else ""),
                 "Save": "saves the tempo with the bank",
                 "Scale": {"200": "doubles the tempo", "50": "halves the tempo"}.get(
                     on, f"sets the tempo to {on or 200}% of itself"),

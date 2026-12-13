@@ -350,7 +350,9 @@
 // Tap Out (1.25): like a Ramp, turns the CC command right below it into a
 // device's tap: its On value goes out on each of the next byte 2 beats of the
 // pedal's tempo, from the next beat on, and again after every change of tempo
-// until the bank is left. Byte 2 at 0 sends it on every beat. See tempo.c.
+// until the bank is left. Byte 2 at 0 sends it on every beat. Byte 3 (1.59)
+// taps at a note division instead of the beat: 1 + an index into the LFO_DIV_
+// table below, 0 for the beat. See tempo.c.
 #define TAP_MODE_OUT		(8)
 // Tap Save (1.26): keeps the tempo for the next time the bank is entered, in
 // the first Tap Set of its enter list, or in its first empty command when it
