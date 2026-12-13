@@ -99,6 +99,20 @@ Un DAW que reproduce las pistas de acompañamiento, o un control de show, puede 
 
 *Firmware 1.38 o posterior; el firmware anterior ignora estos dos modos.*
 
+### El MIDI de las canciones para BandHelper y OnSong
+
+BandHelper y OnSong pueden enviar MIDI al cargar una canción, así que pasar de página en el iPad también puede llevar la pedalera a la canción. **Song MIDI…** en la pestaña **Setlist**, en el configurador de escritorio y en el navegador, escribe lo que envía cada canción, en hexadecimal, listo para pegar:
+
+- una canción en un banco envía el cambio a ese banco, según diga **Change bank from MIDI** en la pestaña **Global**: `B0 20 0C` es el CC 32 con valor 12 para el banco 12, `C0 03` el Program Change 3 para la cuarta canción con `Song PC`. La pantalla muestra entonces el nombre del propio banco. Con `Song PC` o `Song CC` el número es el puesto de la canción en el setlist que se ve, así que la pedalera tiene que estar siguiendo ese;
+- una canción que ningún banco lleva envía su título a la pantalla, con el SysEx que envía [`Send_Text`](13-command-line-tools.md#send_text-escribir-en-la-pantalla), hasta que cambia el banco: `F0 7D 48 02 00 48 65 72 6F 65 73 F7` escribe `HEROES`. La pedalera se queda en el banco en que estaba.
+
+Las canciones son las del setlist, con el nombre de sus bancos, o, con **From a setlist file…**, las de un setlist exportado de BandHelper, OnSong o AbleSet, cada una buscada en un banco por su nombre como lo hace [Importar un setlist](#importar-un-setlist); entonces va a la pantalla su título completo. La ventana las pone una por línea, `//` y la canción, y luego sus bytes; **Copy**, en el navegador, copia una línea, y **Save…** o **Download** las escribe todas en un archivo de texto.
+
+- **BandHelper**: en **Repertoire > MIDI/OSC Presets**, un preset cuyo campo **Raw MIDI** lleve la línea de la canción, comentario `//` incluido; añádelo a la canción y haz que **Settings > App Control** envíe MIDI en **Song Selection**.
+- **OnSong**: en el MIDI de la canción, bajo **Send**, un evento por mensaje: un evento **Program** o **Control** con el canal y los números que da la línea, o un evento **SysEx** con los bytes de un título.
+
+Los dos mensajes en una línea no servirían: la pedalera cambia de banco después de leer el mensaje, y el cambio borra un título que llegara con él. `Song_MIDI.py` hace lo mismo desde la línea de comandos; mira [Song_MIDI](13-command-line-tools.md#song_midi-para-bandhelper-y-onsong).
+
 ### En el CSV
 
 `Setlist_Mode` `Y` en `Global_Settings` lo activa, y `N` (lo predeterminado) lo desactiva; `Setlist_Display` `Y` muestra el puesto en la lista (firmware 0.94). La sección `Setlist` es opcional: filas de `Position` y `Bank_Number` (0–31). Hasta 32 puestos, ordenados por `Position`, así que las filas pueden ir en cualquier orden y los puestos pueden saltarse números; los números de banco no válidos se descartan.

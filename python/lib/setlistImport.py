@@ -319,3 +319,98 @@ def import_setlist(sections: dict, songs: list, which: int = 1, name: str = None
     lists[which] = (old_name if name is None else display_text(name).strip()[:SETLIST_NAME_LEN], banks)
     out[SETLIST_SECTION] = setlist_frame(lists)
     return out, places, notes
+
+
+# --- the MIDI each song sends --------------------------------------------------
+# BandHelper and OnSong send raw MIDI, in hex, when a song is loaded: the
+# pedal's change to the song's bank, or, for a song no bank carries, the SysEx
+# writing its title on the display. Not both: the pedal changes bank from its
+# main loop, after a title arriving with the change, and the change clears it.
+TEXT_SYSEX_HEAD = (0xF0, 0x7D, 72, 2, 0)   # set text, whole top line, until the bank changes
+TEXT_SYSEX_MAX = 32
+
+
+def _globals(sections: dict) -> dict:
+    g = sections.get("Global_Settings")
+    if g is None:
+        return {}
+    return {_cell(r.get("Label")): _cell(r.get("Value")) for _, r in g.iterrows()}
+
+
+def title_sysex(title: str) -> list:
+    """The SysEx putting the title on the display's top line until the bank
+    changes; what does not fit scrolls, up to 32 characters."""
+    body = [ord(c) for c in display_text(title).strip()[:TEXT_SYSEX_MAX]]
+    return list(TEXT_SYSEX_HEAD) + body + [0xF7]
+
+
+def hex_bytes(data) -> str:
+    return " ".join(f"{b:02X}" for b in data)
+
+
+def song_midi(sections: dict, songs: list, which: int = 1, banks: list = None):
+    """([(song, bank or None, place or None, hex)], notes): for each song the
+    bytes that take the pedal to its bank, by Bank_Change_Mode, whose name
+    the display then shows, or else its title on the display. place is the song's 0-based place in setlist which
+    when the mode picks songs by place. banks, one per song, says where the
+    songs are instead of their names."""
+    if not 1 <= which <= SETLIST_COUNT:
+        raise ValueError(f"the setlist must be 1-{SETLIST_COUNT}, not {which}")
+    g = _globals(sections)
+    mode = g.get("Bank_Change_Mode", "Off") or "Off"
+    channel = g.get("Bank_Change_Channel", "Any")
+    ch = int(channel) - 1 if channel.isdigit() and 1 <= int(channel) <= 16 else 0
+    try:
+        cc = max(0, min(127, int(float(g.get("Bank_Change_CC", "0") or 0))))
+    except ValueError:
+        cc = 0
+    by_place = mode in ("Song PC", "Song CC") and g.get("Setlist_Mode", "N").upper() in ("Y", "YES", "1", "TRUE")
+    order = setlists(sections.get(SETLIST_SECTION))[which][1]
+    names = bank_names(sections)
+    out, notes, unplaced, unbanked = [], [], [], []
+    if mode not in ("PC", "CC", "Song PC", "Song CC"):
+        notes.append("Change bank from MIDI is Off in the Global tab: the songs only write their title")
+    for i, song in enumerate(songs):
+        bank = banks[i] if banks is not None else match_bank(song.title, names)
+        place, number = None, None
+        if bank is None:
+            unbanked.append(song.title)
+        elif by_place:
+            if bank in order:
+                place = number = order.index(bank)
+            else:
+                unplaced.append(song.title)
+        elif mode in ("PC", "CC", "Song PC", "Song CC"):
+            number = bank
+        if number is not None:
+            data = [0xC0 | ch, number] if mode.endswith("PC") else [0xB0 | ch, cc, number]
+        else:
+            data = title_sysex(song.title)
+        out.append((song, bank, place, hex_bytes(data)))
+    if unbanked and mode != "Off":
+        notes.append("no bank carries " + ", ".join(unbanked) + ": only the title is sent")
+    if unplaced:
+        notes.append(f"not in setlist {which}: " + ", ".join(unplaced) + ": only the title is sent")
+    return out, notes
+
+
+def setlist_songs(sections: dict, which: int = 1):
+    """(songs, banks) of setlist which, the songs titled by their banks'
+    names, the info line when it is the longer."""
+    names = bank_names(sections)
+    banks = setlists(sections.get(SETLIST_SECTION))[which][1]
+    songs = []
+    for b in banks:
+        large, small = names.get(b, ("", ""))
+        songs.append(Song((small if len(small) >= len(large) else large) or f"Bank {b}"))
+    return songs, banks
+
+
+def midi_text(rows: list) -> str:
+    """The messages as text to paste from: a // comment naming each song
+    (BandHelper's Raw MIDI field takes them), then its bytes."""
+    lines = []
+    for i, (song, bank, place, data) in enumerate(rows, 1):
+        where = "no bank" if bank is None else f"bank {bank}" + ("" if place is None else f", song {place + 1}")
+        lines += [f"// {i}. {song.title} ({where})", data, ""]
+    return "\n".join(lines)

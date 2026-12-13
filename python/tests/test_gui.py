@@ -459,6 +459,21 @@ class GuiTest(unittest.TestCase):
         app.load_csv(CSVS[0])               # back as it was, for the other tests
         app._pick_setlist("Setlist 1")
 
+    def test_song_midi(self):
+        app = self.app
+        app.load_csv(CSVS[0])
+        app._pick_setlist("Setlist 3")       # empty in the demo: says so, no error to click
+        win = app.song_midi()
+        app.update()
+        self.assertEqual(win.song_midi_text, "")
+        win.destroy()
+        app._pick_setlist("Setlist 1")
+        win = app.song_midi()
+        app.update()
+        self.assertTrue(win.song_midi_text.startswith("// 1. "))
+        self.assertIn("B0 20", win.song_midi_text)
+        win.destroy()
+
     def test_a_rig(self):
         from unittest import mock
         import gui_configurator as g

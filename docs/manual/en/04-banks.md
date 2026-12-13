@@ -99,6 +99,20 @@ A DAW playing the backing tracks, or a show control, can tell the pedal which so
 
 *Firmware 1.38 or later; older firmware ignores these two modes.*
 
+### The song's MIDI for BandHelper and OnSong
+
+BandHelper and OnSong can send MIDI as a song loads, so turning the page on the iPad can also take the pedal to the song. **Song MIDI…** in the **Setlist** tab, in the desktop configurator and in the browser, writes out what each song sends, in hex, ready to paste:
+
+- a song in a bank sends the change to that bank, as **Change bank from MIDI** in the **Global** tab says: `B0 20 0C` is CC 32 with value 12 for bank 12, `C0 03` Program Change 3 for `Song PC`'s fourth song. The display then shows the bank's own name. With `Song PC` or `Song CC` the number is the song's place in the setlist shown, so the pedal must be following that one;
+- a song no bank carries sends its title to the display, the SysEx [`Send_Text`](13-command-line-tools.md#send_text-write-on-the-display) sends, until the bank changes: `F0 7D 48 02 00 48 65 72 6F 65 73 F7` writes `HEROES`. The pedal stays on the bank it was on.
+
+The songs are the setlist's, titled by their banks' names, or, with **From a setlist file…**, those of a setlist exported from BandHelper, OnSong or AbleSet, each found in a bank by its name as [Importing a setlist](#importing-a-setlist) finds them; their full titles then go to the display. The window lists them one a line, `//` and the song, then its bytes; **Copy**, in the browser, copies one line, and **Save…** or **Download** writes them all to a text file.
+
+- **BandHelper**: in **Repertoire > MIDI/OSC Presets**, a preset whose **Raw MIDI** field holds the song's line, `//` comment and all; attach it to the song, and have **Settings > App Control** send MIDI on **Song Selection**.
+- **OnSong**: in the song's MIDI, under **Send**, an event per message: a **Program** or **Control** event with the channel and numbers the line gives, or a **SysEx** event with the bytes of a title.
+
+Both messages in one line would not do: the pedal changes bank after the message has been read, and the change clears a title that came with it. `Song_MIDI.py` does the same from the command line; see [Song_MIDI](13-command-line-tools.md#song_midi-for-bandhelper-and-onsong).
+
 ### In the CSV
 
 `Setlist_Mode` `Y` in `Global_Settings` turns it on, `N` (the default) off, and `Setlist_Display` `Y` shows the place in it (firmware 0.94). The `Setlist` section is optional: rows of `Position` and `Bank_Number` (0–31). Up to 32 entries, ordered by `Position`, so rows may be in any order and positions may skip numbers; invalid bank numbers are dropped.

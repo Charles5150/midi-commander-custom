@@ -168,6 +168,17 @@ class SchemaTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "no songs"):
             wb.import_setlist(live, b"", "empty.txt", 1, "", True, True)
 
+    def test_song_midi_through_the_page(self):
+        demo = wb.csv_to_sections(read(CSVS[0]))
+        done = json.loads(wb.song_midi(demo, None, "", 1))
+        self.assertTrue(done["rows"] and done["text"].startswith("// 1. "))
+        done = json.loads(wb.song_midi(demo, b"Heroes\nSong 1\n", "friday.txt", 1))
+        self.assertEqual(done["rows"], [["Heroes", None, None, "F0 7D 48 02 00 48 65 72 6F 65 73 F7"],
+                                        ["Song 1", 12, None, "B0 20 0C"]])
+        with self.assertRaisesRegex(ValueError, "no songs"):
+            wb.song_midi(demo, b"", "empty.txt", 1)
+        self.assertEqual(json.loads(wb.song_midi(demo, None, "", 3))["rows"], [])   # empty in the demo
+
     def test_a_rig_through_the_page(self):
         def device(name, channel, follow=True):
             text = read(os.path.join(ROOT, "templates", f"{name}.csv")).decode("utf-8")

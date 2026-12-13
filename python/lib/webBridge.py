@@ -232,6 +232,25 @@ def import_setlist(text: str, data: bytes, filename: str, which: int, name: str,
                        "places": [[s.title, b, how] for s, b, how in places], "notes": notes})
 
 
+def song_midi(text: str, data, filename: str, which: int) -> str:
+    """{"text", "rows", "notes"}: the MIDI each song sends from BandHelper or
+    OnSong (lib/setlistImport.py), for the songs of a setlist export, or of
+    setlist which when data is None; rows [[title, bank or null, place or
+    null, hex]], text the messages to paste; none for an empty setlist."""
+    sections = _from_json(text)
+    banks = None
+    if data is None or type(data).__name__ == "JsNull":   # the page's null
+        data = None
+        songs, banks = setlist_import.setlist_songs(sections, int(which))
+    else:
+        songs = setlist_import.read_songs(_bytes(data), filename)
+    if not songs and data is not None:
+        raise ValueError(f"no songs in {filename}")
+    rows, notes = setlist_import.song_midi(sections, songs, int(which), banks)
+    return json.dumps({"text": setlist_import.midi_text(rows), "notes": notes,
+                       "rows": [[s.title, b, p, h] for s, b, p, h in rows]})
+
+
 def rig_titles(names: str) -> str:
     """{template: the device's name} for a JSON list of template names."""
     return json.dumps({n: rig.title(n) for n in json.loads(names)})

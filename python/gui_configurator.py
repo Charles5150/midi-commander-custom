@@ -4284,6 +4284,8 @@ class MidiCommanderGUI(ctk.CTk):
         ctk.CTkLabel(top, text="Name").pack(side="left", padx=(16, 6))
         self.setlist_name = ctk.CTkEntry(top, width=110, placeholder_text="8 characters")
         self.setlist_name.pack(side="left")
+        ctk.CTkButton(top, text="Song MIDI…", width=110, fg_color=FIELD, hover_color=FIELD_HOVER,
+                      command=self.song_midi).pack(side="right", padx=(8, 0))
         ctk.CTkButton(top, text="Import setlist…", width=130, command=self.import_setlist).pack(side="right")
         self.setlist_frame = ctk.CTkScrollableFrame(tab)
         self.setlist_frame.pack(fill="both", expand=True, padx=10, pady=(0, 10))
@@ -4326,6 +4328,80 @@ class MidiCommanderGUI(ctk.CTk):
         self.setlist_shown = shown
         self._show_setlist()
         self._show_file()
+
+    def song_midi(self, path=None):
+        """The MIDI BandHelper or OnSong sends as each song of the setlist
+        shown loads, or of a setlist export at path, in hex to paste (#238)."""
+        if self.df_buttons is None:
+            return None
+        self._keep_setlist()
+        self.df_setlist = setlist_frame(self.setlist_lists)
+        which = self.setlist_shown
+        win = ctk.CTkToplevel(self)
+        win.title(f"Song MIDI, Setlist {which}")
+        win.transient(self)
+        ctk.CTkLabel(
+            win, font=FONT_SMALL, text_color=MUTED, justify="left", wraplength=640,
+            text="Paste a song's line into BandHelper (a MIDI preset's Raw MIDI field) or OnSong "
+                 "(the song's MIDI: a Program or Control event, or a SysEx one for a title), so loading "
+                 "the song takes the pedal to its bank, "
+                 "or writes its title on the display when no bank carries it.",
+        ).pack(padx=16, pady=(14, 4), anchor="w")
+        said = ctk.CTkLabel(win, font=FONT_SMALL, justify="left", wraplength=640, text="")
+        said.pack(padx=16, pady=4, anchor="w")
+        box = ctk.CTkTextbox(win, font=MONO, wrap="word", width=660, height=340)
+        box.pack(padx=16, pady=4, fill="both", expand=True)
+        win.song_midi_text = ""
+
+        def show(source):
+            try:
+                if source:
+                    with open(source, "rb") as f:
+                        songs = setlist_import.read_songs(f.read(), os.path.basename(source))
+                    banks, where = None, f"The songs of {os.path.basename(source)}, each found in a bank by its name."
+                else:
+                    songs, banks = setlist_import.setlist_songs(self._sections(), which)
+                    where = f"The songs of setlist {which}, titled by their banks' names."
+                    if not songs:
+                        said.configure(text=f"Setlist {which} has no songs: pick a setlist file, "
+                                            "or put songs in it first.")
+                        return
+                if not songs:
+                    raise ValueError(f"no songs in {os.path.basename(source)}")
+                rows, notes = setlist_import.song_midi(self._sections(), songs, which, banks=banks)
+            except (OSError, ValueError) as e:
+                messagebox.showerror("Song MIDI", f"{e}.", parent=win)
+                return
+            win.song_midi_text = setlist_import.midi_text(rows)
+            said.configure(text=where + "".join(f"\n• {n[0].upper()}{n[1:]}." for n in notes))
+            box.configure(state="normal")
+            box.delete("1.0", "end")
+            box.insert("1.0", win.song_midi_text)
+            box.configure(state="disabled")
+
+        def from_file():
+            source = filedialog.askopenfilename(
+                parent=win, title="A setlist export, with the songs' full titles",
+                filetypes=[("Setlists", "*.csv *.txt *.tsv *.html *.htm"), ("All files", "*")])
+            if source:
+                show(source)
+
+        def save():
+            out = filedialog.asksaveasfilename(parent=win, defaultextension=".txt",
+                                               initialfile=f"setlist-{which}-midi.txt")
+            if out:
+                with open(out, "w", encoding="utf-8") as f:
+                    f.write(win.song_midi_text)
+
+        buttons = ctk.CTkFrame(win, fg_color="transparent")
+        buttons.pack(padx=16, pady=(4, 14), fill="x")
+        ctk.CTkButton(buttons, text="Close", width=90, command=win.destroy).pack(side="right")
+        ctk.CTkButton(buttons, text="Save…", width=90, fg_color=FIELD, hover_color=FIELD_HOVER,
+                      command=save).pack(side="right", padx=8)
+        ctk.CTkButton(buttons, text="From a setlist file…", width=150, fg_color=FIELD, hover_color=FIELD_HOVER,
+                      command=from_file).pack(side="left")
+        show(path)
+        return win
 
     def _pick_setlist(self, value):
         self._keep_setlist()

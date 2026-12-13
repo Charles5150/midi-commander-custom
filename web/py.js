@@ -137,6 +137,12 @@ export class Tools {
     return JSON.parse(this._call(this.bridge.import_setlist, JSON.stringify(sections), bytes, filename, which, name, newBanks, tempo));
   }
 
+  // {text, rows, notes}: the MIDI each song sends from BandHelper or OnSong,
+  // for a setlist export's songs, or setlist which's when bytes is null
+  songMidi(sections, bytes, filename, which) {
+    return JSON.parse(this._call(this.bridge.song_midi, JSON.stringify(sections), bytes, filename, which));
+  }
+
   // {sections, notes}: a song file's bytes loaded into a bank
   loadSong(sections, bytes, bank) {
     return JSON.parse(this._call(this.bridge.load_song, JSON.stringify(sections), bytes, bank));

@@ -14,7 +14,8 @@ sys.path.insert(0, ROOT)
 from lib.configCsv import read_config_csv  # noqa: E402
 from lib.configPacker import pack_flash_image, setlists  # noqa: E402
 from lib.setlistImport import (  # noqa: E402
-    Song, bank_names, import_setlist, large_name, match_bank, read_songs,
+    Song, bank_names, import_setlist, large_name, match_bank, midi_text, read_songs, setlist_songs, song_midi,
+    title_sysex,
 )
 
 DEMO = os.path.join(ROOT, "demo-all-features.csv")
@@ -147,3 +148,87 @@ class CommandLineTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def with_globals(sections, **values):
+    """The sections with some Global_Settings changed."""
+    g = sections["Global_Settings"].copy()
+    for label, value in values.items():
+        g.loc[g["Label"] == label, "Value"] = value
+    return {**sections, "Global_Settings": g}
+
+
+class SongMidiTest(unittest.TestCase):
+    """The MIDI BandHelper or OnSong sends as a song loads (#238)."""
+
+    def setUp(self):
+        self.demo = read_config_csv(DEMO)
+
+    def test_the_title_is_the_text_sysex_the_pedal_takes(self):
+        from lib.midiDevice import text_sysex
+        for title in ("Heroes", "Canción del Mariachi", "A title far too long to fit on the display at all"):
+            self.assertEqual(title_sysex(title), text_sysex(title, "line", "bank"))
+
+    def test_a_bank_by_number(self):
+        # The demo changes bank on CC 32, any channel
+        rows, notes = song_midi(self.demo, [Song("Song 1")])
+        self.assertEqual(rows[0][1:], (12, None, "B0 20 0C"))
+        self.assertEqual(notes, [])
+        pc = with_globals(self.demo, Bank_Change_Mode="PC", Bank_Change_Channel="5")
+        self.assertEqual(song_midi(pc, [Song("Song 1")])[0][0][3], "C4 0C")
+
+    def test_a_song_by_its_place_in_the_setlist(self):
+        order = setlists(self.demo["Setlist"])[1][1]
+        song = with_globals(self.demo, Bank_Change_Mode="Song PC", Bank_Change_Channel="16")
+        rows, _ = song_midi(song, [Song("Song 1")])
+        self.assertEqual(rows[0][2], order.index(12))
+        self.assertEqual(rows[0][3], f"CF {order.index(12):02X}")
+        # Not following the setlist, the number is the bank
+        off = with_globals(song, Setlist_Mode="N")
+        self.assertEqual(song_midi(off, [Song("Song 1")])[0][0][3], "CF 0C")
+        # A bank outside the setlist only writes its title
+        outside = [b for b in range(32) if b not in order and bank_names(self.demo)[b][0]]
+        name = bank_names(self.demo)[outside[0]][0]
+        rows, notes = song_midi(song, [Song(name)], banks=[outside[0]])
+        self.assertEqual(rows[0][3], " ".join(f"{b:02X}" for b in title_sysex(name)))
+        self.assertIn(f"not in setlist 1: {name}: only the title is sent", notes)
+
+    def test_songs_no_bank_carries_and_no_bank_change(self):
+        rows, notes = song_midi(self.demo, [Song("Heroes")])
+        self.assertEqual(rows[0][1], None)
+        self.assertTrue(rows[0][3].startswith("F0 7D 48"))
+        self.assertIn("no bank carries Heroes: only the title is sent", notes)
+        rows, notes = song_midi(with_globals(self.demo, Bank_Change_Mode="Off"), [Song("Song 1")])
+        self.assertTrue(rows[0][3].startswith("F0"))
+        self.assertIn("Off in the Global tab", notes[0])
+        rows, notes = song_midi({}, [Song("Heroes")])
+        self.assertEqual(rows[0][3], "F0 7D 48 02 00 48 65 72 6F 65 73 F7")
+        with self.assertRaisesRegex(ValueError, "1-4"):
+            song_midi(self.demo, [Song("Heroes")], which=5)
+
+    def test_the_setlist_s_own_songs(self):
+        songs, banks = setlist_songs(self.demo, 1)
+        self.assertEqual(banks, setlists(self.demo["Setlist"])[1][1])
+        rows, _ = song_midi(self.demo, songs, banks=banks)
+        self.assertEqual([r[1] for r in rows], banks)
+        text = midi_text(rows)
+        self.assertTrue(text.startswith(f"// 1. {songs[0].title} (bank {banks[0]})\n{rows[0][3]}\n"))
+
+    def test_the_command_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "friday.txt")
+            out = os.path.join(tmp, "midi.txt")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("1. Heroes\n2. Song 1\n")
+            run = subprocess.run([sys.executable, os.path.join(ROOT, "Song_MIDI.py"), path, "--csv", DEMO, "-o", out],
+                                 capture_output=True, text=True, cwd=ROOT)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertIn("2 songs written", run.stdout)
+            self.assertIn("no bank carries Heroes", run.stderr)
+            with open(out, encoding="utf-8") as f:
+                text = f.read()
+            self.assertIn("// 1. Heroes (no bank)\nF0 7D 48 02 00 48 65 72 6F 65 73 F7\n", text)
+            self.assertIn("// 2. Song 1 (bank 12)\nB0 20 0C\n", text)
+            run = subprocess.run([sys.executable, os.path.join(ROOT, "Song_MIDI.py")],
+                                 capture_output=True, text=True, cwd=ROOT)
+            self.assertEqual(run.returncode, 2)

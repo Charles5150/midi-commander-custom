@@ -1511,7 +1511,8 @@ function renderSetlist(main) {
   name.addEventListener("change", () => { list.name = name.value.trim(); writeSetlists(lists); });
   main.append(h("p", { class: "hint" }, "The order Bank Up and Bank Down follow when Follow the setlist (Global) is on. Up to four, one for each show: the pedal follows the first until a Bank command with the action Setlist picks another, and shows its name as it does."),
     h("div", { class: "setlist-head" }, picks, h("label", { class: "field" }, "Name ", name),
-      h("button", { onclick: () => importSetlist(n, list.name), title: "A setlist exported from BandHelper, OnSong or AbleSet, or a text file with a song a line" }, "Import setlist")),
+      h("button", { onclick: () => importSetlist(n, list.name), title: "A setlist exported from BandHelper, OnSong or AbleSet, or a text file with a song a line" }, "Import setlist"),
+      h("button", { onclick: () => songMidi(n), title: "The MIDI each song sends from BandHelper or OnSong when it is loaded: the pedal goes to its bank, or shows the title of a song no bank carries" }, "Song MIDI")),
     h("table", { class: "grid setlist" },
       h("thead", {}, h("tr", {}, h("th", {}, "Position"), h("th", {}, spec.label), h("th", {}, "Song"))),
       h("tbody", {}, list.banks.map((b, i) => {
@@ -1808,6 +1809,53 @@ function importSetlist(n, name) {
     toast(`${file.name} is setlist ${n}`);
   });
   input.click();
+}
+
+// The MIDI BandHelper or OnSong sends as each song loads, in hex: the change to
+// its bank, by Change bank from MIDI, or the title of a song no bank carries (#238)
+function songMidi(n) {
+  let done;
+  try {
+    done = state.tools.songMidi(state.config, null, "", n);
+  } catch (e) {
+    toast(`No MIDI for setlist ${n}: ${e.message}`, "error");
+    return;
+  }
+  const rows = h("tbody"), notes = h("ul"), from = h("p", { class: "hint" });
+  const fill = (what) => {
+    from.textContent = what;
+    rows.replaceChildren(...done.rows.map(([title, bank, place, hex], i) => h("tr", {},
+      h("td", { class: "key" }, String(i + 1)),
+      h("td", {}, title, h("br"), h("small", {}, bank === null ? "no bank" : `bank ${bank}` + (place === null ? "" : `, song ${place + 1}`))),
+      h("td", {}, h("code", { class: "hex" }, hex)),
+      h("td", {}, h("button", { onclick: async () => { await navigator.clipboard.writeText(hex); toast(`${title} copied`); } }, "Copy")))));
+    notes.replaceChildren(...done.notes.map((t) => h("li", {}, t[0].toUpperCase() + t.slice(1) + ".")));
+  };
+  fill(done.rows.length ? `The songs of setlist ${n}, titled by their banks' names.`
+    : `Setlist ${n} has no songs: pick a setlist file, or put songs in it first.`);
+  const input = h("input", { type: "file", accept: ".csv,.txt,.tsv,.html,.htm,text/csv,text/plain,text/html" });
+  input.addEventListener("change", async () => {
+    const file = input.files[0];
+    if (!file) return;
+    try {
+      done = state.tools.songMidi(state.config, new Uint8Array(await file.arrayBuffer()), file.name, n);
+      fill(`The songs of ${file.name}, each found in a bank by its name.`);
+    } catch (e) {
+      toast(`${file.name} cannot be read: ${e.message}`, "error");
+    }
+  });
+  const dlg = h("dialog", { class: "dialog wide" },
+    h("h3", {}, "Song MIDI"),
+    h("p", {}, "Paste a song's line into BandHelper (a MIDI preset's Raw MIDI field) or OnSong (the song's MIDI: a Program or Control event, or a SysEx one for a title), so loading the song takes the pedal to its bank, or writes its title on the display when no bank carries it."),
+    from, notes,
+    h("table", { class: "grid song-midi" }, h("thead", {}, h("tr", {}, h("th", {}, "#"), h("th", {}, "Song"), h("th", {}, "MIDI"), h("th", {}))), rows),
+    h("div", { class: "dialog-buttons" },
+      h("button", { onclick: () => input.click(), title: "A setlist exported from BandHelper, OnSong or AbleSet, with the songs' full titles" }, "From a setlist file…"),
+      h("button", { onclick: () => download(`setlist-${n}-midi.txt`, done.text, "text/plain") }, "Download"),
+      h("button", { class: "primary", onclick: () => dlg.close() }, "Close")));
+  dlg.addEventListener("close", () => dlg.remove());
+  document.body.append(dlg);
+  dlg.showModal();
 }
 
 // --- Many banks at once (#209) -----------------------------------------------------

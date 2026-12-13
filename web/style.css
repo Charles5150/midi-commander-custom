@@ -482,6 +482,10 @@ body.stage-look canvas.screen { border-color: #000; background: #000; }
 .toast .close { background: none; border: none; color: inherit; font-size: 18px; line-height: 1; min-height: 0; padding: 0 2px; cursor: pointer; }
 
 dialog.dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text); max-width: 480px; padding: 20px; }
+dialog.dialog.wide { max-width: 760px; }
+.song-midi { max-height: 50vh; overflow: auto; display: block; }
+.song-midi code.hex { font-size: 12px; word-break: break-all; user-select: all; }
+.song-midi small { color: var(--muted, inherit); }
 dialog.dialog::backdrop { background: rgba(0,0,0,.4); }
 .dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .editor-head .copy-to-banks { margin-left: auto; }
