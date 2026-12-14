@@ -3469,6 +3469,40 @@ test("the AbleSet, MultiTracks Playback, Camelot Pro and Logic Live Loops templa
   assert.equal(lit(0), 0);
 });
 
+test("a Value on Tempo puts the tempo, between two BPMs, into a CC (1.61)", async () => {
+  // HOME: 1 sets 120 BPM and sends CC 30 at value 1 from the tempo, 0 at 60
+  // and 127 at 180; 2 sets 90 BPM, the other way round, on CC 31; 3 sets
+  // 250 BPM, past the top; 4 taps the tempo up 10 BPM and sends it again
+  const sim = simWithDemo(await flashWith(packDemo([
+    "d.pop('LongPress_Settings')",
+    "b = d['Button_Settings']",
+    "cols = [c for c in b.columns if c[:2] in [x + '_' for x in 'ABCDEFGHIJ']]",
+    "F = ['CommandType', 'KeyMode_(Key)', 'Number_(PC/CC/Note)', 'OnValue_(CC/PB)', 'OffValue_(CC)', 'Channel_(PC/CC/Note/PB)', 'Duration_(Note/PB)', 'Toggle_(CC/PB/Note)']",
+    "use = [['Value', 'Use', '1', '0', 'Value', '', '', '']]",
+    "for sw, cmds in (('1', [['Tap', 'Set', '', '120', '', '', '', ''], ['Value', 'Tempo', '1', '60', '180', '', '', '']] + use + [['CC', '', '30', '0', '', '1', '', 'N']]),",
+    "                 ('2', [['Tap', 'Set', '', '90', '', '', '', ''], ['Value', 'Tempo', '1', '180', '60', '', '', '']] + use + [['CC', '', '31', '0', '', '1', '', 'N']]),",
+    "                 ('3', [['Tap', 'Set', '', '250', '', '', '', ''], ['Value', 'Tempo', '1', '60', '180', '', '', '']] + use + [['CC', '', '30', '0', '', '1', '', 'N']]),",
+    "                 ('4', [['Tap', 'Up', '', '', '10', '', '', ''], ['Value', 'Tempo', '1', '60', '180', '', '', '']] + use + [['CC', '', '30', '0', '', '1', '', 'N']])):",
+    "    row = (b.Bank_Number == '0') & (b.Button_Identifier == sw)",
+    "    for c in cols: b.loc[row, c] = ''",
+    "    for slot, cmd in zip('ABCD', cmds):",
+    "        b.loc[row, [slot + '_' + f for f in F]] = cmd",
+  ].join("\n"))));
+  sim.run(4000);
+  const seen = watch(sim);
+  const ccs = () => seen.splice(0).filter((m) => m.startsWith("USB b0 ")).map((m) => m.split(" ").slice(2).map((x) => parseInt(x, 16)));
+  tap(sim, 0);
+  assert.deepEqual(ccs(), [[30, 64]], "120 BPM, half way from 60 to 180");
+  tap(sim, 1);
+  assert.deepEqual(ccs(), [[31, 95]], "90 BPM the other way round: the faster, the lower");
+  tap(sim, 2);
+  assert.deepEqual(ccs(), [[30, 127]], "past the top it stays at 127");
+  tap(sim, 0);
+  ccs();
+  tap(sim, 3);
+  assert.deepEqual(ccs(), [[30, 74]], "130 BPM after the tap up, in the same press");
+});
+
 test("a pedal on Tempo sets the tempo, its range in BPM, and sends no CC (1.60)", async () => {
   // Pedal 1 sends Tempo from 90 to 140 BPM, and from 100 to 120 in bank 1;
   // HOME puts pedal 2 on Tempo from 60 to 200 BPM

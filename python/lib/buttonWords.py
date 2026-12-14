@@ -238,6 +238,8 @@ class _Words:
                 sum_ = f"value {number or 1}" + (f" {'+' if plus > 0 else '-'} {abs(plus)}" if plus else "")
                 field = {"value": "value", "off": "Off value"}.get(off.lower(), "number")
                 return f"puts {sum_} into the next command's {field}"
+            if mode.lower() == "tempo":
+                return f"sets value {number or 1} from the tempo, 0 at {on or '60'} BPM to 127 at {off or '180'}"
             if mode.lower() == "random":
                 return f"sets value {number or 1} to a random one from {on or '0'} to {off or '127'}"
             return f"changes value {number}"

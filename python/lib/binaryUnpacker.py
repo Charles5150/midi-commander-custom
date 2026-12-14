@@ -63,6 +63,7 @@ from lib.cmdBinaryPacker import (
     steps_text,
     CMD_VAR_MODE,
     VAR_MODES,
+    VAR_TEMPO,
     VAR_USE,
     VAR_USE_INTO,
     VAR_USE_ZERO,
@@ -410,11 +411,14 @@ def unpack_command(raw: bytes, cycle_labels=None) -> dict:
     elif cmd_type == CMD_NO_CMD_NIBBLE and (b0 & 0x0F) == CMD_VAR_MODE:
         cmd["CommandType"] = "Value"
         cmd["Number_(PC/CC/Note)"] = str((b1 & 0x07) + 1)
-        mode = (b1 >> 4) & 0x07  # bit 6 set on a Set is Random (1.56)
+        mode = (b1 >> 4) & 0x07  # bit 6 set: Random on a Set (1.56), Tempo on an Add (1.61)
         cmd["KeyMode_(Key)"] = VAR_MODES[mode] if mode < len(VAR_MODES) else VAR_MODES[0]
         if mode == VAR_USE:
             cmd["OnValue_(CC/PB)"] = str((b2 & 0x7F) - VAR_USE_ZERO)
             cmd["OffValue_(CC)"] = VAR_USE_INTO[min(max((b3 & 0x03) - 1, 0), len(VAR_USE_INTO) - 1)]
+        elif mode == VAR_TEMPO:  # an Add with bit 6 (1.61): the range in BPM
+            cmd["OnValue_(CC/PB)"] = str(tempo_range_bpm(b2 & 0x7F))
+            cmd["OffValue_(CC)"] = str(tempo_range_bpm(b3 & 0x7F))
         else:
             cmd["OnValue_(CC/PB)"] = str(b2 & 0x7F)
             cmd["OffValue_(CC)"] = str((b3 & 0x7F) or VAR_DEFAULT_TOP)

@@ -220,6 +220,11 @@
 // Random (1.56): a Set with this bit of byte 1 set picks a random value
 // between byte 2 and the top (byte 3) instead, both included.
 #define VAR_RANDOM		(0x40)
+// Tempo (1.61): an Add with that same bit sets the value from the tempo
+// instead: byte 2's BPM gives 0 and byte 3's 127, each TEMPO_EXP_BPM of the
+// byte (30 to 284), the tempo between them in proportion and the value held
+// at 0 or 127 outside. Byte 2 above byte 3 turns it round, the faster the
+// lower, as the time of a delay goes.
 #define VAR_COUNT		(8)
 // If: same empty command type, low nibble 12. The command right below it, with
 // whatever Chan, Ramp, LFO or Seq commands belong to that one, only goes out

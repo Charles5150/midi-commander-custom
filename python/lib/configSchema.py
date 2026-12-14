@@ -21,7 +21,7 @@ from lib.cmdBinaryPacker import (
     IF_PROGRAM_NAMES, IF_TESTS, IF_VALUE_TESTS, LFO_DIVISIONS, LFO_SHAPES, LISTEN_LOOKS, MACRO_LISTS, MEDIA_KEYS,
     MMC_COMMANDS, MMC_LOCATE_MAX, NRPN_KINDS, NRPN_MAX, OFF_FIELD, RAMP_MAX_MS, SCENE_BUTTONS, SCENE_MODES,
     SETTING_CONFIGURED_NAME, SETTING_KINDS, SETTING_STATES,
-    SONG_MODES, SONG_POSITION_MAX, SYSEX_MODES, VAR_COUNT, VAR_DEFAULT_TOP, VAR_MODES, VAR_RANDOM, VAR_USE, VAR_USE_INTO, VAR_USE_ZERO, WAIT_BAR_MAX,
+    SONG_MODES, SONG_POSITION_MAX, SYSEX_MODES, VAR_COUNT, VAR_DEFAULT_TOP, VAR_MODES, VAR_RANDOM, VAR_TEMPO, VAR_TEMPO_FROM, VAR_TEMPO_TO, VAR_USE, VAR_USE_INTO, VAR_USE_ZERO, WAIT_BAR_MAX, TEMPO_EXP_MIN, TEMPO_EXP_MAX,
 )
 from lib.configPacker import (
     BUTTON_IDS, COMBO_COLUMNS, COMBO_COUNT, MIDI_MAP_COLUMNS, MIDI_MAP_COUNT, MIDI_MAP_OUT_TYPES,
@@ -363,13 +363,19 @@ COMMAND_SPECS = {
                             **_when(MODE, VAR_MODES[VAR_USE])),
                          _f(ON, "From", _int(0, 127), default="0", **_when(MODE, VAR_MODES[VAR_RANDOM])),
                          _f(OFF, "To", _int(0, 127), default=str(VAR_DEFAULT_TOP),
-                            **_when(MODE, VAR_MODES[VAR_RANDOM]))],
+                            **_when(MODE, VAR_MODES[VAR_RANDOM])),
+                         _f(ON, "0 at BPM", _int(TEMPO_EXP_MIN, TEMPO_EXP_MAX), default=str(VAR_TEMPO_FROM),
+                            **_when(MODE, VAR_MODES[VAR_TEMPO])),
+                         _f(OFF, "127 at BPM", _int(TEMPO_EXP_MIN, TEMPO_EXP_MAX), default=str(VAR_TEMPO_TO),
+                            **_when(MODE, VAR_MODES[VAR_TEMPO]))],
               "hint_by": MODE,
               "hints": {VAR_MODES[VAR_USE]: "puts the value, plus this, into the command right below: "
                                             "Number is the program, CC or note, Value the On value, "
                                             "velocity or SysEx VV, Off the CC's Off (firmware 1.53)",
                         VAR_MODES[VAR_RANDOM]: "sets the value to a random one, from and to both included "
-                                               "(firmware 1.56)"},
+                                               "(firmware 1.56)",
+                        VAR_MODES[VAR_TEMPO]: "sets the value from the tempo, 0 to 127 between these BPMs, "
+                                              "in steps of 2; a Use and a CC below send it (firmware 1.61)"},
               "hint": "the pedal's own values, all zero at power on; past the top it starts again"},
     "If": {"fields": [_f(MODE, "Only if", _choice(IF_TESTS)),
                       _f(NUM, "Button", _choice(IF_BUTTONS), default="1",

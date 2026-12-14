@@ -9,7 +9,8 @@ The pedal keeps a tempo of its own: tapped with your foot, set by a bank as you 
 - the bar and beat on the display, and a count-in before a press goes;
 - recorded runs of presses, played back on their beats;
 - LFOs, which swing a CC up and down in time;
-- step sequences, which play a CC or a note a step at a time.
+- step sequences, which play a CC or a note a step at a time;
+- a CC carrying the tempo as a value, for a delay with a CV input ([the tempo as a CC value](#the-tempo-as-a-cc-value)).
 
 Tempo commands are `Tap` commands, with an **Action** in the configurator (`KeyMode` in the CSV) saying which: `Tap`, `Clock`, `Set`, `Up`, `Down`, `Up Repeat` or `Down Repeat`, `Record`, `Playback` or `Erase` for [recorded presses](#recording-a-run-of-presses), `Out` to [tap a device's tempo](#tapping-a-devices-tempo), `Save` to [keep the tempo you tapped](#keeping-the-tempo-you-tapped), or `Scale` for [double time and half time](#double-time-and-half-time).
 
@@ -123,6 +124,24 @@ The demo's bank 6 taps CC 64 on channel 3 four times on entering, and again afte
 Low nibble 8 of the `Tap` command, with the number of taps in byte 2, and it works on the CC command right below it, like a `Ramp` or an `LFO`; firmware before 1.25 takes it as a plain tap. Up to four devices can be tapped at once. A beat less than half a beat after the last tap sent is passed over, so a tap on the pedal right on the beat reaches the device once.
 
 </details>
+
+## The tempo as a CC value
+
+An analog delay with a CV input for its time, through a MIDI to CV box, follows the tempo when it gets the tempo as a CC value. A `Value` command with **Do** `Tempo` (`KeyMode`) turns the tempo into a value, and a `Use` puts it into the `CC` below:
+
+| Command | Fields |
+|---|---|
+| `Value` | **Value** 1, **Do** `Tempo`, **0 at BPM** 60 (`OnValue`), **127 at BPM** 180 (`OffValue`) |
+| `Value` | **Value** 1, **Do** `Use`, **Into** `Value` |
+| `CC` | the box's CC, its channel |
+
+- At 60 BPM the CC sends 0 and at 180 BPM 127, every tempo in between in proportion: 120 BPM sends 64. Below 60 it stays at 0, above 180 at 127.
+- The BPMs go from 30 to 284 in steps of 2; an odd one rounds up.
+- With **0 at BPM** above **127 at BPM** it goes the other way, the faster the lower, as the time of a delay does.
+- It goes out when the list runs. Put it on the pedal's `Tap` button, below the `Tap`, and in a bank's [commands on entry](04-banks.md#commands-on-entering-and-leaving-a-bank), below a `Set`: each tap and each song send the delay its time. A `Tap` `Up` or `Down` above it works the same way.
+- To fit a delay, find the CC values that give its time at two tempos, and work out the two BPMs that give 0 and 127 from them. The value is any of the pedal's eight, so it can also be tested with an `If`.
+
+*Firmware 1.61 or later.* Older firmware takes `Tempo` as an `Add`.
 
 ## Following the host's clock
 

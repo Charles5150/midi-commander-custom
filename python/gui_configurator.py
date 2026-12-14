@@ -29,7 +29,7 @@ sys.path.insert(0, HERE)
 from lib.cmdBinaryPacker import (  # noqa: E402
     EXP_TARGETS, LFO_DIVISIONS, LFO_SHAPES, MEDIA_KEYS, RAMP_MAX_MS,
     MMC_COMMANDS, MMC_LOCATE_MAX, SONG_MODES, SONG_POSITION_MAX,
-    VAR_MODES, VAR_RANDOM, VAR_USE, VAR_USE_INTO, VAR_USE_ZERO, VAR_COUNT, VAR_DEFAULT_TOP, IF_BUTTONS, IF_PROGRAM_NAMES, IF_TESTS, IF_BUTTON_TESTS, IF_VALUE_TESTS, IF_BANK_TESTS,
+    TEMPO_EXP_MIN, TEMPO_EXP_MAX, VAR_MODES, VAR_RANDOM, VAR_TEMPO, VAR_TEMPO_FROM, VAR_TEMPO_TO, VAR_USE, VAR_USE_INTO, VAR_USE_ZERO, VAR_COUNT, VAR_DEFAULT_TOP, IF_BUTTONS, IF_PROGRAM_NAMES, IF_TESTS, IF_BUTTON_TESTS, IF_VALUE_TESTS, IF_BANK_TESTS,
     SETTING_CONFIGURED_NAME, SETTING_KINDS, SETTING_LEDS, SETTING_STATES, SETTING_THRU_CHANNEL, SETTING_TRANSPOSE,
     SCENE_BUTTONS, SCENE_MODES, MACRO_LISTS, LISTEN_LOOKS, BUTTON_ACTIONS, BUTTON_STATE_ACTIONS, BUTTON_STATE_MAX, CHAN_OUTPUTS, WAIT_BAR_MAX, NRPN_KINDS, NRPN_MAX, SYSEX_MODES, button_mode, command_type,
 )
@@ -857,7 +857,9 @@ class SlotEditor:
         if cmd_type == "Value":
             # Use takes other fields: its own defaults when crossing over
             self.initial["Number_(PC/CC/Note)"] = self.widgets["varwhich"].value()
-            if (mode == VAR_MODES[VAR_USE]) != (clean(self.initial.get("KeyMode_(Key)")) == VAR_MODES[VAR_USE]):
+            own = (VAR_MODES[VAR_USE], VAR_MODES[VAR_TEMPO])  # fields of their own
+            was = clean(self.initial.get("KeyMode_(Key)")) or VAR_MODES[0]
+            if mode != was and (mode in own or was in own):
                 self.initial["OnValue_(CC/PB)"] = ""
                 self.initial["OffValue_(CC)"] = ""
         if cmd_type == "Setting" and mode != clean(self.initial.get("KeyMode_(Key)")):
@@ -1266,6 +1268,14 @@ class SlotEditor:
                 w = Option(self.params, VAR_USE_INTO, into if into in VAR_USE_INTO else VAR_USE_INTO[0], width=80)
                 hint = ("(into the command right below: Number is the program, CC or note, "
                         "Value the On value, velocity or SysEx VV; firmware 1.53)")
+            elif w.get() == VAR_MODES[VAR_TEMPO]:
+                if not clean(self.initial.get("OnValue_(CC/PB)")):
+                    self.initial["OnValue_(CC/PB)"] = str(VAR_TEMPO_FROM)
+                self._int("varamount", "0 at BPM", "OnValue_(CC/PB)", TEMPO_EXP_MIN, TEMPO_EXP_MAX)
+                self._label("127 at")
+                w = IntEntry(self.params, TEMPO_EXP_MIN, TEMPO_EXP_MAX,
+                             clean(self.initial.get("OffValue_(CC)")) or str(VAR_TEMPO_TO), width=55)
+                hint = "(BPM, in steps of 2; a Use and a CC below send it; firmware 1.61)"
             elif w.get() == VAR_MODES[VAR_RANDOM]:
                 self._int("varamount", "From", "OnValue_(CC/PB)", 0, 127)
                 self._label("To")

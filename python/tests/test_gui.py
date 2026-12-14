@@ -229,6 +229,28 @@ class GuiTest(unittest.TestCase):
                          ("CC", "1", "52", "127", "0", "Y"))
         self.assertEqual(editor.name_label.cget("text"), "HX Stomp: FS4")
 
+    def test_a_value_from_the_tempo(self):
+        """Value on Tempo (1.61) shows two BPMs, 60 and 180 at first, and
+        going back to Set gives By and Top their own values again."""
+        self.app.load_csv(CSVS[0])
+        self.app.load_button_commands(0, "1")
+        self.app.update()
+        editor = self.app.slot_editors[-1]
+        editor.initial = {"CommandType": "Value", "Number_(PC/CC/Note)": "2", "KeyMode_(Key)": "Set",
+                          "OnValue_(CC/PB)": "5", "OffValue_(CC)": "20"}
+        editor.type_menu.set("Value")
+        editor._rebuild("Value")
+        editor._remode("Value", "Tempo")
+        v = editor.values()
+        self.assertEqual((v["Number_(PC/CC/Note)"], v["KeyMode_(Key)"], v["OnValue_(CC/PB)"], v["OffValue_(CC)"]),
+                         ("2", "Tempo", "60", "180"))
+        editor.widgets["vartop"].delete(0, "end")
+        editor.widgets["vartop"].insert(0, "400")
+        self.assertEqual(editor.values()["OffValue_(CC)"], "284")
+        editor._remode("Value", "Set")
+        v = editor.values()
+        self.assertEqual((v["KeyMode_(Key)"], v["OnValue_(CC/PB)"], v["OffValue_(CC)"]), ("Set", "", "127"))
+
     def test_a_cheat_sheet_of_what_is_edited(self):
         from unittest import mock
         import gui_configurator as g

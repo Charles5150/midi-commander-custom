@@ -9,7 +9,8 @@ La pedalera lleva un tempo propio: marcado con el pie, fijado por un banco al en
 - el compás y el tiempo en la pantalla, y una cuenta atrás antes de que salga una pulsación;
 - las series de pulsaciones grabadas, que se repiten en su tiempo;
 - los LFO, que mueven un CC arriba y abajo a tempo;
-- las secuencias por pasos, que tocan un CC o una nota paso a paso.
+- las secuencias por pasos, que tocan un CC o una nota paso a paso;
+- un CC que lleva el tempo como valor, para un delay con entrada de CV ([el tempo como valor de un CC](#el-tempo-como-valor-de-un-cc)).
 
 Los comandos de tempo son comandos `Tap`, con una **Action** en el configurador (`KeyMode` en el CSV) que dice cuál: `Tap`, `Clock`, `Set`, `Up`, `Down`, `Up Repeat` o `Down Repeat`, `Record`, `Playback` o `Erase` para las [pulsaciones grabadas](#grabar-una-serie-de-pulsaciones), `Out` para [marcar el tempo de un aparato](#marcar-el-tempo-de-un-aparato), `Save` para [guardar el tempo que has marcado](#guardar-el-tempo-que-has-marcado), o `Scale` para [doble y medio tiempo](#doble-y-medio-tiempo).
 
@@ -123,6 +124,24 @@ El banco 6 de la demo marca el CC 64 del canal 3 cuatro veces al entrar, y otra 
 Nibble bajo 8 del comando `Tap`, con el número de taps en el byte 2, y actúa sobre el comando CC que tiene justo debajo, como un `Ramp` o un `LFO`; el firmware anterior a la 1.25 lo toma como un tap normal. Se pueden marcar hasta cuatro aparatos a la vez. Un pulso que llega a menos de medio pulso del último tap enviado se salta, así que un tap en la pedalera justo en el pulso le llega al aparato una sola vez.
 
 </details>
+
+## El tempo como valor de un CC
+
+Un delay analógico con entrada de CV para el tiempo, a través de una caja de MIDI a CV, sigue el tempo si recibe el tempo como valor de un CC. Un comando `Value` con **Do** `Tempo` (`KeyMode`) convierte el tempo en un valor, y un `Use` lo pone en el `CC` de debajo:
+
+| Comando | Campos |
+|---|---|
+| `Value` | **Value** 1, **Do** `Tempo`, **0 at BPM** 60 (`OnValue`), **127 at BPM** 180 (`OffValue`) |
+| `Value` | **Value** 1, **Do** `Use`, **Into** `Value` |
+| `CC` | el CC de la caja, su canal |
+
+- A 60 BPM el CC envía 0 y a 180 BPM 127, y cada tempo intermedio en proporción: 120 BPM envía 64. Por debajo de 60 se queda en 0 y por encima de 180 en 127.
+- Los BPM van de 30 a 284 de 2 en 2; uno impar se redondea hacia arriba.
+- Con **0 at BPM** por encima de **127 at BPM** va al revés, cuanto más rápido más bajo, como el tiempo de un delay.
+- Sale cuando se ejecuta la lista. Ponlo en el botón `Tap` de la pedalera, debajo del `Tap`, y en los [comandos al entrar](04-banks.md#comandos-al-entrar-y-al-salir-de-un-banco) de un banco, debajo de un `Set`: cada pisada de tap y cada canción le mandan al delay su tiempo. Un `Tap` `Up` o `Down` encima funciona igual.
+- Para ajustarlo a un delay, busca los valores de CC que dan su tiempo a dos tempos y calcula con ellos los dos BPM que dan 0 y 127. El valor es uno de los ocho de la pedalera, así que también se puede comprobar con un `If`.
+
+*Firmware 1.61 o posterior.* El firmware anterior toma `Tempo` como un `Add`.
 
 ## Seguir el reloj del ordenador
 

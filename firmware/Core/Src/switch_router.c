@@ -2769,6 +2769,17 @@ static void run_var(const uint8_t *pRom){
 	uint8_t which = pRom[1] & 0x07;
 	uint8_t mode = (uint8_t)((pRom[1] >> 4) & 0x03);
 	uint16_t amount = pRom[2] & 0x7F;
+	if(mode == VAR_ADD && (pRom[1] & VAR_RANDOM)){
+		// Tempo: where the tempo is from byte 2's BPM (0) to byte 3's (127)
+		int32_t lo = TEMPO_EXP_BPM(amount), hi = TEMPO_EXP_BPM(pRom[3] & 0x7F);
+		bool down = hi < lo;
+		if(down){ int32_t t = lo; lo = hi; hi = t; }
+		int32_t v = hi > lo ? (((int32_t)tempo_get_bpm() - lo) * 127 + (hi - lo) / 2) / (hi - lo) : 0;
+		if(v < 0) v = 0;
+		if(v > 127) v = 127;
+		var_value[which] = (uint8_t)(down ? 127 - v : v);
+		return;
+	}
 	uint16_t span = (uint16_t)((pRom[3] & 0x7F) ? (pRom[3] & 0x7F) : 127) + 1;
 	uint16_t now = var_value[which];
 	if(now >= span) now = (uint16_t)(span - 1);

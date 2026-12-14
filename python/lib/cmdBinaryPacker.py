@@ -139,12 +139,17 @@ SEQ_DEFAULT_DIV = "1/8"
 # and all zero when it powers on. Byte 1 is the value 0-7 with the mode in bits
 # 4-5, byte 2 the amount and byte 3 the highest it goes, 0 standing for 127.
 CMD_VAR_MODE = 11
-VAR_MODES = ["Set", "Add", "Sub", "Use", "Random"]
+VAR_MODES = ["Set", "Add", "Sub", "Use", "Random", "Tempo"]
 # Use (firmware 1.53) changes no value but puts one into the command right
 # below: byte 2 is what to add, VAR_USE_ZERO standing for nothing, and byte 3
 # which of that command's bytes takes it, an index + 1 into VAR_USE_INTO.
 VAR_USE = 3
 VAR_RANDOM = 4         # Random: a Set with bit 6 of byte 1 (1.56)
+# Tempo (1.61): an Add with bit 6 of byte 1 sets the value from the tempo, byte
+# 2's BPM giving 0 and byte 3's 127, each a tempo_range_byte; byte 2 above byte
+# 3 turns it round, the faster the lower
+VAR_TEMPO = 5
+VAR_TEMPO_FROM, VAR_TEMPO_TO = 60, 180
 VAR_USE_ZERO = 64
 VAR_USE_INTO = ["Number", "Value", "Off"]
 VAR_COUNT = 8
@@ -1120,6 +1125,9 @@ def cmd_var(cmd):
     again at it. The values start at zero when the pedal powers on.
     Random (1.56) sets it to a random value from OnValue to OffValue: a Set
     with bit 6 of byte 1, which is the Random mode's index shifted in place.
+    Tempo (1.61) sets it from the tempo: OnValue the BPM that gives 0 and
+    OffValue the one that gives 127, 30-284 in steps of 2; the first above
+    the second turns it round. An Add with bit 6, its index shifted in place.
     """
     which = max(1, min(VAR_COUNT, safe_int(cmd.get("Number_(PC/CC/Note)", 1) or 1))) - 1
     mode_text = str(cmd.get("KeyMode_(Key)", "")).strip()
@@ -1137,6 +1145,11 @@ def cmd_var(cmd):
             raise ValueError(f"Value Use OffValue must be one of {', '.join(VAR_USE_INTO)}, not {into!r}")
         return [CMD_NO_CMD_NIBBLE | CMD_VAR_MODE, (VAR_USE << 4) | which,
                 plus + VAR_USE_ZERO, names[into.upper()] + 1]
+    if modes[mode_text.upper()] == VAR_TEMPO:
+        low = ranged_int(cmd.get("OnValue_(CC/PB)"), TEMPO_EXP_MIN, TEMPO_EXP_MAX, "Value Tempo OnValue", VAR_TEMPO_FROM)
+        high = ranged_int(cmd.get("OffValue_(CC)"), TEMPO_EXP_MIN, TEMPO_EXP_MAX, "Value Tempo OffValue", VAR_TEMPO_TO)
+        return [CMD_NO_CMD_NIBBLE | CMD_VAR_MODE, (VAR_TEMPO << 4) | which,
+                tempo_range_byte(low), tempo_range_byte(high)]
     amount = max(0, min(127, safe_int(cmd.get("OnValue_(CC/PB)", 0))))
     top = str(cmd.get("OffValue_(CC)", "")).strip()
     top = VAR_DEFAULT_TOP if top in ("", "nan") else max(0, min(127, safe_int(top, VAR_DEFAULT_TOP)))

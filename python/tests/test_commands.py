@@ -1297,5 +1297,37 @@ class RandomTest(unittest.TestCase):
             defines = f.read()
         self.assertRegex(defines, rf"#define\s+CC_RANDOM\s+\(0x{cbp.CC_RANDOM:02X}\)")
 
+class ValueTempoTest(unittest.TestCase):
+    """Value Tempo (#232, firmware 1.61): the value from the tempo, between two BPMs."""
+    pack = staticmethod(ParamTest.pack)
+
+    def test_value_encoding(self):
+        """An Add with bit 6 of byte 1, each BPM stored as (BPM - 30) / 2."""
+        self.assertEqual(list(self.pack("Value", number="2", mode="Tempo", on="60", off="180")), [0x0B, 0x51, 15, 75])
+        self.assertEqual(list(self.pack("Value", number="1", mode="tempo")), [0x0B, 0x50, 15, 75])
+        # The other way round, and an odd BPM rounds up
+        self.assertEqual(list(self.pack("Value", number="8", mode="Tempo", on="284", off="31")), [0x0B, 0x57, 127, 1])
+        for on in ("29", "285", "x"):
+            with self.assertRaises(ValueError):
+                self.pack("Value", mode="Tempo", on=on, off="120")
+
+    def test_round_trip(self):
+        d = unpacker.unpack_command(self.pack("Value", number="4", mode="Tempo", on="200", off="80"))
+        self.assertEqual((d["CommandType"], d["Number_(PC/CC/Note)"], d["KeyMode_(Key)"],
+                          d["OnValue_(CC/PB)"], d["OffValue_(CC)"]), ("Value", "4", "Tempo", "200", "80"))
+
+    def test_sentences(self):
+        from lib.buttonWords import describe
+        row = {"A_CommandType": "Value", "A_Number_(PC/CC/Note)": "3", "A_KeyMode_(Key)": "Tempo",
+               "A_OnValue_(CC/PB)": "80", "A_OffValue_(CC)": "160"}
+        self.assertIn("sets value 3 from the tempo, 0 at 80 BPM to 127 at 160", describe(row))
+
+    def test_firmware_agrees(self):
+        with open(os.path.join(os.path.dirname(HERE), "..", "firmware", "Core", "Inc", "midi_defines.h")) as f:
+            defines = f.read()
+        self.assertRegex(defines, rf"#define\s+VAR_ADD\s+\({cbp.VAR_TEMPO & 3}\)")
+        self.assertRegex(defines, rf"#define\s+VAR_RANDOM\s+\(0x{(cbp.VAR_TEMPO & 4) << 4:02X}\)")
+
+
 if __name__ == "__main__":
     unittest.main()
