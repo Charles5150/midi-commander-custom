@@ -663,7 +663,9 @@ function commandRow(sec, row, slot, types, redraw) {
       }
       // A field the mode before did not show: what is in its column was another
       // field's, Setting's On for its Channel, Value's Into for its Top
-      if (newType === type && !visible(f)) v = f.kind !== "choice" || (f.default ?? f.options[0]) === f.blank ? "" : (f.default ?? f.options[0]);
+      // (the same choice under another mode, Value's own number, stays)
+      const same = f.kind === "choice" && f.options.includes(v) && s.fields.some((x) => x !== f && x.col === f.col && x.label === f.label && visible(x));
+      if (newType === type && !visible(f) && !same) v = f.kind !== "choice" || (f.default ?? f.options[0]) === f.blank ? "" : (f.default ?? f.options[0]);
       if (f.kind === "int" && !/^-?\d*$/.test(String(v).trim())) v = "";
       if (v === "" && f.default !== undefined && f.kind !== "choice") v = f.default;
       out[f.col] = v;
@@ -971,7 +973,8 @@ function renderBanks(main) {
 
   const enter = rowOf("BankEnter_Settings", { Bank_Number: state.bank });
   const enterCard = h("details", { class: "card" }, h("summary", {}, "On entering this bank"),
-    h("p", { class: "hint" }, "Sent every time the bank is entered; after a Leave, on leaving it."),
+    h("p", { class: "hint" }, "Sent every time the bank is entered; after a Leave, on leaving it. ",
+      h("button", { onclick: copyEnterToBanks, title: "This list made the same in a range of banks" }, "Copy to banks…")),
     commandList(enter.sec, enter.row, enterCommandTypes));
 
   const expCard = h("details", { class: "card" }, h("summary", {}, "Expression pedals in this bank"));
@@ -1900,6 +1903,33 @@ async function copyToBanks() {
   render();
   const banks = done.banks;
   toast(`Button ${button} copied to ${banks.length === 1 ? "bank" : "banks"} ${banks.length > 2 ? `${banks[0]}-${banks[banks.length - 1]}` : banks.join(" and ")}`);
+}
+
+// A bank's enter list, its Leave part and all, made the same in a range of banks
+async function copyEnterToBanks() {
+  const bank = state.bank;
+  const first = bankChoice(Math.min(bank + 1, state.schema.numBanks - 1), "First bank");
+  const last = bankChoice(state.schema.numBanks - 1, "Last bank");
+  const countUp = h("input", { type: "checkbox", disabled: !state.tools.enterHasProgram(state.config, bank) });
+  const ok = await confirmDialog("Copy the enter list to banks", [
+    `What bank ${bank} sends on entering and on leaving it replaces that of every bank from:`,
+    h("div", { class: "bank-range" }, first, h("span", {}, "to"), last),
+    h("label", { class: "check" }, countUp, "Count its programs up, one a bank"),
+    h("span", { class: "hint" }, "Or let the pedal count: a Value on Use, Bank above a PC sends the bank's own number (firmware 1.63)."),
+  ], "Copy");
+  if (!ok) return;
+  let done;
+  try {
+    done = state.tools.copyEnterToBanks(state.config, bank, int(first.value), int(last.value), countUp.checked);
+  } catch (e) {
+    toast(`The enter list was not copied: ${e.message}`, "error");
+    return;
+  }
+  state.config = done.sections;
+  changed();
+  render();
+  const banks = done.banks;
+  toast(`Enter list copied to ${banks.length === 1 ? "bank" : "banks"} ${banks.length > 2 ? `${banks[0]}-${banks[banks.length - 1]}` : banks.join(" and ")}`);
 }
 
 const REPLACE_KINDS = ["Any", "PC", "CC", "Note", "PB", "Pressure", "CCInc", "PCInc"];

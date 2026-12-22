@@ -1226,6 +1226,14 @@ static uint8_t setlist_step(uint8_t n, uint8_t from, int16_t delta){
 	return l[j];
 }
 
+// A bank's place in the setlist followed, counted from 1; 0 when it has none
+static uint8_t setlist_place(uint8_t bank){
+	const uint8_t *l = setlist_banks(setlist_active);
+	uint8_t n = setlist_len();
+	for(uint8_t i=0; i<n; i++) if(l[i] == bank) return i + 1;
+	return 0;
+}
+
 /*
  * Where the song is in the setlist, for the display (Setlist_Display): its
  * place counted from 1 and the bank after it, 0xFF after the last song.
@@ -1234,14 +1242,10 @@ static uint8_t setlist_step(uint8_t n, uint8_t from, int16_t delta){
 uint8_t sw_setlist_place(uint8_t *count, uint8_t *next){
 	if(pGlobalSettings[GLOBAL_SETTINGS_SETLIST_MODE] != SETLIST_SHOWN) return 0;
 	const uint8_t *l = setlist_banks(setlist_active);
-	uint8_t n = setlist_len(), bank = home_bank();
-	for(uint8_t i=0; i<n; i++){
-		if(l[i] != bank) continue;
-		*count = n;
-		*next = (i + 1 < n) ? l[i + 1] : 0xFF;
-		return i + 1;
-	}
-	return 0;
+	uint8_t n = setlist_len(), at = setlist_place(home_bank());
+	*count = n;
+	*next = (at < n) ? l[at] : 0xFF;
+	return at;
 }
 
 // Step through the banks from a bank, wrapping around at both ends
@@ -2718,6 +2722,14 @@ uint8_t sw_get_value(uint8_t which){
 	return which < VAR_COUNT ? var_value[which] : 0;
 }
 
+// What a Var shows or a Use puts in, for a list of `bank`: a stored value, or
+// the bank's number or its place in the setlist (a page has its bank's)
+static uint8_t var_source(const uint8_t *pRom, uint8_t bank){
+	if(!(pRom[1] & VAR_USE_PLACE)) return var_value[pRom[1] & 0x07];
+	if(!(pRom[1] & 1)) return bank;
+	return setlist_place(bank == switch_current_page ? home_bank() : bank);
+}
+
 uint8_t sw_get_program(uint8_t channel){
 	return pc_current[channel & 0x0F];
 }
@@ -2737,7 +2749,7 @@ uint8_t sw_button_value(uint8_t bank, uint8_t sw, uint8_t *value){
 		}
 		case CMD_NO_CMD_NIBBLE:
 			if((p[0] & 0x0F) == CMD_VAR_MODE){
-				*value = var_value[p[1] & 0x07];
+				*value = var_source(p, bank);
 				return LIVE_NUMBER;
 			}
 			break;
@@ -2759,12 +2771,17 @@ static inline bool cmd_is_use(const uint8_t *pRom){
 	return cmd_is_var(pRom) && ((pRom[1] >> 4) & 0x03) == VAR_USE;
 }
 
+// The bank whose list is being let go, when the pedal may have left it since:
+// a note a Use took from the bank gets its Off on the same number. 0xFF: the
+// bank showing
+static uint8_t up_bank = 0xFF;
+
 // The command below a Use, copied into `buf` with the value put in: the copy,
 // or the command itself when there is no Use above it
 static __attribute__((noinline)) uint8_t *use_value(const uint8_t *use, uint8_t *pRom, uint8_t *buf){
 	if(use == NULL) return pRom;
 	for(uint8_t k=0; k<MIDI_ROM_CMD_SIZE; k++) buf[k] = pRom[k];
-	int16_t v = (int16_t)(var_value[use[1] & 0x07] + (use[2] & 0x7F) - VAR_USE_ZERO);
+	int16_t v = (int16_t)(var_source(use, up_bank != 0xFF ? up_bank : switch_current_page) + (use[2] & 0x7F) - VAR_USE_ZERO);
 	if(v < 0) v = 0;
 	if(v > 127) v = 127;
 	uint8_t at = use[3] & 0x03;
@@ -3381,6 +3398,13 @@ static uint8_t release_bank(sw_t *sw){
 	return (sw->press_bank < MIDI_NUM_BANKS) ? sw->press_bank : switch_current_page;
 }
 
+// The release pass of a button's list, for the bank its press fired in
+static void release_list(uint8_t *base, uint8_t first, uint8_t toggle, uint8_t flags, uint8_t bank){
+	up_bank = bank;
+	run_list_up(base, first, toggle, flags);
+	up_bank = 0xFF;
+}
+
 /*
  * Instant press: a button with a long or double press list sends its short
  * list as it goes down, not on release or after the double press window.
@@ -3418,7 +3442,7 @@ static void fire_short_up(uint8_t i, bool held){
 	uint8_t flags = !held && button_off_after_hold(bank, i) ? LIST_SKIP_CC_OFF : 0;
 	if(pending_defer_release(i, flags)) return;	// still waiting: released once it finishes
 	uint8_t toggleState = (sw->switch_toggle_state >> button_bank(bank, i)) & 1;
-	run_list_up(get_rom_pointer(bank, i, 0), cycle_current_first(bank, i), toggleState, flags);
+	release_list(get_rom_pointer(bank, i, 0), cycle_current_first(bank, i), toggleState, flags, bank);
 }
 
 static void fire_short_tap(uint8_t i){
@@ -3471,7 +3495,7 @@ static void fire_long_up(uint8_t i){
 	if(pending_defer_release(i, 0)) return;
 	uint8_t bank = release_bank(sw);
 	uint8_t toggleState = (sw->long_toggle_state >> button_bank(bank, i)) & 1;
-	run_list_up(get_long_rom_pointer(bank, i, 0), 0, toggleState, 0);
+	release_list(get_long_rom_pointer(bank, i, 0), 0, toggleState, 0, bank);
 }
 
 // Press tracking for the two bank switches, so they can tell a short press
@@ -4386,7 +4410,7 @@ static void fire_double_up(uint8_t i){
 	uint8_t bank = release_bank(sw);
 	uint8_t toggleState = (sw->double_toggle_state >> button_bank(bank, i)) & 1;
 	if(pending_defer_release(i, 0)) return;
-	run_list_up(get_double_rom_pointer(bank, i, 0), 0, toggleState, 0);
+	release_list(get_double_rom_pointer(bank, i, 0), 0, toggleState, 0, bank);
 }
 
 /*

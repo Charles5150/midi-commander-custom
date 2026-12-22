@@ -588,6 +588,35 @@ class GuiTest(unittest.TestCase):
         self.assertEqual([at(b, "3", "A_CommandType") for b in ("4", "5", "6")], before)
         app.load_csv(CSVS[0])               # back as it was, for the other tests
 
+    def test_an_enter_list_copied_to_banks(self):
+        app = self.app
+        app.load_csv(CSVS[0])
+        app.enter_bank_selector.set("11")
+        app._on_enter_bank_change("11")
+        editor = app.enter_editors[0]
+        editor.type_menu.set("Value")
+        editor._rebuild("Value")
+        editor._remode("Value", "Use")
+        editor.widgets["varwhich"].set("Bank")
+        v = editor.values()
+        self.assertEqual((v["Number_(PC/CC/Note)"], v["KeyMode_(Key)"]), ("Bank", "Use"))
+        app.copy_enter_to_banks()
+        win = app.bulk_window
+        win.first.set("12")
+        win.last.set("13")
+        win.ok()
+        app.update()
+        enter = app.df_enter.set_index(app.df_enter["Bank_Number"].map(str))
+        for b in ("12", "13"):
+            self.assertEqual((enter.at[b, "A_Number_(PC/CC/Note)"], enter.at[b, "A_KeyMode_(Key)"]), ("Bank", "Use"))
+        self.assertEqual(app.enter_bank_selector.get(), "11")
+        self.assertEqual(app.bulk_said, "Enter list copied to banks 12-13")
+        editor = app.enter_editors[0]
+        self.assertEqual(editor.values()["Number_(PC/CC/Note)"], "Bank")
+        editor._remode("Value", "Set")          # only a Use takes the bank
+        self.assertEqual(editor.values()["Number_(PC/CC/Note)"], "1")
+        app.load_csv(CSVS[0])               # back as it was, for the other tests
+
     def test_command_turned_off(self):
         import gui_configurator as g
         app = self.app

@@ -235,7 +235,9 @@ class _Words:
         if kind == "Value":
             if mode.lower() == "use":
                 plus = int(on) if on.lstrip("-").isdigit() else 0
-                sum_ = f"value {number or 1}" + (f" {'+' if plus > 0 else '-'} {abs(plus)}" if plus else "")
+                source = {"bank": "the bank's number", "setlist": "the song's place in the setlist"}.get(
+                    number.lower(), f"value {number or 1}")
+                sum_ = source + (f" {'+' if plus > 0 else '-'} {abs(plus)}" if plus else "")
                 field = {"value": "value", "off": "Off value"}.get(off.lower(), "number")
                 return f"puts {sum_} into the next command's {field}"
             if mode.lower() == "tempo":

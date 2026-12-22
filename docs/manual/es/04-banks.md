@@ -286,6 +286,13 @@ Se editan en la pestaña **Bank Enter** del configurador. La lista admite los mi
 - Los comandos se envían una vez al entrar en el banco, llegues como llegues: con los pulsadores de banco, un comando `Bank` o un mensaje MIDI entrante. No se envía la parte de soltar.
 - Los comandos `Bank` se ignoran aquí, así que entrar en un banco no puede encadenar la entrada en otro.
 
+### La misma lista en muchos bancos
+
+**Copy to banks…**, en la pestaña **Bank Enter** o en **On entering this bank** en el navegador, pone la lista entera del banco, incluida la parte de después de un `Leave`, en todos los bancos de un rango, en lugar de la que tenían. Cada banco puede seguir cargando su propio patch:
+
+- Con **Count its programs up, one a bank**, cada `PC` sube un programa por banco, igual que al [copiar un botón](#muchos-bancos-a-la-vez).
+- O cuenta la propia pedalera: un `Value` con **Value** `Bank` y **Do** `Use` encima del `PC` envía el número del banco, así que todas las listas son iguales y siguen valiendo si reordenas los bancos. Mira [El banco como valor](06-commands.md#valores-y-condiciones). *Firmware 1.63 o posterior.*
+
 ### Comandos al salir de un banco
 
 Un comando `Leave`, que no lleva campos, parte la lista en dos: los comandos de encima se envían al entrar en el banco y los de debajo al salir. Un banco que enciende un delay al entrar, por ejemplo, lleva `CC 59 127`, `Leave`, `CC 59 0`, y el delay se apaga de nuevo salgas como salgas.

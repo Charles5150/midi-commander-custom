@@ -1231,6 +1231,24 @@ class ValueUseTest(unittest.TestCase):
             self.assertEqual((d["CommandType"], d["Number_(PC/CC/Note)"], d["KeyMode_(Key)"],
                               d["OnValue_(CC/PB)"], d["OffValue_(CC)"]), ("Value", number, "Use", on, off))
 
+    def test_the_bank_or_its_place(self):
+        """Bank and Setlist in Number, bit 3 of byte 1 with bit 0 between them (#233, firmware 1.63)."""
+        self.assertEqual(list(self.pack("Value", number="Bank", mode="Use")), [0x0B, 0x38, 64, 1])
+        self.assertEqual(list(self.pack("Value", number="setlist", mode="use", on="-1", off="Value")), [0x0B, 0x39, 63, 2])
+        for number, on, off in (("Bank", "10", "Number"), ("Setlist", "-1", "Off")):
+            d = unpacker.unpack_command(self.pack("Value", number=number, mode="Use", on=on, off=off))
+            self.assertEqual((d["Number_(PC/CC/Note)"], d["KeyMode_(Key)"], d["OnValue_(CC/PB)"], d["OffValue_(CC)"]),
+                             (number, "Use", on, off))
+        for mode in ("", "Set", "Add", "Random", "Tempo"):
+            with self.assertRaisesRegex(ValueError, "only for Use"):
+                self.pack("Value", number="Bank", mode=mode)
+        from lib.buttonWords import describe
+        row = {"A_CommandType": "Value", "A_Number_(PC/CC/Note)": "Bank", "A_KeyMode_(Key)": "Use",
+               "A_OnValue_(CC/PB)": "-1", "A_OffValue_(CC)": "Number"}
+        self.assertIn("puts the bank's number - 1 into the next command's number", describe(row))
+        with open(os.path.join(os.path.dirname(HERE), "..", "firmware", "Core", "Inc", "midi_defines.h")) as f:
+            self.assertRegex(f.read(), rf"#define\s+VAR_USE_PLACE\s+\(0x{cbp.VAR_USE_PLACE:02X}\)")
+
     def test_bad_values(self):
         for cols in ({"on": "64"}, {"on": "-65"}, {"off": "Top"}, {"off": "4"}):
             with self.assertRaises(ValueError):

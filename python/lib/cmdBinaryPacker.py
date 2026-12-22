@@ -152,6 +152,11 @@ VAR_TEMPO = 5
 VAR_TEMPO_FROM, VAR_TEMPO_TO = 60, 180
 VAR_USE_ZERO = 64
 VAR_USE_INTO = ["Number", "Value", "Off"]
+# What a Use can take besides a stored value (1.63), in Number: the bank's
+# number, or the song's place in the setlist from 1. Byte 1's bit 3, with bit 0
+# telling them apart
+VAR_USE_PLACE = 0x08
+VAR_USE_PLACES = ["Bank", "Setlist"]
 VAR_COUNT = 8
 VAR_DEFAULT_TOP = 127
 # If: the command right below it only goes out when the test holds, and an If
@@ -1128,14 +1133,22 @@ def cmd_var(cmd):
     Tempo (1.61) sets it from the tempo: OnValue the BPM that gives 0 and
     OffValue the one that gives 127, 30-284 in steps of 2; the first above
     the second turns it round. An Add with bit 6, its index shifted in place.
+    Use (1.53) puts it into the command below, and Number can then also be
+    Bank or Setlist (1.63), see VAR_USE_PLACES.
     """
-    which = max(1, min(VAR_COUNT, safe_int(cmd.get("Number_(PC/CC/Note)", 1) or 1))) - 1
+    number = cell_text(cmd.get("Number_(PC/CC/Note)"))
+    place = next((i for i, n in enumerate(VAR_USE_PLACES) if n.upper() == number.upper()), None)
+    which = max(1, min(VAR_COUNT, safe_int(number or 1))) - 1
     mode_text = str(cmd.get("KeyMode_(Key)", "")).strip()
     if mode_text in ("", "nan"):
         mode_text = VAR_MODES[0]
     modes = {m.upper(): i for i, m in enumerate(VAR_MODES)}
     if mode_text.upper() not in modes:
         raise ValueError(f"Value command must be one of {', '.join(VAR_MODES)}, not {mode_text!r}")
+    if place is not None:
+        if modes[mode_text.upper()] != VAR_USE:
+            raise ValueError(f"Value {VAR_USE_PLACES[place]} is only for Use, not {mode_text!r}")
+        which = VAR_USE_PLACE | place
     if modes[mode_text.upper()] == VAR_USE:
         # Use: OnValue what to add, -64 to 63, OffValue where it goes
         plus = ranged_int(cmd.get("OnValue_(CC/PB)"), -VAR_USE_ZERO, VAR_USE_ZERO - 1, "Value Use OnValue", 0)

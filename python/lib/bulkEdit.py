@@ -6,18 +6,20 @@ device moved to another channel) means editing bank by bank and missing one:
 - copy_to_banks: a button made the same in every bank of a range, the same
   switch each time, optionally with its programs counting up a bank at a time
   (PC 10 in bank 0 gives PC 11 in bank 1, PC 12 in bank 2...);
+- copy_enter_to_banks: the same for what a bank sends on entering and leaving;
 - replace_commands: every command of a type, channel and number changed to
   another, or a channel moved everywhere.
 
-Both work on sections as read_config_csv gives them ({name: DataFrame}) and
+They work on sections as read_config_csv gives them ({name: DataFrame}) and
 return new ones, leaving those given untouched.
 """
 
 import pandas as pd
 
-from lib.bankClipboard import _bank, _button
+from lib.bankClipboard import _bank, _button, _replace, _snapshot
 from lib.bankReorder import copy_button, paste_button
 
+ENTER_SECTION = "BankEnter_Settings"
 PRESS_SECTIONS = ("Button_Settings", "LongPress_Settings", "DoublePress_Settings")
 TYPE, CHANNEL, NUMBER = "CommandType", "Channel_(PC/CC/Note/PB)", "Number_(PC/CC/Note)"
 # What can be looked for: the commands that go out on a channel
@@ -59,6 +61,18 @@ def _count_up(row, step):
     return row
 
 
+_PAST = "counting up, a program in bank {} would pass 127 (or go below 0)"
+
+
+def _targets(bank, first, last):
+    """The banks from first to last, either way round, without `bank` itself."""
+    first, last = sorted((int(first), int(last)))
+    targets = [t for t in range(first, last + 1) if str(t) != bank]
+    if not targets:
+        raise ValueError(f"the banks {first}-{last} hold only bank {bank} itself")
+    return targets
+
+
 def has_program(sections, bank, button) -> bool:
     """The button sends a PC in one of its three lists."""
     clip = copy_button(*(sections.get(n) for n in PRESS_SECTIONS), bank, button)
@@ -73,22 +87,17 @@ def copy_to_banks(sections, bank, button, first, last, count_up=False):
     PC goes one program higher a bank at a time, counted from the source bank,
     so bank b sends what the source sends plus (b - bank)."""
     b, btn = _bank(bank), _button(button)
-    first, last = int(first), int(last)
-    if first > last:
-        first, last = last, first
     frames = [sections.get(n) for n in PRESS_SECTIONS]
     clip = copy_button(*frames, b, btn)
     if clip["short"] is None:
         raise ValueError(f"button {btn} of bank {b} has nothing to copy")
-    targets = [t for t in range(first, last + 1) if str(t) != b]
-    if not targets:
-        raise ValueError(f"the banks {first}-{last} hold only bank {b} itself")
+    targets = _targets(b, first, last)
 
     for t in targets:
         step = t - int(b) if count_up else 0
         rows = [_count_up(clip[k], step) for k in ("short", "long", "double")]
         if any(r is None for r, k in zip(rows, ("short", "long", "double")) if clip[k] is not None):
-            raise ValueError(f"counting up, a program in bank {t} would pass 127 (or go below 0)")
+            raise ValueError(_PAST.format(t))
         moved = {**clip, "short": rows[0], "long": rows[1], "double": rows[2]}
         frames = list(paste_button(*frames, moved, str(t), btn))
 
@@ -97,6 +106,32 @@ def copy_to_banks(sections, bank, button, first, last, count_up=False):
         if df is not None:
             out[name] = df
     return out, targets
+
+
+# --- One enter list to a range of banks ------------------------------------------
+
+def enter_has_program(sections, bank) -> bool:
+    """The bank sends a PC on entering or leaving it."""
+    return any(_cell(v) == "PC" for r in _snapshot(sections.get(ENTER_SECTION), _bank(bank), False)
+               for k, v in r.items() if k.endswith("_" + TYPE))
+
+
+def copy_enter_to_banks(sections, bank, first, last, count_up=False):
+    """(sections, banks) with what `bank` sends on entering and leaving it put
+    in every bank from `first` to `last` in place of theirs. count_up as in
+    copy_to_banks."""
+    b = _bank(bank)
+    df = sections.get(ENTER_SECTION)
+    rows = _snapshot(df, b, False)
+    if not any(_cell(v) for r in rows for k, v in r.items() if k.endswith("_" + TYPE)):
+        raise ValueError(f"bank {b} sends nothing on entering it")
+    targets = _targets(b, first, last)
+    for t in targets:
+        moved = [_count_up(r, t - int(b) if count_up else 0) for r in rows]
+        if None in moved:
+            raise ValueError(_PAST.format(t))
+        df = _replace(df, moved, str(t))
+    return {**sections, ENTER_SECTION: df}, targets
 
 
 # --- One command replaced everywhere ---------------------------------------------

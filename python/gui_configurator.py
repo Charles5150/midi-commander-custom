@@ -29,7 +29,7 @@ sys.path.insert(0, HERE)
 from lib.cmdBinaryPacker import (  # noqa: E402
     EXP_TARGETS, LFO_DIVISIONS, LFO_SHAPES, MEDIA_KEYS, RAMP_MAX_MS,
     MMC_COMMANDS, MMC_LOCATE_MAX, SONG_MODES, SONG_POSITION_MAX,
-    TEMPO_EXP_MIN, TEMPO_EXP_MAX, VAR_MODES, VAR_RANDOM, VAR_TEMPO, VAR_TEMPO_FROM, VAR_TEMPO_TO, VAR_USE, VAR_USE_INTO, VAR_USE_ZERO, VAR_COUNT, VAR_DEFAULT_TOP, IF_BUTTONS, IF_PROGRAM_NAMES, IF_TESTS, IF_BUTTON_TESTS, IF_VALUE_TESTS, IF_BANK_TESTS,
+    TEMPO_EXP_MIN, TEMPO_EXP_MAX, VAR_MODES, VAR_RANDOM, VAR_TEMPO, VAR_TEMPO_FROM, VAR_TEMPO_TO, VAR_USE, VAR_USE_INTO, VAR_USE_PLACES, VAR_USE_ZERO, VAR_COUNT, VAR_DEFAULT_TOP, IF_BUTTONS, IF_PROGRAM_NAMES, IF_TESTS, IF_BUTTON_TESTS, IF_VALUE_TESTS, IF_BANK_TESTS,
     SETTING_CONFIGURED_NAME, SETTING_KINDS, SETTING_LEDS, SETTING_STATES, SETTING_THRU_CHANNEL, SETTING_TRANSPOSE,
     SCENE_BUTTONS, SCENE_MODES, MACRO_LISTS, LISTEN_LOOKS, BUTTON_ACTIONS, BUTTON_STATE_ACTIONS, BUTTON_STATE_MAX, CHAN_OUTPUTS, WAIT_BAR_MAX, NRPN_KINDS, NRPN_MAX, SYSEX_MODES, button_mode, command_type,
 )
@@ -1252,8 +1252,9 @@ class SlotEditor:
             ).pack(side="left", padx=8)
         elif cmd_type == "Value":
             self._label("Value")
-            w = Option(self.params, [str(i) for i in range(1, VAR_COUNT + 1)],
-                       clean(self.initial.get("Number_(PC/CC/Note)")) or "1", width=50)
+            using = clean(self.initial.get("KeyMode_(Key)")) == VAR_MODES[VAR_USE]
+            w = Option(self.params, [str(i) for i in range(1, VAR_COUNT + 1)] + (VAR_USE_PLACES if using else []),
+                       clean(self.initial.get("Number_(PC/CC/Note)")) or "1", width=75 if using else 50)
             w.pack(side="left")
             self.widgets["varwhich"] = w
             self._label("Do")
@@ -1267,7 +1268,8 @@ class SlotEditor:
                 into = clean(self.initial.get("OffValue_(CC)"))
                 w = Option(self.params, VAR_USE_INTO, into if into in VAR_USE_INTO else VAR_USE_INTO[0], width=80)
                 hint = ("(into the command right below: Number is the program, CC or note, "
-                        "Value the On value, velocity or SysEx VV; firmware 1.53)")
+                        "Value the On value, velocity or SysEx VV; firmware 1.53.\n"
+                        "Bank: the number of this bank; Setlist: the song's place, from 1; firmware 1.63)")
             elif w.get() == VAR_MODES[VAR_TEMPO]:
                 if not clean(self.initial.get("OnValue_(CC/PB)")):
                     self.initial["OnValue_(CC/PB)"] = str(VAR_TEMPO_FROM)
@@ -2361,9 +2363,12 @@ class MidiCommanderGUI(ctk.CTk):
         bank = self.bank_selector.get()
         button = self.editing_button[1] if self.editing_button is not None else None
         page = self.tabview.get()
+        enter = self.enter_bank_selector.get()
         self._load(sections)
         self.bank_selector.set(bank)
         self.on_bank_change(bank)
+        self.enter_bank_selector.set(enter)
+        self._on_enter_bank_change(enter)
         if button is not None:
             rows = self.df_buttons[(self.df_buttons["Bank_Number"].map(clean) == clean(bank))
                                    & (self.df_buttons["Button_Identifier"].map(clean).str.upper() == button)]
@@ -2400,6 +2405,55 @@ class MidiCommanderGUI(ctk.CTk):
                       command=win.destroy).pack(side="left")
         win.grab_set()
 
+    def _bank_range(self, body, bank, programs):
+        """(first, last, count up), the fields both Copy to banks dialogs have."""
+        banks = [str(b) for b in range(NUM_BANKS)]
+        first = ctk.CTkOptionMenu(body, values=banks, width=70)
+        first.set(str(min(int(bank) + 1, NUM_BANKS - 1)))
+        first.grid(row=0, column=0)
+        ctk.CTkLabel(body, text="to").grid(row=0, column=1, padx=8)
+        last = ctk.CTkOptionMenu(body, values=banks, width=70)
+        last.set(str(NUM_BANKS - 1))
+        last.grid(row=0, column=2)
+        count_up = ctk.CTkCheckBox(body, text="Count its programs up, one a bank", font=FONT_SMALL)
+        count_up.grid(row=1, column=0, columnspan=3, pady=(10, 2), sticky="w")
+        if not programs:
+            count_up.configure(state="disabled")
+        return first, last, count_up
+
+    def copy_enter_to_banks(self):
+        """What the bank shown sends on entering and leaving it, the same in a range of banks."""
+        if self.df_enter is None:
+            return
+        self.apply_bank_enter_changes()
+        bank = clean(self.enter_bank_selector.get())
+        sections = self._sections()
+        win, body = self._dialog(
+            "Copy the enter list to banks",
+            f"What bank {bank} sends on entering and on leaving it replaces that of every bank from:")
+        first, last, count_up = self._bank_range(body, bank, bulk_edit.enter_has_program(sections, bank))
+        ctk.CTkLabel(
+            body, font=FONT_SMALL, text_color=MUTED, justify="left", wraplength=440,
+            text="Or let the pedal count: a Value on Use, Bank above a PC sends the bank's own number "
+                 "(firmware 1.63).",
+        ).grid(row=2, column=0, columnspan=3, sticky="w")
+
+        def copy():
+            try:
+                done, targets = bulk_edit.copy_enter_to_banks(sections, bank, first.get(), last.get(),
+                                                              bool(count_up.get()))
+            except ValueError as e:
+                messagebox.showerror("Copy to banks", f"The enter list was not copied: {e}.", parent=win)
+                return
+            win.destroy()
+            self._apply_bulk(done)
+            self.bulk_said = f"Enter list copied to banks {targets[0]}-{targets[-1]}" if len(targets) > 1 \
+                else f"Enter list copied to bank {targets[0]}"
+
+        self._dialog_buttons(win, "Copy", copy)
+        win.first, win.last, win.count_up, win.ok = first, last, count_up, copy     # for the tests
+        self.bulk_window = win
+
     def copy_to_banks(self):
         """The button being edited made the same in a range of banks."""
         if self.df_buttons is None or self.editing_button is None:
@@ -2413,25 +2467,14 @@ class MidiCommanderGUI(ctk.CTk):
             f"Copy button {btn} to banks",
             f"Button {btn} of bank {bank}, its label, LED mode and flags and its short, long and double "
             f"press lists, replaces button {btn} of every bank from:")
-        banks = [str(b) for b in range(NUM_BANKS)]
-        first = ctk.CTkOptionMenu(body, values=banks, width=70)
-        first.set(str(min(int(bank) + 1, NUM_BANKS - 1)))
-        first.grid(row=0, column=0)
-        ctk.CTkLabel(body, text="to").grid(row=0, column=1, padx=8)
-        last = ctk.CTkOptionMenu(body, values=banks, width=70)
-        last.set(str(NUM_BANKS - 1))
-        last.grid(row=0, column=2)
         programs = bulk_edit.has_program(sections, bank, btn)
-        count_up = ctk.CTkCheckBox(body, text="Count its programs up, one a bank", font=FONT_SMALL)
-        count_up.grid(row=1, column=0, columnspan=3, pady=(10, 2), sticky="w")
+        first, last, count_up = self._bank_range(body, bank, programs)
         ctk.CTkLabel(
             body, font=FONT_SMALL, text_color=MUTED, justify="left", wraplength=440,
             text=f"Each program goes up one a bank at a time, counted from bank {bank}: a PC 10 here "
                  f"sends PC 11 in bank {int(bank) + 1}." if programs else
                  "It sends no Program Change, so there is nothing to count up.",
         ).grid(row=2, column=0, columnspan=3, sticky="w")
-        if not programs:
-            count_up.configure(state="disabled")
 
         def copy():
             try:
@@ -4169,6 +4212,8 @@ class MidiCommanderGUI(ctk.CTk):
             command=self._on_enter_bank_change,
         )
         self.enter_bank_selector.pack(side="left", padx=8)
+        ctk.CTkButton(sel, text="Copy to banks\u2026", width=120, command=self.copy_enter_to_banks,
+                      fg_color=FIELD, hover_color=FIELD_HOVER).pack(side="left", padx=8)
 
         self.enter_frame = ctk.CTkScrollableFrame(tab)
         self.enter_frame.pack(fill="both", expand=True, padx=10, pady=8)

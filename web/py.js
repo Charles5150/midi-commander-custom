@@ -154,6 +154,15 @@ export class Tools {
     return JSON.parse(this._call(this.bridge.copy_to_banks, JSON.stringify(sections), bank, button, first, last, countUp));
   }
 
+  // The same for a bank's enter list
+  copyEnterToBanks(sections, bank, first, last, countUp) {
+    return JSON.parse(this._call(this.bridge.copy_enter_to_banks, JSON.stringify(sections), bank, first, last, countUp));
+  }
+
+  enterHasProgram(sections, bank) {
+    return this._call(this.bridge.enter_has_program, JSON.stringify(sections), bank);
+  }
+
   hasProgram(sections, bank, button) {
     return this._call(this.bridge.has_program, JSON.stringify(sections), bank, button);
   }

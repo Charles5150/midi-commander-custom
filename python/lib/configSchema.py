@@ -21,7 +21,7 @@ from lib.cmdBinaryPacker import (
     IF_PROGRAM_NAMES, IF_TESTS, IF_VALUE_TESTS, LFO_DIVISIONS, LFO_SHAPES, LISTEN_LOOKS, MACRO_LISTS, MEDIA_KEYS,
     MMC_COMMANDS, MMC_LOCATE_MAX, NRPN_KINDS, NRPN_MAX, OFF_FIELD, RAMP_MAX_MS, SCENE_BUTTONS, SCENE_MODES,
     SETTING_CONFIGURED_NAME, SETTING_KINDS, SETTING_STATES,
-    SONG_MODES, SONG_POSITION_MAX, SYSEX_MODES, VAR_COUNT, VAR_DEFAULT_TOP, VAR_MODES, VAR_RANDOM, VAR_TEMPO, VAR_TEMPO_FROM, VAR_TEMPO_TO, VAR_USE, VAR_USE_INTO, VAR_USE_ZERO, WAIT_BAR_MAX, TEMPO_EXP_MIN, TEMPO_EXP_MAX,
+    SONG_MODES, SONG_POSITION_MAX, SYSEX_MODES, VAR_COUNT, VAR_DEFAULT_TOP, VAR_MODES, VAR_RANDOM, VAR_TEMPO, VAR_TEMPO_FROM, VAR_TEMPO_TO, VAR_USE, VAR_USE_INTO, VAR_USE_PLACES, VAR_USE_ZERO, WAIT_BAR_MAX, TEMPO_EXP_MIN, TEMPO_EXP_MAX,
 )
 from lib.configPacker import (
     BUTTON_IDS, COMBO_COLUMNS, COMBO_COUNT, MIDI_MAP_COLUMNS, MIDI_MAP_COUNT, MIDI_MAP_OUT_TYPES,
@@ -353,7 +353,10 @@ COMMAND_SPECS = {
     "Seq": {"fields": [_f(ON, "Steps", {"kind": "text", "max": 15}),
                        _f(MODE, "Every", _choice(LFO_DIVISIONS), default="1/8")],
             "hint": "two steps, \"100 -\"; one Seq after another makes a longer sequence"},
-    "Value": {"fields": [_f(NUM, "Value", _choice([str(i) for i in range(1, VAR_COUNT + 1)]), default="1"),
+    "Value": {"fields": [_f(NUM, "Value", _choice([str(i) for i in range(1, VAR_COUNT + 1)]), default="1",
+                            **_when(MODE, "", *[m for m in VAR_MODES if m != VAR_MODES[VAR_USE]])),
+                         _f(NUM, "Value", _choice([str(i) for i in range(1, VAR_COUNT + 1)] + VAR_USE_PLACES),
+                            default="1", **_when(MODE, VAR_MODES[VAR_USE])),
                          _f(MODE, "Do", _choice(VAR_MODES)),
                          _f(ON, "By", _int(0, 127), **_when(MODE, "", *VAR_MODES[:VAR_USE])),
                          _f(OFF, "Top", _int(0, 127), default=str(VAR_DEFAULT_TOP),
@@ -372,7 +375,8 @@ COMMAND_SPECS = {
               "hint_by": MODE,
               "hints": {VAR_MODES[VAR_USE]: "puts the value, plus this, into the command right below: "
                                             "Number is the program, CC or note, Value the On value, "
-                                            "velocity or SysEx VV, Off the CC's Off (firmware 1.53)",
+                                            "velocity or SysEx VV, Off the CC's Off (firmware 1.53). Bank: the number "
+                                            "of this bank; Setlist: the song's place, from 1 (firmware 1.63)",
                         VAR_MODES[VAR_RANDOM]: "sets the value to a random one, from and to both included "
                                                "(firmware 1.56)",
                         VAR_MODES[VAR_TEMPO]: "sets the value from the tempo, 0 to 127 between these BPMs, "

@@ -217,6 +217,12 @@ class SchemaTest(unittest.TestCase):
         self.assertEqual([rows[(str(b), "3")][num] for b in (4, 5, 6)], ["8", "9", "10"])
         self.assertEqual(wb.check(json.dumps(copied["sections"])), "")
         self.assertTrue(wb.has_program(demo, 3, "3"))
+        copied = json.loads(wb.copy_enter_to_banks(demo, 11, 12, 13, False))
+        self.assertEqual(copied["banks"], [12, 13])
+        rows = {r[0]: r[1:] for r in copied["sections"]["BankEnter_Settings"]["rows"]}
+        self.assertEqual(rows["12"], rows["11"])
+        self.assertEqual(wb.check(json.dumps(copied["sections"])), "")
+        self.assertIsInstance(wb.enter_has_program(demo, 11), bool)
         replaced = json.loads(wb.replace_commands(demo, "Any", "2", "", "9", ""))
         self.assertGreater(replaced["changed"], 0)
         self.assertEqual(wb.check(json.dumps(replaced["sections"])), "")

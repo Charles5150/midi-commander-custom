@@ -584,11 +584,20 @@ Así, `Add 1` con un máximo de 2 cuenta 0, 1, 2, 0, 1… en pulsaciones sucesiv
 
 | Campo | Significado |
 |---|---|
-| `Number` | Qué valor, de 1 a 8 |
+| `Number` | Qué valor, de 1 a 8, o `Bank` o `Setlist`, más abajo |
 | `OnValue` | Cuánto sumarle, de −64 a 63; vacío es 0. La suma se queda entre 0 y 127 |
 | `OffValue` | Dónde va: `Number` (por defecto) es el programa de un `PC`, el controlador de un `CC` o la nota; `Value`, el `OnValue` de un `CC`, la velocidad de una nota o el `VV` de un comando `SysEx`; `Off`, el `OffValue` de un `CC` |
 
 Así, un botón cuenta con `Add 1` y un máximo de 3, y otro envía el `PC` 10, 11, 12 o 13 con `Value 1, Use, 10` encima de un `PC`: la guitarra que tienes en la mano, o la canción, elige el patch que carga una pulsación, sin una cadena de `If`. Una nota momentánea manda su note off en la misma nota, calculada otra vez al soltar. Un `Chan` o un `If` pueden ir encima o debajo del `Use`; un comando movido por un `Ramp`, `LFO`, `Seq` o `Exp` `Add` conserva sus propios valores. *Firmware 1.53 o posterior*; el firmware anterior toma `Use` como `Set`, y cambia el valor en su lugar.
+
+**El banco como valor.** Con `Bank` en `Number` (**Value** en el configurador), un `Use` pone el número del banco en el que está el comando, de 0 a 31, en vez de un valor guardado; con `Setlist`, el puesto de la canción en el setlist, contado desde 1. Así, una sola lista, `Value Bank, Use` encima de un `PC`, carga el programa 5 en el banco 5 y el 6 en el banco 6, y [se copia tal cual a todos los bancos](04-banks.md#la-misma-lista-en-muchos-bancos). `OnValue` lo desplaza: 10 envía el programa 15 en el banco 5, y −1 con `Setlist` envía el programa 0 en la primera canción.
+
+- `Setlist` es el puesto en el setlist que se está siguiendo: 0 si la pedalera no sigue ninguno o si el banco no está en él. Un banco que está dos veces cuenta en su primer puesto.
+- En una lista de una [página](04-banks.md#segunda-página), `Bank` es el número de la propia página y `Setlist`, el puesto del banco desde el que se abrió.
+- Una nota mantenida mientras cambia el banco se suelta en el mismo número con el que sonó.
+- La suma se queda entre 0 y 127, y solo un `Use` admite `Bank` y `Setlist`.
+
+*Firmware 1.63 o posterior*; el firmware anterior pone el valor 1 con `Bank` y el valor 2 con `Setlist`.
 
 **Condiciones.** `CommandType` `If` retiene el comando que tiene justo debajo salvo que se cumpla su condición. `KeyMode` es la condición:
 
@@ -614,7 +623,7 @@ El banco 11 de la demo tiene las dos cosas: mantenido, NUDG pregunta por BOST, y
 
 <details><summary>Por dentro</summary>
 
-Los dos comandos se marcan por el nibble bajo del tipo de comando vacío, 11 para `Value` y 12 para `If`, así que la disposición no cambia. `Use` es el modo 3 en los bits 4–5 del byte 1; el byte 2 guarda lo que se suma más 64, y el byte 3 qué byte del comando de abajo recibe el valor, de 1 a 3. `Random` es un `Set` y `Tempo` un `Add` con el bit 6 del byte 1 puesto; en `Tempo` los bytes 2 y 3 guardan cada BPM como (BPM − 30) / 2. El firmware anterior ignora un `Value` y, lo que importa más, ignora un `If` y envía de todas formas el comando de debajo.
+Los dos comandos se marcan por el nibble bajo del tipo de comando vacío, 11 para `Value` y 12 para `If`, así que la disposición no cambia. `Use` es el modo 3 en los bits 4–5 del byte 1; el byte 2 guarda lo que se suma más 64, y el byte 3 qué byte del comando de abajo recibe el valor, de 1 a 3; con el bit 3 del byte 1 puesto toma el banco en vez de un valor, o su puesto en el setlist si también está puesto el bit 0. `Random` es un `Set` y `Tempo` un `Add` con el bit 6 del byte 1 puesto; en `Tempo` los bytes 2 y 3 guardan cada BPM como (BPM − 30) / 2. El firmware anterior ignora un `Value` y, lo que importa más, ignora un `If` y envía de todas formas el comando de debajo.
 
 </details>
 

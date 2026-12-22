@@ -66,6 +66,8 @@ from lib.cmdBinaryPacker import (
     VAR_TEMPO,
     VAR_USE,
     VAR_USE_INTO,
+    VAR_USE_PLACE,
+    VAR_USE_PLACES,
     VAR_USE_ZERO,
     VAR_DEFAULT_TOP,
     CMD_IF_MODE,
@@ -414,6 +416,8 @@ def unpack_command(raw: bytes, cycle_labels=None) -> dict:
         mode = (b1 >> 4) & 0x07  # bit 6 set: Random on a Set (1.56), Tempo on an Add (1.61)
         cmd["KeyMode_(Key)"] = VAR_MODES[mode] if mode < len(VAR_MODES) else VAR_MODES[0]
         if mode == VAR_USE:
+            if b1 & VAR_USE_PLACE:  # the bank or its place in the setlist (1.63)
+                cmd["Number_(PC/CC/Note)"] = VAR_USE_PLACES[b1 & 1]
             cmd["OnValue_(CC/PB)"] = str((b2 & 0x7F) - VAR_USE_ZERO)
             cmd["OffValue_(CC)"] = VAR_USE_INTO[min(max((b3 & 0x03) - 1, 0), len(VAR_USE_INTO) - 1)]
         elif mode == VAR_TEMPO:  # an Add with bit 6 (1.61): the range in BPM

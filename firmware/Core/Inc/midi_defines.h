@@ -216,6 +216,11 @@
 // CC's Off value.
 #define VAR_USE			(3)
 #define VAR_USE_ZERO		(64)
+// Where a Use takes it from (1.63): with this bit of byte 1 set, not from a
+// stored value but from the bank the list runs in, 0-31, or with bit 0 set
+// too from the song's place in the setlist, counted from 1, 0 when the setlist
+// is not followed or the bank is not in it.
+#define VAR_USE_PLACE		(0x08)
 #define VAR_MODE_COUNT		(4)
 // Random (1.56): a Set with this bit of byte 1 set picks a random value
 // between byte 2 and the top (byte 3) instead, both included.

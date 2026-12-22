@@ -281,6 +281,16 @@ def copy_to_banks(text: str, bank: int, button: str, first: int, last: int, coun
     return json.dumps({"sections": json.loads(_to_json(sections)), "banks": banks})
 
 
+def copy_enter_to_banks(text: str, bank: int, first: int, last: int, count_up: bool) -> str:
+    """{"sections", "banks"}: a bank's enter list copied to a range of banks (lib/bulkEdit.py)."""
+    sections, banks = bulk.copy_enter_to_banks(_from_json(text), bank, first, last, bool(count_up))
+    return json.dumps({"sections": json.loads(_to_json(sections)), "banks": banks})
+
+
+def enter_has_program(text: str, bank: int) -> bool:
+    return bulk.enter_has_program(_from_json(text), bank)
+
+
 def has_program(text: str, bank: int, button: str) -> bool:
     return bulk.has_program(_from_json(text), bank, button)
 

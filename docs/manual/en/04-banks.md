@@ -286,6 +286,13 @@ Edit them in the configurator's **Bank Enter** tab. The list takes the same comm
 - The commands are sent once when the bank is entered, whatever took you there: the bank switches, a `Bank` command or an incoming MIDI message. No release is sent.
 - `Bank` commands are ignored here, so entering a bank cannot chain into another one.
 
+### The same list in many banks
+
+**Copy to banks…**, in the **Bank Enter** tab or under **On entering this bank** in the browser, puts the bank's whole list, the part after a `Leave` included, in every bank of a range, in place of what they had. Each bank can still load its own patch:
+
+- With **Count its programs up, one a bank**, each `PC` goes one program higher a bank at a time, as when [copying a button](#many-banks-at-once).
+- Or the pedal does the counting: a `Value` with **Value** `Bank` and **Do** `Use` above the `PC` sends the bank's own number, so the lists are all alike, and still right after the banks are reordered. See [The bank as a value](06-commands.md#values-and-conditions). *Firmware 1.63 or later.*
+
 ### Commands on leaving a bank
 
 A `Leave` command, which takes no fields, splits the list in two: the commands above it are sent on entering the bank, those below it on leaving it. A bank that switches a delay on as it is entered, for instance, has `CC 59 127`, `Leave`, `CC 59 0`, and the delay goes off again whichever way you leave.

@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
 
-from lib.bulkEdit import copy_to_banks, has_program, replace_commands  # noqa: E402
+from lib.bulkEdit import copy_enter_to_banks, copy_to_banks, enter_has_program, has_program, replace_commands  # noqa: E402
 from lib.configCsv import read_config_csv  # noqa: E402
 from lib.slotIO import pack_sections  # noqa: E402
 
@@ -69,6 +69,46 @@ def test_count_up_limit(demo):
     raised, _ = replace_commands(demo, "PC", 16, 42, new_number=120)
     with pytest.raises(ValueError, match="pass 127"):
         copy_to_banks(raised, 3, "4", 4, 31, count_up=True)
+
+
+def enter(sections, bank):
+    df = sections["BankEnter_Settings"]
+    hit = df[df["Bank_Number"].astype(str) == str(bank)]
+    assert len(hit) == 1
+    return hit.iloc[0]
+
+
+def test_copy_an_enter_list(demo):
+    sections = dict(demo)
+    df = demo["BankEnter_Settings"].copy().astype(object)
+    at = df.index[df["Bank_Number"].astype(str) == "11"][0]
+    for col in [c for c in df.columns if c != "Bank_Number"]:
+        df.at[at, col] = float("nan")
+    for slot, kind, number in (("A", "PC", "20"), ("B", "Leave", ""), ("C", "PC", "0")):
+        df.at[at, f"{slot}_CommandType"] = kind
+        df.at[at, f"{slot}_Number_(PC/CC/Note)"] = number
+    sections["BankEnter_Settings"] = df
+    assert enter_has_program(sections, 11)
+
+    out, banks = copy_enter_to_banks(sections, 11, 13, 10)
+    assert banks == [10, 12, 13]
+    for b in banks:
+        r = enter(out, b)
+        assert (r["A_Number_(PC/CC/Note)"], r["B_CommandType"], r["C_CommandType"]) == ("20", "Leave", "PC")
+    assert enter(out, 14).equals(enter(sections, 14))
+    assert out["Button_Settings"] is sections["Button_Settings"]
+    pack_sections(out)
+
+    out, _ = copy_enter_to_banks(sections, 11, 12, 13, count_up=True)
+    assert [enter(out, b)["A_Number_(PC/CC/Note)"] for b in (11, 12, 13)] == ["20", "21", "22"]
+    with pytest.raises(ValueError, match="pass 127"):
+        copy_enter_to_banks(sections, 11, 10, 10, count_up=True)
+    with pytest.raises(ValueError, match="only bank 11"):
+        copy_enter_to_banks(sections, 11, 11, 11)
+    df = df.copy()
+    df.at[at, "A_CommandType"] = df.at[at, "B_CommandType"] = df.at[at, "C_CommandType"] = float("nan")
+    with pytest.raises(ValueError, match="sends nothing"):
+        copy_enter_to_banks({**sections, "BankEnter_Settings": df}, 11, 12, 13)
 
 
 def test_replace_a_command(demo):

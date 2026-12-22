@@ -958,6 +958,45 @@ test("a Value in Use puts a stored value into the program, note or velocity belo
   assert.deepEqual(press(1), ["USB c0 0a"], "back round to 0");
 });
 
+test("a Use takes the bank's number or its place in the setlist, the same list in every bank (1.63)", async () => {
+  // Every bank enters with PC = its number on channel 1 and PC = its place in
+  // the setlist less 1 on channel 2, and leaves with CC 40 at its number; its
+  // button 1 is a momentary note 36 + the bank
+  const sim = simWithDemo(await flashWith(packDemo([
+    "d.pop('LongPress_Settings')",
+    "g = d['Global_Settings']",
+    "F = ['CommandType', 'KeyMode_(Key)', 'Number_(PC/CC/Note)', 'OnValue_(CC/PB)', 'OffValue_(CC)', 'Channel_(PC/CC/Note/PB)', 'Velocity_(Note)', 'Toggle_(CC/PB/Note)']",
+    "def put(df, row, cmds):",
+    "    for c in [c for c in df.columns if c[:2] in [x + '_' for x in 'ABCDEFGHIJ']]: df.loc[row, c] = ''",
+    "    for slot, cmd in zip('ABCDEFGH', cmds): df.loc[row, [slot + '_' + f for f in F]] = cmd",
+    "e = d['BankEnter_Settings'] = d['BankEnter_Settings'].astype(object)",
+    "put(e, e.Bank_Number.notna(), [['Value', 'Use', 'Bank', '0', 'Number', '', '', ''], ['PC', '', '0', '', '', '1', '', ''],",
+    "    ['Value', 'Use', 'Setlist', '-1', 'Number', '', '', ''], ['PC', '', '0', '', '', '2', '', ''], ['Leave', '', '', '', '', '', '', ''],",
+    "    ['Value', 'Use', 'Bank', '0', 'Value', '', '', ''], ['CC', '', '40', '0', '0', '1', '', 'N']])",
+    "b = d['Button_Settings'] = d['Button_Settings'].astype(object)",
+    "put(b, b.Button_Identifier == '1', [['Value', 'Use', 'Bank', '36', 'Number', '', '', ''], ['Note', '', '0', '', '', '1', '100', 'N']])",
+  ].join("\n"))));
+  sim.run(10000);
+  const seen = watch(sim);
+  const sent = () => seen.splice(0).filter((m) => m.startsWith("USB") && !m.startsWith("USB b0 52"));  // CC 82 is Bank Up's own
+  tap(sim, 9);  // Bank Up: the setlist's second song, bank 12
+  sim.run(300);
+  assert.deepEqual(sent(), ["USB b0 28 00", "USB c0 0c", "USB c1 01"], "left bank 0, bank 12, second in the setlist");
+  tap(sim, 0);
+  assert.deepEqual(sent(), ["USB 90 30 64", "USB 80 30 00"], "note 36 + 12");
+  sim.footswitch(0, true);
+  sim.run(100);
+  tap(sim, 9);  // the bank changes under the held note
+  sim.run(300);
+  const moved = sent();
+  assert.equal(moved[0], "USB 90 30 64");
+  assert.ok(!moved.includes("USB c0 0c") && moved.includes("USB b0 28 0c") && moved.includes("USB c1 02"), `on to the third song: ${moved}`);
+  sim.footswitch(0, false);
+  sim.run(300);
+  assert.deepEqual(sent().filter((m) => m.startsWith("USB 8")), moved.some((m) => m.startsWith("USB 8")) ? [] : ["USB 80 30 00"], "let go on the note it played");
+  assert.ok(!moved.some((m) => m.startsWith("USB 8") && m !== "USB 80 30 00"));
+});
+
 test("a Random CC goes to a random value from Off to On, under a Ramp glides there and back; a Value set at random (1.56)", async () => {
   // HOME: 1 a momentary Random CC 20, 20 to 100; 2 the same under a Ramp of
   // 300 ms, 0 to 127; 3 sets value 1 at random, 10 to 12, and sends PC 0 + it
