@@ -102,8 +102,9 @@ test("the demo written over SysEx reads back the same", async () => {
   // As the page takes them from the tools (py.js): the double press area,
   // then the second extension area with the MIDI map, the long press labels,
   // the bank switches' labels, the preset names, the setlists, the labels
-  // when on, the pedals' middle points and the power on list
-  const sizes = { config: demo.config.length, double: 10240, doubleOffset: 12 * 2048, ext2Offset: 17 * 2048, ext2: 16 + 32 * 12 + 32 * 8 * 4 + 16 + 128 * 8 + 3 * 32 + 4 * 8 + 32 * 8 * 4 + 16 + 48 };
+  // when on, the pedals' middle points, the power on list and the label
+  // sources
+  const sizes = { config: demo.config.length, double: 10240, doubleOffset: 12 * 2048, ext2Offset: 17 * 2048, ext2: 16 + 32 * 12 + 32 * 8 * 4 + 16 + 128 * 8 + 3 * 32 + 4 * 8 + 32 * 8 * 4 + 16 + 48 + 64 };
   const back = await running(sim, () => pedal.readImage(firmwareVersion, sizes));
   assert.deepEqual(back.data, demo.config);
   assert.deepEqual(back.image, demo.image);
@@ -302,7 +303,7 @@ test("Bank Up moves on from the index bank", async () => {
   assert.ok(names.some((c) => Number(c[0]) === s.bank && c[1] === s.bankName), `bank ${s.bank} is ${s.bankName} in the demo`);
 });
 
-test("If reads Bank Up and Bank Down on both press and release", async () => {
+test("If reads Bank Up and Bank Down on both press and release, and the label says so (1.62)", async () => {
   for (const [name, id] of [["Bank Down", 8], ["Bank Up", 9]]) {
     const sim = simWithDemo(await flashWith(packDemo([
       "d.pop('LongPress_Settings')", // HOME button 1 should respond immediately
@@ -310,6 +311,7 @@ test("If reads Bank Up and Bank Down on both press and release", async () => {
       "g.loc[g.Label == 'Bank_Jump_Step', 'Value'] = '0'",
       "g.loc[g.Label == 'Bank_Switch_Mode', 'Value'] = 'Bank'",
       "b = d['Button_Settings']; row = (b.Bank_Number == '0') & (b.Button_Identifier == '1')",
+      `b.loc[row, ['Label', 'On_Label', 'On_Label_Source']] = ['ONE', 'TWO', '${name} held']`,
       "for slot, test in [('A','Button on'), ('C','Button off')]:",
       `    b.loc[row, [slot+'_CommandType', slot+'_KeyMode_(Key)', slot+'_Number_(PC/CC/Note)']] = ['If', test, '${name}']`,
       "for slot, cc in [('B','45'), ('D','35')]:",
@@ -317,10 +319,14 @@ test("If reads Bank Up and Bank Down on both press and release", async () => {
     ].join("\n"))));
     const seen = watch(sim);
     const usb = () => seen.splice(0).filter((m) => m.startsWith("USB b0"));
+    const pedal = await Pedal.open(sim.access);
+    const label = async () => (await pedal.getState()).labels[0];
+    assert.equal(await label(), "ONE");
     tap(sim, 0);
     assert.deepEqual(usb(), ["USB b0 23 7f", "USB b0 23 00"]);
     sim.footswitch(id, true);
     sim.run(40);
+    assert.equal(await label(), "TWO");
     tap(sim, 0);
     assert.deepEqual(usb(), ["USB b0 2d 7f", "USB b0 2d 00"], "already held before the long threshold");
     sim.footswitch(0, true);
@@ -331,7 +337,7 @@ test("If reads Bank Up and Bank Down on both press and release", async () => {
     sim.footswitch(0, false);
     sim.run(40);
     assert.deepEqual(usb(), ["USB b0 23 00"], "release evaluates the current switch state");
-    const pedal = await Pedal.open(sim.access);
+    assert.equal(await label(), "ONE");
     assert.equal((await pedal.getState()).bank, 0);
     sim.footswitch(id, true);
     sim.run(40);
@@ -1672,6 +1678,53 @@ test("a button with a label for when it is on shows it while its toggle is on (b
   assert.notEqual(cellRows(withOn), cellRows(plain));
   step();                                   // and off again
   assert.equal(cellRows(withOn), cellRows(plain));
+});
+
+test("alternate labels follow bank switches immediately, not the expression toggles on another page", async () => {
+  const sim = simWithDemo(await flashWith(packDemo(`
+g = d['Global_Settings']
+for label, value in [('Bank_Switch_Mode','Page'), ('Bank_Preview','0'), ('Setlist_Mode','N'), ('Bank_Jump_Step','0')]:
+    g.loc[g.Label == label, 'Value'] = value
+d.pop('BankEnter_Settings')
+d.pop('LongPress_Settings')
+b = d['Button_Settings']
+for button, name, source in [('1','DOWN','Bank Down held'), ('2','UP','Bank Up held')]:
+    row = (b.Bank_Number == '0') & (b.Button_Identifier == button)
+    b.loc[row, ['On_Label','On_Label_Source']] = [name, source]
+row = (b.Bank_Number == '31') & (b.Button_Identifier == '1')
+b.loc[row, ['Label','On_Label','A_CommandType','A_Channel_(PC/CC/Note/PB)','A_Number_(PC/CC/Note)','A_OnValue_(CC/PB)','A_Toggle_(CC/PB/Note)']] = ['WAH','WAH+','Exp','3','74','1','Y']
+`)));
+  const pedal = await Pedal.open(sim.access);
+  sim.run(10000); // let the startup banner finish
+  const own = await pedal.getState();
+  const before = cellRows(sim);
+  for (const [id, name] of [[8, "DOWN"], [9, "UP"]]) {
+    sim.footswitch(id, true);
+    sim.run(50);
+    const held = await pedal.getState();
+    const expected = own.labels.slice();
+    expected[id - 8] = name;
+    assert.deepEqual(held.labels, expected);
+    assert.deepEqual(held.toggles, own.toggles);
+    assert.notEqual(cellRows(sim), before, "redraw even before a command button is pressed");
+    sim.run(800);
+    sim.footswitch(id, false);
+    sim.run(100);
+    assert.deepEqual((await pedal.getState()).labels, own.labels);
+    assert.equal(cellRows(sim), before);
+  }
+  tap(sim, 8); // short tap steps to page 31
+  assert.equal((await pedal.getState()).bank, 31);
+  assert.equal((await pedal.getState()).labels[0], "WAH");
+  tap(sim, 0);
+  sim.footswitch(8, true);
+  sim.run(850);
+  assert.equal((await pedal.getState()).labels[0], "WAH+");
+  sim.footswitch(8, false);
+  sim.run(100);
+  assert.equal((await pedal.getState()).labels[0], "WAH+");
+  tap(sim, 0);
+  assert.equal((await pedal.getState()).labels[0], "WAH");
 });
 
 test("a line the display does not take is sent again, and the screen catches up (before 1.14, it froze)", async () => {

@@ -14,7 +14,8 @@ from lib.flashLayout import (
     NUM_BANKS, BUTTON_IDS, EXP_BUTTON_IDS, BOX_SWITCH_IDS, LABEL_LEN, EXP_STRIDE,
     SYSEX_STRING_COUNT, SYSEX_STRING_MAX, BANK_SWITCH_LISTS, SETLIST_MAX, COMBO_COUNT,
     DOUBLE_PRESS_OFFSET, EXT2_OFFSET, EXT2_MARKER, EXT2_MAP_OFFSET, MIDI_MAP_COUNT, MIDI_MAP_STRIDE,
-    EXT2_TAKEOVER_OFFSET, EXT2_EXP_DISPLAY_OFFSET, EXT2_ON_LABELS_OFFSET, EXP_POINTS, EXT2_EXP_POINTS_SIZE,
+    EXT2_TAKEOVER_OFFSET, EXT2_EXP_DISPLAY_OFFSET, EXP_POINTS, EXT2_EXP_POINTS_SIZE,
+    LABEL_SOURCES, EXT2_LABEL_SOURCES_SIZE,
     EXT2_CLOCK_OFFSET, CLOCK_NO_USB, CLOCK_NO_DIN, CLOCK_BURST_MAX,
     EXT2_POWER_ON_OFFSET, POWER_ON_RESEND, POWER_ON_DELAY_MAX_MS, EXT2_POWER_LIST_SIZE,
     EXT2_BANK_SWITCH_LABELS_SIZE, BANK_SWITCH_HOLD_BYTE, PRESET_NAME_LEN, PRESET_NAME_COUNT, SETLIST_COUNT, SETLIST_NAME_LEN,
@@ -454,7 +455,7 @@ def pack_midi_map(df) -> bytes:
 
 def pack_long_labels(df, column="Long_Label") -> bytes:
     """The labels of the long presses (the Long_Label column of LongPress_Settings,
-    firmware 0.91), or of the buttons while their toggle is on (the On_Label
+    firmware 0.91), or the buttons' alternate labels (the On_Label
     column of Button_Settings, firmware 1.37), LABEL_LEN bytes per button; all
     0xFF when there are none."""
     rows = {}
@@ -465,6 +466,27 @@ def pack_long_labels(df, column="Long_Label") -> bytes:
         return b"\xff" * (NUM_BANKS * len(BUTTON_IDS) * LABEL_LEN)
     return b"".join(pack_label(rows.get((str(bank), btn), ""))
                     for bank in range(NUM_BANKS) for btn in BUTTON_IDS)
+
+
+def pack_label_sources(df) -> bytes:
+    """Two bits per button in bank order. Default-only settings leave flash erased."""
+    out = bytearray(b"\xff" * EXT2_LABEL_SOURCES_SIZE)
+    if df is None or "On_Label_Source" not in df:
+        return bytes(out)
+    sources = {_key(bank, btn): _cell(value) for bank, btn, value in
+               zip(df["Bank_Number"], df["Button_Identifier"], df["On_Label_Source"])}
+    for bank in range(NUM_BANKS):
+        for i, btn in enumerate(BUTTON_IDS):
+            source = sources.get((str(bank), btn)) or LABEL_SOURCES[0]
+            if source not in LABEL_SOURCES:
+                raise ValueError(f"Button_Settings bank {bank} button {btn}, On_Label_Source "
+                                 f"must be one of {', '.join(LABEL_SOURCES)}, not {source!r}")
+            if source != LABEL_SOURCES[0]:
+                k = bank * len(BUTTON_IDS) + i
+                shift = 2 * (k % 4)
+                out[k // 4] &= ~(3 << shift)
+                out[k // 4] |= LABEL_SOURCES.index(source) << shift
+    return bytes(out)
 
 
 def pack_bank_switch_labels(df) -> bytes:
@@ -537,7 +559,8 @@ def pack_ext2(sections: dict):
              pack_ext2_setlists(sections.get(SETLIST_SECTION)),
              pack_long_labels(sections.get("Button_Settings"), "On_Label"),
              expression_points(sections.get(EXPRESSION_SECTION)),
-             pack_power_on_list(sections.get(POWER_ON_SECTION))]
+             pack_power_on_list(sections.get(POWER_ON_SECTION)),
+             pack_label_sources(sections.get("Button_Settings"))]
     takeover = expression_takeover(sections.get(EXPRESSION_SECTION))
     shows = expression_display(sections.get(EXPRESSION_SECTION))
     with _at("Global_Settings"):

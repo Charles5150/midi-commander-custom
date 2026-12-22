@@ -120,7 +120,12 @@ POWER_ON_RESEND = {"Off": 0xFF, "Bank": 1, "Bank+Toggles": 2}
 POWER_ON_DELAY_MAX_MS = 25000
 EXT2_POWER_LIST_OFFSET = EXT2_EXP_POINTS_OFFSET + EXT2_EXP_POINTS_SIZE
 EXT2_POWER_LIST_SIZE = 48
-EXT2_SIZE = EXT2_POWER_LIST_OFFSET + EXT2_POWER_LIST_SIZE
+# Alternate label source (1.62), four buttons per byte, low pair first.
+# 1 and 2 index the held switches; write 3 (erased) for toggle, accept 0 too.
+LABEL_SOURCES = ["Toggle state", "Bank Down held", "Bank Up held"]
+EXT2_LABEL_SOURCES_OFFSET = EXT2_POWER_LIST_OFFSET + EXT2_POWER_LIST_SIZE
+EXT2_LABEL_SOURCES_SIZE = NUM_BANKS * NUM_BUTTONS // 4
+EXT2_SIZE = EXT2_LABEL_SOURCES_OFFSET + EXT2_LABEL_SOURCES_SIZE
 
 # What a Global_Settings row reads as when it is missing, and what an erased
 # or out of range byte unpacks to

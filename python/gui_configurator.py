@@ -304,7 +304,7 @@ def is_reference_csv(path):
 from lib.configSchema import (  # noqa: E402
     BANK_MODES, BANKS, BUTTON_GROUPS, CCINC_DIRECTIONS, PCINC_DIRECTIONS, CHANNELS, CMD_FIELDS, SETLIST_CHOICES,
     COMMAND_TYPES, CONFIG_SLOT_NAMES, ENTER_COMMAND_TYPES, GLOBAL_FIELDS, GLOBAL_GROUPS, KEY_MODES,
-    KEY_NAMES, LED_MODES, MODIFIERS, NO_COMMAND, OFF_FIELD, SHORT_COMMAND_TYPES, SLOTS, TAP_MODES, THIS_BANK,
+    KEY_NAMES, LABEL_SOURCES, LED_MODES, MODIFIERS, NO_COMMAND, OFF_FIELD, SHORT_COMMAND_TYPES, SLOTS, TAP_MODES, THIS_BANK,
     WAIT_MODES,
 )
 # MIDI Machine Control actions, and which of the two song messages to send
@@ -1649,6 +1649,7 @@ class MidiCommanderGUI(ctk.CTk):
         self.light_mode = None
         self.label_entry = None
         self.on_label_entry = None
+        self.on_label_source = None
 
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(2, weight=1)
@@ -2564,7 +2565,7 @@ class MidiCommanderGUI(ctk.CTk):
         }
         columns = ["Bank_Number", "Button_Identifier"]
         if with_extras:
-            columns += ["Label", "On_Label"]
+            columns += ["Label", "On_Label", "On_Label_Source"]
         if long_label:
             columns += ["Long_Label"]
         for slot in SLOTS:
@@ -2584,6 +2585,7 @@ class MidiCommanderGUI(ctk.CTk):
                 if with_extras:
                     row["Label"] = ""
                     row["On_Label"] = ""
+                    row["On_Label_Source"] = ""
                     row["Light_Mode"] = "Normal"
                     row["Group"] = ""
                     row["Momentary_Hold"] = ""
@@ -3178,6 +3180,7 @@ class MidiCommanderGUI(ctk.CTk):
         self._highlight_button(clean(btn_id).upper())
         self.label_entry = None
         self.on_label_entry = None
+        self.on_label_source = None
         self.light_mode = None
         self.group = None
         self.momentary_hold = None
@@ -3274,6 +3277,9 @@ class MidiCommanderGUI(ctk.CTk):
         ctk.CTkLabel(light_frame, text="When on:", font=BOLD).pack(side="left")
         self.on_label_entry = TextEntry(light_frame, 4, current.get("On_Label"), width=70, display=True)
         self.on_label_entry.pack(side="left", padx=(8, 20))
+        ctk.CTkLabel(light_frame, text="Label source:", font=BOLD).pack(side="left")
+        self.on_label_source = Option(light_frame, LABEL_SOURCES, current.get("On_Label_Source"), width=155)
+        self.on_label_source.pack(side="left", padx=(8, 20))
         ctk.CTkLabel(light_frame, text="While held:", font=BOLD).pack(side="left")
         self.long_label_entry = TextEntry(light_frame, 4, held.get("Long_Label"), width=70, display=True)
         self.long_label_entry.pack(side="left", padx=(8, 20))
@@ -3410,6 +3416,11 @@ class MidiCommanderGUI(ctk.CTk):
             self.df_buttons.at[idx, "Label"] = self.label_entry.value().strip()
         if self.on_label_entry is not None:
             self.df_buttons.at[idx, "On_Label"] = self.on_label_entry.value().strip()
+            source = self.on_label_source.value()
+            # Preserve both spellings of the default when just viewing a device dump or an old CSV.
+            current = clean(self.df_buttons.at[idx, "On_Label_Source"]) or LABEL_SOURCES[0]
+            if source != current:
+                self.df_buttons.at[idx, "On_Label_Source"] = "" if source == LABEL_SOURCES[0] else source
 
         if not silent:
             self._draw_tiles()

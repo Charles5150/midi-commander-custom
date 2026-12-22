@@ -19,7 +19,7 @@ import lib.deviceDictionary as devices
 from lib.configDiff import command_text, config_sections
 from lib.configPacker import setlists
 from lib.configSchema import CMD_FIELDS, MODIFIERS, NO_COMMAND, SLOTS
-from lib.flashLayout import BUTTON_IDS
+from lib.flashLayout import BUTTON_IDS, LABEL_SOURCES
 
 ROWS = (BUTTON_IDS[:4], BUTTON_IDS[4:])     # the pedal's top row, then the bottom one
 PRESSES = (("Button_Settings", "Press"), ("LongPress_Settings", "Long"), ("DoublePress_Settings", "Double"))
@@ -145,7 +145,9 @@ class _Sheet:
         flags = [t for col, t in (("Global", "global"), ("Momentary_Hold", "momentary when held"))
                  if _yes(short.get(col))]
         if short.get("On_Label", ""):
-            flags.append(f"{short['On_Label']} when on")
+            source = short.get("On_Label_Source")
+            when = f"while {source}" if source in LABEL_SOURCES[1:] else "when on"
+            flags.append(f"{short['On_Label']} {when}")
         if short.get("Group", "") not in ("", "None", "0"):
             flags.append(f"group {short['Group']}")
         if flags:

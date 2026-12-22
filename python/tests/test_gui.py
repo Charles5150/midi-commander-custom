@@ -201,6 +201,38 @@ class GuiTest(unittest.TestCase):
         self.assertIsNone(app.self_test)
         app.live = None
 
+    def test_alternate_label_source(self):
+        app = self.app
+        app.load_csv(CSVS[0])
+        app.load_button_commands(0, "1")
+        self.assertEqual(app.on_label_source.value(), "Toggle state")
+        app.tabview.set("Buttons")
+        app.on_label_source.set("Bank Down held")
+        app.update()
+        for menu in (app.on_label_source, app.group):
+            self.assertTrue(menu.winfo_ismapped())
+            self.assertGreaterEqual(menu.winfo_width(), menu.winfo_reqwidth())
+        app._set_press_mode("Long press")
+        app._set_press_mode("Short press")
+        self.assertEqual(app.on_label_source.value(), "Bank Down held")
+        app.load_button_commands(8, "1")
+        self.assertEqual(app.on_label_source.value(), "Toggle state")
+        app.on_label_source.set("Bank Up held")
+        app.apply_button_changes(silent=True)
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "labels.csv")
+            app._write_csv(path)
+            app.load_csv(path)
+            for idx, btn, source in [(0, "1", "Bank Down held"), (8, "1", "Bank Up held"), (1, "2", "Toggle state")]:
+                app.load_button_commands(idx, btn)
+                self.assertEqual(app.on_label_source.value(), source)
+            # A device dump spells out the default. Just opening a button must not change it.
+            app.df_buttons.at[2, "On_Label_Source"] = "Toggle state"
+            app.load_button_commands(2, "3")
+            app.apply_button_changes(silent=True)
+            self.assertEqual(app.df_buttons.at[2, "On_Label_Source"], "Toggle state")
+        app.load_csv(CSVS[0])
+
     def test_off_after_hold_checkbox(self):
         app = self.app
         app.load_csv(CSVS[0])

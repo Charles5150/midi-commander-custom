@@ -27,7 +27,7 @@ from lib.configPacker import (
     BUTTON_IDS, COMBO_COLUMNS, COMBO_COUNT, MIDI_MAP_COLUMNS, MIDI_MAP_COUNT, MIDI_MAP_OUT_TYPES,
     MIDI_MAP_TYPES, NUM_BANKS, EXP_OUTPUT_CHOICES, PRESET_NAME_COLUMNS, SETLIST_MAX, SYSEX_STRING_COUNT,
 )
-from lib.flashLayout import PRESET_NAME_COUNT, PRESET_NAME_LEN, SETLIST_COUNT, SETLIST_NAME_LEN
+from lib.flashLayout import LABEL_SOURCES, PRESET_NAME_COUNT, PRESET_NAME_LEN, SETLIST_COUNT, SETLIST_NAME_LEN
 
 CHANNELS = [str(i) for i in range(1, 17)]
 BANKS = [str(b) for b in range(NUM_BANKS)]
@@ -194,6 +194,7 @@ GLOBAL_FIELDS = {
 BUTTON_FIELDS = [
     {"col": "Label", "label": "Label", "kind": "text", "max": 4, "display": True},
     {"col": "On_Label", "label": "Label when on", "kind": "text", "max": 4, "display": True},
+    {"col": "On_Label_Source", "label": "Label source", **_choice(LABEL_SOURCES, blank=LABEL_SOURCES[0])},
     {"col": "Light_Mode", "label": "LED", **_choice(LED_MODES)},
     {"col": "Group", "label": "Exclusive group", **_choice(BUTTON_GROUPS, blank="None")},
     {"col": "Momentary_Hold", "label": "Momentary when held", "kind": "check", "off": ""},

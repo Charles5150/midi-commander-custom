@@ -600,7 +600,7 @@ So one button counts with `Add 1` and a top of 3, and another sends `PC` 10, 11,
 | `Bank is`, `Bank is not` | Which bank the pedal is on | `OnValue`: the bank number |
 | `Program is`, `Program is not` | The program last sent on `Channel`, by a `PC`, a `PCInc`, a bank being entered or the computer over USB | `OnValue`: the program, 0–127 |
 
-To use Bank Up as Shift, set **Long press jumps** to 0 and leave its Long list empty. Choose **Button on → Bank Up** above the alternate command and **Button off → Bank Up** above the normal command. The condition follows the switch immediately. If the alternate command sends an Off value, release its button before lifting Bank Up to send the matching Off. A quick tap of Bank Up still navigates normally. Firmware 1.46; older firmware takes the test as always true.
+To use Bank Up as Shift, set **Long press jumps** to 0 and leave its Long list empty. Choose **Button on → Bank Up** above the alternate command and **Button off → Bank Up** above the normal command. The condition follows the switch immediately. If the alternate command sends an Off value, release its button before lifting Bank Up to send the matching Off. A quick tap of Bank Up still navigates normally. The display can show what each button does meanwhile; see [Labels for a shift](05-buttons.md#labels-for-a-shift). Firmware 1.46; older firmware takes the test as always true.
 
 With `Program is`, one global button does different things by patch: on the device's clean preset it sends the boost, on the lead preset the delay. Before anything has been sent on the channel no program is current, so `Program is` does not hold and `Program is not` does. Firmware 1.48; older firmware takes the test as always true.
 

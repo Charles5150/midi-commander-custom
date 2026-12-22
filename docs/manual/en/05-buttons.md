@@ -121,6 +121,19 @@ A toggle's inverted cell says it is on, not what that means. Give the button a s
 
 *Firmware 1.37 or later. The labels live in the second extension area, after the setlists; older firmware shows the button's own label.*
 
+## Labels for a shift
+
+Bank Up or Bank Down can work as [a Shift](06-commands.md#values-and-conditions), the buttons sending something else while it is held. **Label source** (`On_Label_Source`) lets the display say what: it chooses when the button's second label, **Label when on**, shows.
+
+- **Toggle state**: while the button's toggle is on, as above. The default.
+- **Bank Down held** or **Bank Up held**: from the moment that switch goes down until you let go, without waiting for the long press. The toggle no longer brings it up.
+
+For example, with a button that sends one thing alone and starts the looper with Bank Up held: **Label** `DLY`, **Label when on** `LOOP`, **Label source** `Bank Up held`. Each button on each page has its own source, and a [global button](#global-buttons) brings its own with its labels. A button whose second label is empty keeps its label.
+
+It changes the text only: the `If` commands choose what is sent, and the LEDs do as before. Set **Long press jumps** to 0 so that holding the switch does not change the bank. While a [Reveal](#labels-for-the-long-press) button is held, the long press labels show instead.
+
+*Firmware 1.62 or later, from Owen Moore's fork (owmo-dev), where it is 1.45.4. Older firmware shows the second label with the toggle, and an older configurator loses the sources when it reads a slot and writes it back. A pedal coming from that fork needs its configuration written again from its CSV: the sources are stored elsewhere here.*
+
 ## Labels for the long press
 
 With three lists on a button, what the hold does is the easiest thing to forget on stage. Give each long press a label of its own, up to 4 characters, and a button with a `Bank` command whose **Action** is `Reveal`: while that button is held, every button shows the label of its long press in place of its own, a dash if it has none, and let go, the bank looks as before. The other buttons keep working meanwhile.
@@ -339,7 +352,8 @@ One row per button, 256 rows in bank order and, within a bank, in the order `1, 
 
 - `Bank_Number`, `Button_Identifier`
 - `Label`: up to 4 characters shown on the display. Empty shows the button identifier. It can hold [live values](09-the-display.md#live-values), `$V` for the button's value or `$N` for a preset's name.
-- `On_Label`: optional, up to 4 characters shown in place of `Label` while the button's toggle is on (see [A label for when it is on](#a-label-for-when-it-is-on)); empty, or the column left out, keeps `Label`. Kept in the second extension area.
+- `On_Label`: optional, up to 4 characters shown in place of `Label` when the selected source is active (see [A label for when it is on](#a-label-for-when-it-is-on)); empty, or the column left out, keeps `Label`. Kept in the second extension area.
+- `On_Label_Source`: `Toggle state` (default if empty or missing), `Bank Down held` or `Bank Up held`. When `On_Label` shows; see [Labels for a shift](#labels-for-a-shift). Two bits per button in the second extension area.
 - `Light_Mode`: Normal / Reverse / AlwaysOn.
 - `Group`: empty, or an exclusive group 1–4 (see [Exclusive groups](#exclusive-groups)).
 - `Momentary_Hold`: `Y` for a toggle button that is momentary when held (see [Latch or momentary](#latch-or-momentary)); empty or `N` otherwise.

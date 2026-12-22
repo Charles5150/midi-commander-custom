@@ -804,11 +804,20 @@ const uint8_t *sw_button_label(uint8_t bank, uint8_t sw){
 		return (l && l[0] != 0xFF && l[0] != ' ') ? l : none;
 	}
 	const uint8_t *own = pButtonLabels + k * BUTTON_LABEL_LEN;
-	// Its label while its toggle is on, when it has one
+	// Follow the same bank (including global buttons) for the label and its source.
 	const uint8_t *on = flash_settings_on_labels();
 	if(on){
+		const uint8_t *sources = on + (EXT2_LABEL_SOURCES_OFF - EXT2_ON_LABELS_OFF);
 		on += k * BUTTON_LABEL_LEN;
-		if(on[0] != 0xFF && on[0] != ' ' && sw_button_is_toggle(shown, sw) && sw_get_toggle_state(shown, sw)) return on;
+		if(on[0] != 0xFF && on[0] != ' '){
+			uint8_t source = (sources[k / 4] >> (2 * (k % 4))) & 3;
+			switch(source){
+			case 1: if(switch_down(SW_E_GPIO_Port, SW_E_Pin)) return on; break;
+			case 2: if(switch_down(SW_5_GPIO_Port, SW_5_Pin)) return on; break;
+			default:	// erased or zero: the original toggle label
+				if(sw_button_is_toggle(shown, sw) && sw_get_toggle_state(shown, sw)) return on;
+			}
+		}
 	}
 	uint8_t pos = cycle_pos[k];
 	if(pos == CYCLE_NONE) return own;
@@ -3663,6 +3672,7 @@ static void handle_bank_switch(bank_press_t *bp, GPIO_TypeDef *port, uint16_t pi
 
 	if(!(*pChanged & pin)) return;
 	clear_changed(pChanged, pin);
+	display_request_refresh();	// Shift labels follow both edges, before the long-press threshold
 
 	if(switch_down(port, pin)){
 		if(locked){

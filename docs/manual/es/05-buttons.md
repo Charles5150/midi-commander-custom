@@ -121,6 +121,19 @@ La casilla invertida de un toggle dice que está encendido, no lo que eso signif
 
 *Firmware 1.37 o posterior. Las etiquetas van en la segunda zona de extensión, después de los setlists; un firmware anterior muestra la etiqueta propia del botón.*
 
+## Etiquetas para un Shift
+
+Bank Up o Bank Down pueden hacer de [Shift](06-commands.md#valores-y-condiciones): mientras lo mantienes, los botones envían otra cosa. Con **Label source** (`On_Label_Source`, el origen de la etiqueta) la pantalla dice cuál: elige cuándo se ve la segunda etiqueta del botón, **Label when on**.
+
+- **Toggle state**: mientras el toggle del botón está encendido, como arriba. Es lo que hay por defecto.
+- **Bank Down held** o **Bank Up held**: desde que pisas ese pulsador hasta que lo sueltas, sin esperar a la pulsación larga. El toggle ya no la muestra.
+
+Por ejemplo, con un botón que por sí solo envía una cosa y con Bank Up pisado arranca el looper: **Label** `DLY`, **Label when on** `LOOP`, **Label source** `Bank Up held`. Cada botón de cada página tiene su origen, y un [botón global](#botones-globales) trae el suyo con sus etiquetas. Un botón con la segunda etiqueta vacía conserva la suya.
+
+Solo cambia el texto: lo que se envía lo eligen los comandos `If`, y los LEDs siguen igual. Pon **Long press jumps** a 0 para que mantener el pulsador no cambie de banco. Mientras mantienes un botón con [Reveal](#etiquetas-de-la-pulsación-larga), se ven las etiquetas de la pulsación larga.
+
+*Firmware 1.62 o posterior, del fork de Owen Moore (owmo-dev), donde es la 1.45.4. Un firmware anterior muestra la segunda etiqueta con el toggle, y un configurador anterior pierde los orígenes al leer una ranura y volver a escribirla. Una pedalera que venga de ese fork necesita que se le escriba otra vez la configuración desde su CSV: aquí los orígenes se guardan en otro sitio.*
+
 ## Etiquetas de la pulsación larga
 
 Con tres listas en un botón, lo que hace al mantenerlo es lo primero que se olvida en directo. Dale a cada pulsación larga su propia etiqueta, de hasta 4 caracteres, y a un botón un comando `Bank` con **Action** `Reveal`: mientras mantienes ese botón, cada botón muestra la etiqueta de su pulsación larga en lugar de la suya, un guion si no tiene, y al soltarlo el banco queda como antes. Mientras tanto los demás botones siguen funcionando.
@@ -339,7 +352,8 @@ Una fila por botón, 256 filas en orden de banco y, dentro de cada banco, en el 
 
 - `Bank_Number`, `Button_Identifier`
 - `Label`: hasta 4 caracteres que se ven en la pantalla. Vacía, muestra el identificador del botón. Puede llevar [valores en vivo](09-the-display.md#valores-en-vivo), `$V` para el valor del botón o `$N` para el nombre de un preset.
-- `On_Label`: opcional, hasta 4 caracteres que se ven en lugar de `Label` mientras el toggle del botón está encendido (mira [Una etiqueta para cuando está encendido](#una-etiqueta-para-cuando-está-encendido)); vacía, o sin la columna, se queda `Label`. Va en la segunda zona de extensión.
+- `On_Label`: opcional, hasta 4 caracteres en lugar de `Label` cuando se activa el origen elegido (mira [Una etiqueta para cuando está encendido](#una-etiqueta-para-cuando-está-encendido)). Vacía, o sin la columna, se queda `Label`. Va en la segunda zona de extensión.
+- `On_Label_Source`: `Toggle state` (por defecto si falta o está vacío), `Bank Down held` o `Bank Up held`. Cuándo se ve `On_Label`; mira [Etiquetas para un Shift](#etiquetas-para-un-shift). Dos bits por botón en la segunda zona de extensión.
 - `Light_Mode`: Normal / Reverse / AlwaysOn.
 - `Group`: vacío, o un grupo exclusivo del 1 al 4 (mira [Grupos exclusivos](#grupos-exclusivos)).
 - `Momentary_Hold`: `Y` para un toggle que es momentáneo si lo mantienes (mira [Enclavar o momentáneo](#enclavar-o-momentáneo)); vacío o `N` si no.

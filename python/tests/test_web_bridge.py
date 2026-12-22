@@ -40,6 +40,21 @@ class BridgeTest(unittest.TestCase):
         self.assertEqual(listed, sorted(os.path.basename(p) for p in CSVS[1:]),
                          "python/templates/index.json lists every template, sorted")
 
+    def test_button_label_source_through_web_editor(self):
+        field = next(f for f in schema()["buttonFields"] if f["col"] == "On_Label_Source")
+        self.assertEqual(field["options"], ["Toggle state", "Bank Down held", "Bank Up held"])
+        self.assertEqual(field["blank"], "Toggle state")
+        sections = json.loads(wb.csv_to_sections(read(CSVS[0])))
+        buttons = sections["Button_Settings"]
+        buttons["columns"].append(field["col"])
+        for row in buttons["rows"]:
+            row.append("Bank Down held" if row[buttons["columns"].index("On_Label")] else "")
+        text = wb.sections_to_csv(json.dumps(sections))
+        packed = wb.pack(wb.csv_to_sections(text.encode()))
+        back = wb.image_to_sections(*packed)
+        self.assertEqual(wb.pack(back), packed)
+        self.assertIn("*REC while Bank Down held", wb.cheat_sheet(back))
+
     def csv_packs_the_same_through_json(self, paths):
         for path in paths:
             with self.subTest(os.path.basename(path)):

@@ -28,7 +28,7 @@ from lib.flashLayout import (
     MIDI_MAP_STRIDE, EXT2_LONG_LABELS_OFFSET, EXT2_BANK_SWITCH_LABELS_OFFSET, EXT2_SIZE,
     EXT2_PRESET_NAMES_OFFSET, PRESET_NAME_LEN, PRESET_NAME_COUNT,
     EXT2_SETLISTS_OFFSET, EXT2_SETLIST_NAMES_OFFSET, SETLIST_COUNT, SETLIST_NAME_LEN, EXT2_ON_LABELS_OFFSET,
-    EXT2_EXP_POINTS_OFFSET, EXP_POINTS,
+    EXT2_EXP_POINTS_OFFSET, EXP_POINTS, EXT2_LABEL_SOURCES_OFFSET, LABEL_SOURCES,
 )
 
 from lib.cmdBinaryPacker import (
@@ -645,7 +645,7 @@ def unpack_command(raw: bytes, cycle_labels=None) -> dict:
 
 
 def unpack_button_settings(data: bytes) -> pd.DataFrame:
-    columns = ["Bank_Number", "Button_Identifier", "Label", "On_Label"]
+    columns = ["Bank_Number", "Button_Identifier", "Label", "On_Label", "On_Label_Source"]
     for slot in SLOT_NAMES:
         columns += [f"{slot}_{f}" for f in CMD_FIELDS]
     columns += ["Light_Mode", "Group", "Momentary_Hold", "Tempo_Flash", "Global",
@@ -653,13 +653,18 @@ def unpack_button_settings(data: bytes) -> pd.DataFrame:
     columns += [f"{slot}_KeyMode_(Key)" for slot in SLOT_NAMES]
 
     cycle_labels = unpack_cycle_labels(data)
-    # The labels while the toggle is on, which a full image holds (firmware 1.37)
+    # Images read before 1.62 can end before the source table, even with On_Label.
     ext = bytes(data[EXT2_OFFSET:EXT2_OFFSET + EXT2_SIZE])
-    on_labels = ext[EXT2_ON_LABELS_OFFSET:EXT2_EXP_POINTS_OFFSET] if ext.startswith(EXT2_MARKER) else b""
+    if not ext.startswith(EXT2_MARKER):
+        ext = b""
+    on_labels = ext[EXT2_ON_LABELS_OFFSET:EXT2_EXP_POINTS_OFFSET]
+    sources = ext[EXT2_LABEL_SOURCES_OFFSET:]
     rows = []
     for bank in range(NUM_BANKS):
         for btn_index, btn_id in enumerate(BUTTON_IDS):
             button_number = bank * len(BUTTON_IDS) + btn_index
+            byte, pair = divmod(button_number, 4)
+            source = (sources[byte] >> (2 * pair)) & 3 if byte < len(sources) else 3
             label_start = LABELS_OFFSET + button_number * LABEL_LEN
             label, reset, instant, reload, off_after_hold = _label(data[label_start : label_start + LABEL_LEN])
             row = {
@@ -667,6 +672,7 @@ def unpack_button_settings(data: bytes) -> pd.DataFrame:
                 "Button_Identifier": btn_id,
                 "Label": label,
                 "On_Label": _ascii(on_labels[button_number * LABEL_LEN:(button_number + 1) * LABEL_LEN]),
+                "On_Label_Source": LABEL_SOURCES[0 if source == 3 else source],
                 "Reset_On_Bank": reset,
                 "Instant_Press": instant,
                 "Reload_When_Lit": reload,

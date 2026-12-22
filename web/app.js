@@ -966,7 +966,7 @@ function renderBanks(main) {
       h("div", { class: "fields" }, ownField("Momentary_Hold"), ownField("Off_After_Hold")),
       commandList(held.sec, held.row, commandTypes, false)),
     part("Light and label", null,
-      h("div", { class: "fields" }, ownField("Label"), ownField("On_Label"), longLabel, ownField("Light_Mode"), ownField("Group")),
+      h("div", { class: "fields" }, ownField("Label"), ownField("On_Label"), ownField("On_Label_Source"), longLabel, ownField("Light_Mode"), ownField("Group")),
       h("div", { class: "fields" }, ownField("Tempo_Flash"), ownField("Reload_When_Lit"), ownField("Reset_On_Bank"))));
 
   const enter = rowOf("BankEnter_Settings", { Bank_Number: state.bank });

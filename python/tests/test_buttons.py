@@ -984,6 +984,59 @@ class OnLabelTest(unittest.TestCase):
         image = packer.pack_flash_image(sections)
         self.assertEqual(set(unpacker.unpack_button_settings(image)["On_Label"]), {""})
 
+    def test_sources_are_per_button_and_page(self):
+        sections = read_config_csv(DEMO_CSV)  # all 32 banks
+        buttons = sections["Button_Settings"]
+        buttons.loc[[0, 1, 255], "On_Label"] = ["DOWN", "UP", "LAST"]
+        original = packer.pack_flash_image(sections)
+        buttons["On_Label_Source"] = "Toggle state"
+        self.assertEqual(packer.pack_flash_image(sections), original)
+        buttons.loc[0, "On_Label_Source"] = "Bank Down held"
+        buttons.loc[[1, 255], "On_Label_Source"] = "Bank Up held"
+        sections["Button_Settings"] = buttons.iloc[::-1]  # CSV row order is immaterial
+        image = packer.pack_flash_image(sections)
+        start = layout.EXT2_OFFSET + layout.EXT2_LABEL_SOURCES_OFFSET
+        self.assertEqual(start, layout.EXT2_OFFSET + 3680)
+        self.assertEqual(image[:start], original[:start])
+        self.assertEqual(image[start:], b"\xf9" + b"\xff" * 62 + b"\xbf")
+        back = unpacker.unpack_button_settings(image)
+        self.assertEqual(back["On_Label_Source"].tolist(),
+                         ["Bank Down held", "Bank Up held"] + ["Toggle state"] * 253 + ["Bank Up held"])
+        sections["Button_Settings"] = back
+        self.assertEqual(packer.pack_flash_image(sections), image)
+
+    def test_sources_and_the_power_on_list_side_by_side(self):
+        """Owen Moore's fork keeps the sources where our power on list is."""
+        sections = self.sections({(0, "1"): "SHFT"})
+        sections["Button_Settings"]["On_Label_Source"] = ""
+        sections["Button_Settings"].loc[0, "On_Label_Source"] = "Bank Up held"
+        power = packer.empty_power_on_settings()
+        power.loc[0, ["A_CommandType", "A_Channel_(PC/CC/Note/PB)", "A_Number_(PC/CC/Note)"]] = ["PC", "1", "5"]
+        sections["PowerOn_Settings"] = power
+        image = packer.pack_flash_image(sections)
+        self.assertEqual(unpacker.unpack_button_settings(image)["On_Label_Source"].iloc[0], "Bank Up held")
+        back = unpacker.unpack_power_on_settings(image)
+        self.assertEqual((back.loc[0, "A_CommandType"], str(back.loc[0, "A_Number_(PC/CC/Note)"])), ("PC", "5"))
+        self.assertIn("#define EXT2_LABEL_SOURCES_OFF	(EXT2_POWER_LIST_OFF + EXT2_POWER_LIST_SIZE)",
+                      firmware_source("Inc", "flash_midi_settings.h"))
+
+    def test_legacy_sources_and_zero_use_toggle(self):
+        image = packer.pack_flash_image(self.sections({(1, "1"): "*REC"}))
+        old = image[:layout.EXT2_OFFSET + layout.EXT2_LABEL_SOURCES_OFFSET]
+        for data in (image, old, old + bytes(64), image[:layout.CONFIG_SIZE]):
+            back = unpacker.unpack_button_settings(data)
+            self.assertEqual(set(back["On_Label_Source"]), {"Toggle state"})
+            if len(data) > layout.EXT2_OFFSET:
+                self.assertEqual(back["On_Label"].iloc[8], "*REC")
+
+    def test_invalid_source_names_the_button(self):
+        sections = self.sections({})
+        buttons = sections["Button_Settings"]
+        buttons["On_Label_Source"] = ""
+        buttons.loc[(buttons.Bank_Number == "0") & (buttons.Button_Identifier == "A"), "On_Label_Source"] = "Bad"
+        with self.assertRaisesRegex(ValueError, "bank 0 button A, On_Label_Source.*Bad"):
+            packer.pack_flash_image(sections)
+
     def test_demo(self):
         """REC in the looper bank shows *REC while it records."""
         back = unpacker.unpack_button_settings(packer.pack_flash_image(read_config_csv(DEMO_CSV)))
