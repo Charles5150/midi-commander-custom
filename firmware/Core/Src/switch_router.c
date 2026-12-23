@@ -1125,15 +1125,28 @@ static void toggle_page(uint8_t target){
 
 // Requested from interrupt context; applied at the top of handle_switches.
 static volatile uint8_t requested_bank = 0xFF;
+static volatile uint8_t requested_song = 0xFF;
+static volatile bool bank_asked;	// from the request until its change is done
 
-void sw_request_bank(uint8_t bank){
-	if(bank < MIDI_NUM_BANKS) requested_bank = bank;
+bool sw_bank_asked(void){
+	return bank_asked;
 }
 
-static volatile uint8_t requested_song = 0xFF;
+// A title that came with an earlier request is not this one's
+static void bank_ask(void){
+	display_host_settle();
+	bank_asked = true;
+}
+
+void sw_request_bank(uint8_t bank){
+	if(bank >= MIDI_NUM_BANKS) return;
+	requested_bank = bank;
+	bank_ask();
+}
 
 void sw_request_song(uint8_t index){
 	requested_song = index;
+	bank_ask();
 }
 
 // Lists the MIDI map asks for from the USB interrupt, run by handle_switches:
@@ -4718,6 +4731,15 @@ void handle_switches(void){
 		} else if(index < n){
 			goto_bank(setlist_banks(setlist_active)[index]);
 		}
+	}
+	if(bank_asked){
+		// Unless another came in meanwhile, whose title is still to be kept
+		__disable_irq();
+		if(requested_bank == 0xFF && requested_song == 0xFF){
+			bank_asked = false;
+			display_host_settle();
+		}
+		__enable_irq();
 	}
 
 	requested_lists();

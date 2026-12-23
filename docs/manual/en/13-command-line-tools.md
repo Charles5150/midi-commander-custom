@@ -103,7 +103,7 @@ Puts a setlist exported from BandHelper, OnSong, AbleSet or a spreadsheet, or a 
 .venv/bin/python python/Song_MIDI.py friday.csv --csv my-config.csv -o friday-midi.txt
 ```
 
-Writes what BandHelper or OnSong should send as each song loads, in hex, as **Song MIDI…** does in the configurators: the change to the song's bank, by the configuration's **Change bank from MIDI**, or the title of a song no bank carries; see [The song's MIDI for BandHelper and OnSong](04-banks.md#the-songs-midi-for-bandhelper-and-onsong). Without a setlist file it takes the songs of setlist `--list` (1 when not given); without `--csv` only titles. It prints the messages, or writes them to `-o`, and says on the error output what it could not place. The configuration is only read. Nothing to read ends with 2.
+Writes what BandHelper or OnSong should send as each song loads, in hex, as **Song MIDI…** does in the configurators: the change to the song's bank, by the configuration's **Change bank from MIDI**, with its title behind it (firmware 1.64), or only the title of a song no bank carries; see [The song's MIDI for BandHelper and OnSong](04-banks.md#the-songs-midi-for-bandhelper-and-onsong). Without a setlist file it takes the songs of setlist `--list` (1 when not given); without `--csv` only titles. It prints the messages, or writes them to `-o`, and says on the error output what it could not place. The configuration is only read. Nothing to read ends with 2.
 
 ## import_openmidi: the community devices
 

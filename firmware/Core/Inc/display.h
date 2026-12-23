@@ -79,6 +79,9 @@ uint8_t display_host_text(uint8_t place, uint8_t how, const uint8_t *text, uint8
 #define DISPLAY_LABEL_BANK_UP	(9)
 #define DISPLAY_LABEL_ALL	(0x7F)
 uint8_t display_host_label(uint8_t button, uint8_t how, const uint8_t *text, uint8_t len);
+// The bank change asked for over MIDI is done, or a newer one takes its place:
+// what came with it (TEXT_KEEP_BANK, sw_bank_asked) now lasts until the next
+void display_host_settle(void);
 
 /*
  * The on-pedal editor's screen: a title and up to DISPLAY_EDIT_ROWS lines of

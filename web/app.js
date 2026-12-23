@@ -1515,7 +1515,7 @@ function renderSetlist(main) {
   main.append(h("p", { class: "hint" }, "The order Bank Up and Bank Down follow when Follow the setlist (Global) is on. Up to four, one for each show: the pedal follows the first until a Bank command with the action Setlist picks another, and shows its name as it does."),
     h("div", { class: "setlist-head" }, picks, h("label", { class: "field" }, "Name ", name),
       h("button", { onclick: () => importSetlist(n, list.name), title: "A setlist exported from BandHelper, OnSong or AbleSet, or a text file with a song a line" }, "Import setlist"),
-      h("button", { onclick: () => songMidi(n), title: "The MIDI each song sends from BandHelper or OnSong when it is loaded: the pedal goes to its bank, or shows the title of a song no bank carries" }, "Song MIDI")),
+      h("button", { onclick: () => songMidi(n), title: "The MIDI each song sends from BandHelper or OnSong when it is loaded: the pedal goes to its bank and shows its title" }, "Song MIDI")),
     h("table", { class: "grid setlist" },
       h("thead", {}, h("tr", {}, h("th", {}, "Position"), h("th", {}, spec.label), h("th", {}, "Song"))),
       h("tbody", {}, list.banks.map((b, i) => {
@@ -1815,7 +1815,7 @@ function importSetlist(n, name) {
 }
 
 // The MIDI BandHelper or OnSong sends as each song loads, in hex: the change to
-// its bank, by Change bank from MIDI, or the title of a song no bank carries (#238)
+// its bank, by Change bank from MIDI, and its title on the display (#238, #251)
 function songMidi(n) {
   let done;
   try {
@@ -1849,7 +1849,7 @@ function songMidi(n) {
   });
   const dlg = h("dialog", { class: "dialog wide" },
     h("h3", {}, "Song MIDI"),
-    h("p", {}, "Paste a song's line into BandHelper (a MIDI preset's Raw MIDI field) or OnSong (the song's MIDI: a Program or Control event, or a SysEx one for a title), so loading the song takes the pedal to its bank, or writes its title on the display when no bank carries it."),
+    h("p", {}, "Paste a song's line into BandHelper (a MIDI preset's Raw MIDI field) or OnSong (the song's MIDI: a Program or Control event for the bank, then a SysEx one for the title), so loading the song takes the pedal to its bank and writes its title on the display. Bank and title together need firmware 1.64; before it, the bank's own name shows."),
     from, notes,
     h("table", { class: "grid song-midi" }, h("thead", {}, h("tr", {}, h("th", {}, "#"), h("th", {}, "Song"), h("th", {}, "MIDI"), h("th", {}))), rows),
     h("div", { class: "dialog-buttons" },

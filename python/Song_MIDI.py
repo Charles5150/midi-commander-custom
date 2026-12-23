@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """The MIDI BandHelper or OnSong sends when a song is loaded, in hex, ready to
-paste: the pedal's change to that song's bank, or, for a song no bank carries,
-its title on the display (lib/setlistImport.py).
+paste: the pedal's change to that song's bank and its title on the display, or
+the title alone for a song no bank carries (lib/setlistImport.py). Bank and
+title together need firmware 1.64; before it, the bank's own name shows.
 
     python3 Song_MIDI.py --csv my.csv                       the songs of setlist 1
     python3 Song_MIDI.py friday.csv --csv my.csv            the songs of an export

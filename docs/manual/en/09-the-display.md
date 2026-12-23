@@ -148,6 +148,7 @@ The text can go in four places, and stay for three lengths of time:
 - A text in the bank name or info shows even over a whole line text.
 - A text shown for a moment goes back to what was there before.
 - Text also wakes the display if the pedal was asleep.
+- A `bank` text sent right behind a bank change over MIDI belongs to the new bank, and stays until the next change. The same goes for a [button's label](#button-labels). Before firmware 1.64 the change cleared it.
 
 The text is plain ASCII, one character per byte, and a byte the display cannot draw shows as a space. `Send_Text.py` and the configurator send `Canción` as `Cancion`, like the [names in a configuration](12-configuration-file.md). Up to 32 characters are kept in any place, and more are cut off.
 

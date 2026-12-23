@@ -193,6 +193,19 @@ class SongMidiTest(unittest.TestCase):
         self.assertEqual(rows[0][3], " ".join(f"{b:02X}" for b in title_sysex(name)))
         self.assertIn(f"not in setlist 1: {name}: only the title is sent", notes)
 
+    def test_the_title_goes_behind_the_bank_change(self):
+        # Only when it says more than the bank's own name does (#251)
+        full = "Song 1, the long version"
+        rows, _ = song_midi(self.demo, [Song(full), Song("SONG 1"), Song("S01")])
+        self.assertEqual(rows[0][1:], (12, None, "B0 20 0C " + " ".join(f"{b:02X}" for b in title_sysex(full))))
+        self.assertEqual([r[3] for r in rows[1:]], ["B0 20 0C"] * 2)
+        song = with_globals(self.demo, Bank_Change_Mode="Song PC", Bank_Change_Channel="16")
+        place = setlists(self.demo["Setlist"])[1][1].index(12)
+        self.assertTrue(song_midi(song, [Song(full)])[0][0][3].startswith(f"CF {place:02X} F0 7D 48 02 00 "))
+        # A bank with no name: its song is only called after its number
+        self.demo["Bank_Naming"].loc[:, ["Bank_Name_Large", "Bank_Info_Small"]] = ""
+        self.assertEqual(song_midi(self.demo, [Song("Bank 12")], banks=[12])[0][0][3], "B0 20 0C")
+
     def test_songs_no_bank_carries_and_no_bank_change(self):
         rows, notes = song_midi(self.demo, [Song("Heroes")])
         self.assertEqual(rows[0][1], None)

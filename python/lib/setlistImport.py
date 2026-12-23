@@ -323,9 +323,11 @@ def import_setlist(sections: dict, songs: list, which: int = 1, name: str = None
 
 # --- the MIDI each song sends --------------------------------------------------
 # BandHelper and OnSong send raw MIDI, in hex, when a song is loaded: the
-# pedal's change to the song's bank, or, for a song no bank carries, the SysEx
-# writing its title on the display. Not both: the pedal changes bank from its
-# main loop, after a title arriving with the change, and the change clears it.
+# pedal's change to the song's bank and the SysEx writing its title on the
+# display, the title alone for a song no bank carries. The change goes first:
+# from firmware 1.64 a title behind it is kept for the new bank, where older
+# firmware clears it and shows the bank's own name. A title the bank's name
+# already says is left out.
 TEXT_SYSEX_HEAD = (0xF0, 0x7D, 72, 2, 0)   # set text, whole top line, until the bank changes
 TEXT_SYSEX_MAX = 32
 
@@ -348,11 +350,18 @@ def hex_bytes(data) -> str:
     return " ".join(f"{b:02X}" for b in data)
 
 
+def _named(title: str, name: tuple) -> bool:
+    """Whether a bank's (large, small) name shows the whole title. A bank with
+    no name has no title to add: its song is called after its number."""
+    large, small = name
+    return _key(title) in ("", _key(small), _key(large), _key(large + small)) or not (large or small)
+
+
 def song_midi(sections: dict, songs: list, which: int = 1, banks: list = None):
     """([(song, bank or None, place or None, hex)], notes): for each song the
-    bytes that take the pedal to its bank, by Bank_Change_Mode, whose name
-    the display then shows, or else its title on the display. place is the song's 0-based place in setlist which
-    when the mode picks songs by place. banks, one per song, says where the
+    bytes that take the pedal to its bank, by Bank_Change_Mode, and write its
+    title on the display, unless the bank's own name says it already. place is
+    the song's 0-based place in setlist which when the mode picks songs by place. banks, one per song, says where the
     songs are instead of their names."""
     if not 1 <= which <= SETLIST_COUNT:
         raise ValueError(f"the setlist must be 1-{SETLIST_COUNT}, not {which}")
@@ -384,6 +393,8 @@ def song_midi(sections: dict, songs: list, which: int = 1, banks: list = None):
             number = bank
         if number is not None:
             data = [0xC0 | ch, number] if mode.endswith("PC") else [0xB0 | ch, cc, number]
+            if not _named(song.title, names.get(bank, ("", ""))):
+                data += title_sysex(song.title)
         else:
             data = title_sysex(song.title)
         out.append((song, bank, place, hex_bytes(data)))

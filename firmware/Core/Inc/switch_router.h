@@ -72,6 +72,8 @@ void sw_request_bank(uint8_t bank);
 // The same for the song at place `index` (from 0) of the setlist followed;
 // with no setlist followed, bank `index`. Past the last song it is ignored.
 void sw_request_song(uint8_t index);
+// One of the two is still to be applied, or being applied
+bool sw_bank_asked(void);
 // The same for a list, as a Macro names it (bank, button | list << 4), run as
 // a tap with its toggles on or off. Up to eight wait; more are dropped.
 void sw_request_list(uint8_t bank, uint8_t which, bool on);

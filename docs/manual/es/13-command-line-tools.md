@@ -103,7 +103,7 @@ Pone un setlist exportado de BandHelper, OnSong, AbleSet o una hoja de cálculo,
 .venv/bin/python python/Song_MIDI.py viernes.csv --csv mi-config.csv -o viernes-midi.txt
 ```
 
-Escribe lo que BandHelper u OnSong deberían enviar al cargar cada canción, en hexadecimal, como hace **Song MIDI…** en los configuradores: el cambio al banco de la canción, según el **Change bank from MIDI** de la configuración, o el título de una canción que ningún banco lleva; mira [El MIDI de las canciones para BandHelper y OnSong](04-banks.md#el-midi-de-las-canciones-para-bandhelper-y-onsong). Sin archivo de setlist toma las canciones del setlist `--list` (el 1 si no se indica); sin `--csv`, solo títulos. Imprime los mensajes, o los escribe en `-o`, y dice por la salida de errores lo que no pudo colocar. La configuración solo se lee. Si no hay nada que leer termina con 2.
+Escribe lo que BandHelper u OnSong deberían enviar al cargar cada canción, en hexadecimal, como hace **Song MIDI…** en los configuradores: el cambio al banco de la canción, según el **Change bank from MIDI** de la configuración, con su título detrás (firmware 1.64), o solo el título de una canción que ningún banco lleva; mira [El MIDI de las canciones para BandHelper y OnSong](04-banks.md#el-midi-de-las-canciones-para-bandhelper-y-onsong). Sin archivo de setlist toma las canciones del setlist `--list` (el 1 si no se indica); sin `--csv`, solo títulos. Imprime los mensajes, o los escribe en `-o`, y dice por la salida de errores lo que no pudo colocar. La configuración solo se lee. Si no hay nada que leer termina con 2.
 
 ## import_openmidi: los equipos de la comunidad
 

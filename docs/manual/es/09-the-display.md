@@ -148,6 +148,7 @@ El texto puede ir en cuatro sitios y quedarse durante tres tiempos distintos:
 - Un texto en el nombre o en la información del banco se ve incluso encima de un texto de línea completa.
 - Un texto que se muestra un momento vuelve después a lo que había antes.
 - El texto también despierta la pantalla si la pedalera estaba dormida.
+- Un texto `bank` enviado justo detrás de un cambio de banco por MIDI es del banco nuevo, y se queda hasta el cambio siguiente. Lo mismo vale para la [etiqueta de un botón](#etiquetas-de-los-botones). Antes del firmware 1.64 el cambio lo borraba.
 
 El texto es ASCII simple, un carácter por byte, y un byte que la pantalla no puede dibujar se ve como un espacio. `Send_Text.py` y el configurador envían `Canción` como `Cancion`, igual que los [nombres de una configuración](12-configuration-file.md). En cualquier sitio se guardan hasta 32 caracteres, y lo que pase de ahí se corta.
 

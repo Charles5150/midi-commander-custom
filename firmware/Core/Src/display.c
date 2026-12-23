@@ -610,6 +610,23 @@ static void draw_cell(uint8_t bank, uint8_t sw){
 	draw_label_cell(sw % 4, sw < 4, ten_cell_labels() != NULL, label, active);
 }
 
+// A text or label that came behind a bank change still to be done: it is the
+// new bank's, so that change leaves it (display_host_settle)
+#define TEXT_KEEP_NEXT		(3)
+
+static uint8_t keep_from_now(uint8_t how){
+	return (how == TEXT_KEEP_BANK && sw_bank_asked()) ? TEXT_KEEP_NEXT : how;
+}
+
+void display_host_settle(void){
+	for(uint8_t p=0; p<DISPLAY_TEXT_PLACES; p++){
+		if(host_keep[p] == TEXT_KEEP_NEXT) host_keep[p] = TEXT_KEEP_BANK;
+	}
+	for(uint8_t b=0; b<HOST_LABELS; b++){
+		if(host_label_keep[b] == TEXT_KEEP_NEXT) host_label_keep[b] = TEXT_KEEP_BANK;
+	}
+}
+
 // Host text that only lasts while the bank stays put
 static void drop_bank_text(void){
 	for(uint8_t p=0; p<DISPLAY_TEXT_PLACES; p++){
@@ -967,7 +984,7 @@ uint8_t display_host_text(uint8_t place, uint8_t how, const uint8_t *text, uint8
 			moment_pending = 1;
 		}
 	} else {
-		host_keep[place] = how;
+		host_keep[place] = keep_from_now(how);
 		// The two whole line sizes take each other's place
 		if(len && place == DISPLAY_TEXT_LINE_LARGE) host_text[DISPLAY_TEXT_LINE_SMALL][0] = 0;
 		if(len && place == DISPLAY_TEXT_LINE_SMALL) host_text[DISPLAY_TEXT_LINE_LARGE][0] = 0;
@@ -994,7 +1011,7 @@ uint8_t display_host_label(uint8_t button, uint8_t how, const uint8_t *text, uin
 	for(uint8_t b=0; b<HOST_LABELS; b++){
 		if(button != DISPLAY_LABEL_ALL && b != button) continue;
 		strcpy(host_label[b], label);
-		host_label_keep[b] = how;
+		host_label_keep[b] = keep_from_now(how);
 	}
 	refresh_pending = 1;
 	sleep_note_activity();

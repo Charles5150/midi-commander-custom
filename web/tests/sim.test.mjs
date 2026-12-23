@@ -3684,3 +3684,54 @@ test("a pedal on Tempo sets the tempo, its range in BPM, and sends no CC (1.60)"
   move(1, 2000);
   assert.ok(seen.some((m) => / b[0-9a-f] /.test(m)), "pedal 2 sends its CC again");
 });
+
+test("a title sent behind a bank change is the new bank's, and goes with the next change (#251)", async () => {
+  const text = (s) => Array.from(s, (c) => c.charCodeAt(0));
+  const title = (s, how = 0) => [0xf0, 0x7d, 0x48, 2, how, ...text(s), 0xf7];
+  const label = (s) => [0xf0, 0x7d, 0x52, 0, 0, ...text(s), 0xf7];
+  const bank = (n) => [0xb0, 32, n];
+  const shown = (sim, s) => largeTextAt(sim, 0, 0, s);
+  const sim = simWithDemo();
+  sim.run(10000);
+  const send = (...messages) => { for (const m of messages) sim.usbIn(m); sim.run(300); };
+
+  send(bank(12), title("HEROES"), label("Vers1"));
+  assert.ok(shown(sim, "HEROES"), "the title stays");
+  assert.ok(smallTextAt(sim, 2, 26, "Vers1"), "and so does a label");
+  send(bank(13));
+  assert.ok(!shown(sim, "HEROES") && !smallTextAt(sim, 2, 26, "Vers1"), "until the bank changes again");
+
+  send(title("OLD"), bank(12));
+  assert.ok(!shown(sim, "OLD"), "a title before the change is the old bank's");
+
+  send(bank(12), title("SAME"));            // the bank it is on already
+  assert.ok(shown(sim, "SAME"));
+  tap(sim, 9);
+  sim.run(300);
+  assert.ok(!shown(sim, "SAME"), "a change from the pedal clears it too");
+
+  // Two songs before the pedal gets to the first
+  send(bank(14), title("FIRST"), bank(15), title("SECOND"));
+  assert.ok(shown(sim, "SECOND"));
+  send(bank(14), title("FIRST"), bank(16));
+  assert.ok(!shown(sim, "FIRST"), "a title is only its own change's");
+
+  send(bank(12), title("STAYS", 1));
+  send(bank(13));
+  assert.ok(shown(sim, "STAYS"), "one kept for good is as it was");
+  send(title("", 1));
+
+  // By its place in the setlist, and past the last song
+  const song = simWithDemo(await flashWith(packDemo([
+    "g = d['Global_Settings']",
+    "g.loc[g.Label == 'Bank_Change_Mode', 'Value'] = 'Song_CC'",
+  ].join("\n"))));
+  song.run(10000);
+  song.usbIn(bank(1)); song.usbIn(title("HEROES")); song.run(300);
+  assert.ok(shown(song, "HEROES"));
+  song.usbIn(bank(100)); song.usbIn(title("NOWHERE")); song.run(300);
+  assert.ok(shown(song, "NOWHERE"), "no such song: the title is the bank's it is on");
+  tap(song, 9);
+  song.run(300);
+  assert.ok(!shown(song, "NOWHERE"));
+});

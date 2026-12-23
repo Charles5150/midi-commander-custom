@@ -4409,9 +4409,9 @@ class MidiCommanderGUI(ctk.CTk):
         ctk.CTkLabel(
             win, font=FONT_SMALL, text_color=MUTED, justify="left", wraplength=640,
             text="Paste a song's line into BandHelper (a MIDI preset's Raw MIDI field) or OnSong "
-                 "(the song's MIDI: a Program or Control event, or a SysEx one for a title), so loading "
-                 "the song takes the pedal to its bank, "
-                 "or writes its title on the display when no bank carries it.",
+                 "(the song's MIDI: a Program or Control event for the bank, then a SysEx one for the title), "
+                 "so loading the song takes the pedal to its bank and writes its title on the display. "
+                 "Bank and title together need firmware 1.64; before it, the bank's own name shows.",
         ).pack(padx=16, pady=(14, 4), anchor="w")
         said = ctk.CTkLabel(win, font=FONT_SMALL, justify="left", wraplength=640, text="")
         said.pack(padx=16, pady=4, anchor="w")
