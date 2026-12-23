@@ -7,6 +7,7 @@ numbers inside their valid range.
 """
 
 import collections
+import contextlib
 import datetime
 import os
 import re
@@ -1846,6 +1847,31 @@ class MidiCommanderGUI(ctk.CTk):
         self._show_undo()
 
     def _load(self, data):
+        with self._out_of_view():
+            self._fill(data)
+
+    @contextlib.contextmanager
+    def _out_of_view(self):
+        """The window's contents taken out of it while the tabs are filled.
+
+        On macOS, Tk redraws everything on show again for each widget that
+        appears in a scrollable frame, on a hidden tab too: with thousands of
+        them, opening a configuration took some seven seconds (#253). With
+        nothing on show there is nothing to redraw, until all is in place."""
+        if self.tk.call("tk", "windowingsystem") != "aqua" or not self.winfo_viewable():
+            yield
+            return
+        shown = self.grid_slaves()
+        for w in shown:
+            tk.Grid.grid_remove(w)      # keeps its place for grid_configure
+        try:
+            yield
+            self.update_idletasks()     # the new widgets appear here
+        finally:
+            for w in shown:
+                tk.Grid.grid_configure(w)
+
+    def _fill(self, data):
         self.editing_row = None
         self.slot_editors = []
         DeviceContext.forget()

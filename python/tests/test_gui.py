@@ -5,7 +5,8 @@ xvfb-run, and on a desktop
 
     GUI_TEST=1 python -m unittest python/tests/test_gui.py
 
-opens the configurator's window for a few seconds.
+opens the configurator's window for a few minutes; with pytest -n 4, four
+windows at once, in under two.
 
 Each CSV that comes with the tools is loaded, saved back from the editor's
 fields, and must pack to the same bytes: whatever the editor does not show
@@ -512,6 +513,39 @@ class GuiTest(unittest.TestCase):
         self.assertTrue(app._unsaved())
         app.load_csv(CSVS[0])               # back as it was, for the other tests
         app._pick_setlist("Setlist 1")
+
+    def test_opening_a_file_redraws_little(self):
+        # On macOS each widget appearing on a hidden tab redrew all on show:
+        # 3,040 times for the demo, some seven seconds (#253)
+        import tkinter as tk
+        app = self.app
+        app.load_csv(CSVS[0])
+        app.update()
+        shown = {str(w): w.grid_info() for w in app.grid_slaves()}
+        size = (app.winfo_width(), app.winfo_height())
+        app.bank_selector.focus_set()
+        focus = app.focus_get()
+        probe = tk.Frame(app.tabview, width=2, height=2)
+        probe.place(x=0, y=0)
+        app.update()
+        seen = []
+        probe.bind("<Expose>", seen.append)
+        try:
+            app.load_csv(CSVS[0])
+            app.update()
+            self.assertLess(len(seen), 100)
+        finally:
+            probe.destroy()
+        # All back where it was
+        self.assertEqual({str(w): w.grid_info() for w in app.grid_slaves()}, shown)
+        self.assertEqual((app.winfo_width(), app.winfo_height()), size)
+        self.assertEqual(app.focus_get(), focus)
+        self.assertTrue(app.tabview.winfo_viewable())
+        # And when the file cannot be filled in
+        with self.assertRaises(ValueError):
+            with app._out_of_view():
+                raise ValueError
+        self.assertEqual({str(w): w.grid_info() for w in app.grid_slaves()}, shown)
 
     def test_song_midi(self):
         app = self.app
