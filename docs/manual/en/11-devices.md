@@ -610,12 +610,17 @@ Cantabile answers Program Changes through a binding: add one in the background r
 
 ### Ableton Live
 
-**`python/templates/Ableton_Live.csv`**. Live answers no Program Change, so this one is two banks, which a setlist keeps Bank Up and Bank Down on.
+**`python/templates/Ableton_Live.csv`**. Live answers no Program Change, so two banks work on its keyboard shortcuts and mapped CCs, and three show Session view through [a script in Live](09-the-display.md#session-view-on-the-buttons). A setlist keeps Bank Up and Bank Down on the five.
 
 | Banks | Buttons |
 |---|---|
 | 0, `LIVE` | The Session View and the transport: 1 and 2 the scene above and below (↑ ↓), 3 launches the scene selected (Enter), 4 the metronome (O, Live 12), A play / stop (Space), B continue (Shift+Space), C record (F9), D tap tempo |
 | 1, `FX` | FX1–FX8, CC 21–28, 127 on and 0 off |
+| 2, `CLIP` | Eight clips, named and lit as they are in Live |
+| 3, `SCEN` | Eight scenes, the same |
+| 4, `LOPR` | Four Loopers: 1–4 record, play and overdub, A–D stop and, held, clear |
+
+The last three do nothing without the script; take them out of the setlist if you do not use it.
 
 Map the CCs once in MIDI Map mode, **Cmd+M** (Ctrl+M on Windows): click the Tap button and press D, click a parameter and press an FX button, then leave the mode. The pedal's MIDI input needs **Remote** on in Settings > Link, Tempo & MIDI.
 

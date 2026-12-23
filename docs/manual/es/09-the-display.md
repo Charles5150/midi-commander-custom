@@ -210,7 +210,7 @@ Los ajustes están al principio del archivo: dónde va la canción (`line`, `sma
 
 ### Desde Ableton Live
 
-`hosts/ableton/MIDI_Commander` es un Remote Script que escribe la canción en la que estás, desde Live:
+`hosts/ableton/MIDI_Commander` es un Remote Script que escribe la canción en la que estás, desde Live, y enseña la [vista Session](#la-vista-session-en-los-botones) en los botones:
 
 - **La canción** es el último locator antes del cursor de reproducción, a lo ancho de la línea de arriba hasta el siguiente. Antes del primer locator la línea vuelve al banco.
 - **En un set sin locators**, la canción es la escena seleccionada en la vista Session, para quien toca el set escena a escena.
@@ -219,10 +219,43 @@ Los ajustes están al principio del archivo: dónde va la canción (`line`, `sma
 Para usarlo:
 
 1. Copia la carpeta `MIDI_Commander` dentro de `Remote Scripts` en la User Library de Live, `Música/Ableton/User Library` en un Mac y `Documentos\Ableton\User Library` en Windows; crea la carpeta `Remote Scripts` si no está.
-2. Reinicia Live, y en **Settings > Link, Tempo & MIDI** elige **MIDI_Commander** como **Control Surface**, con **MIDI Commander Custom** como **Output**. El **Input** puede quedarse en **None**.
+2. Reinicia Live, y en **Settings > Link, Tempo & MIDI** elige **MIDI_Commander** como **Control Surface**, con **MIDI Commander Custom** como **Output** y como **Input**. Sin el Input la canción y el transporte funcionan igual, pero la vista Session no.
 3. En la vista Arrangement, pon un locator donde empieza cada canción: haz clic en el compás en la regla y pulsa **Set**; luego clic derecho en el locator y **Rename**.
 
 Los ajustes están al principio de `__init__.py`: dónde va la canción, si sale de los locators, de las escenas o de cualquiera de los dos, y el CC de cada parte del transporte, ninguno de serie. Live carga el script una sola vez, así que después de cambiarlos reinicia Live. Los nombres se escriben como los escriben las herramientas, y la canción se vuelve a mandar cada cinco segundos. Probado con Live 12 Lite.
+
+#### La vista Session en los botones
+
+Tres bancos de la [plantilla de Ableton Live](11-devices.md#ableton-live) enseñan la vista Session de Live. Cada botón lleva el nombre de lo que lanza, y su LED dice cómo está, lo haya lanzado tu pie, el ratón u otro controlador:
+
+| Banco | Botones |
+|---|---|
+| `CLIP` | Ocho clips: cuatro pistas de la escena seleccionada en 1–4, y de la escena siguiente en A–D |
+| `SCEN` | Ocho escenas |
+| `LOPR` | Los cuatro primeros Looper del set: 1–4 graban, reproducen y hacen overdub, A–D paran y, mantenidos, borran |
+
+| LED | Clip o escena | Looper |
+|---|---|---|
+| Apagado | Parado, o no hay nada | Parado |
+| Parpadeo lento | Esperando a su compás | Overdub |
+| Encendido | Sonando | Sonando |
+| Parpadeo rápido | Grabando | Grabando |
+
+- **Siguen lo que está seleccionado en Live.** Los clips son los del grupo de cuatro pistas (1–4, 5–8…) en el que está la pista seleccionada, y las escenas las del grupo de ocho en el que está la escena seleccionada. SCN- y SCN+, en el banco `LIVE` de la plantilla, mueven la escena.
+- **Un clip pisado mientras suena se para.** Pon `PLAYING_CLIP` en `"launch"` para volver a lanzarlo. Uno que está grabando pasa a sonar. Con Live parado, las luces se apagan y pisar lanza.
+- **Un hueco vacío** muestra `-`, o `REC` cuando su pista está armada: al pisarlo, graba ahí.
+- **Un nombre** se corta a los cinco caracteres que caben en una etiqueta, conservando su número: `Verse 1` y `Verse 2` son `Vers1` y `Vers2`. Un clip sin nombre muestra el de su pista, una escena su número, y un Looper el de su pista.
+- **Una escena** está encendida mientras suenan todos sus clips. Live no dice qué escena se lanzó, así que se apaga cuando cambias uno de sus clips.
+
+El script reconoce un banco por su nombre, así que deja `CLIP`, `SCEN` y `LOPR`, o cambia con ellos `SESSION_BANKS` al principio del script. *Necesita el firmware 1.34 o posterior.* Los clips y las escenas se han probado en Live 12 Lite con la pedalera por USB. *Live Lite no trae el Looper, así que ese banco solo se ha probado en la pedalera con uno de pega, todavía no con el de Live: si no funciona, dilo en una issue.*
+
+<details><summary>Por dentro</summary>
+
+Los botones envían CC por el canal 1, 127 al pisar y 0 al soltar: los clips 70–77, las escenas 78–85, los Looper 86–89, su parada 90–93 y su borrado 94–97. Entrar en uno de los bancos envía el CC 69 con 127 y salir de él con 0. El script se queda esos 29 CC, así que no se pueden asignar en el modo MIDI Map de Live; `SESSION_CC` y `SESSION_CHANNEL` los mueven, junto con los botones de la plantilla.
+
+Con el CC 69, y cada cinco segundos, el script pregunta a la pedalera en qué banco está (`GET_STATE`, `F0 7D 44 F7`) y se guía por el nombre del banco en la respuesta. Escribe las [etiquetas](#etiquetas-de-los-botones) hasta que cambia el banco, y solo cuando cambia una, porque cada una despierta la pantalla. El estado vuelve por el propio CC del botón, 0 apagado, 1 lento, 2 fijo y 3 rápido, para tres comandos [`Listen`](06-commands.md#un-estado-para-cada-valor), así que `LED_Feedback` puede quedarse desactivado.
+
+</details>
 
 ### Desde MainStage
 

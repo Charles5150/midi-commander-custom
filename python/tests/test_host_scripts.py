@@ -12,8 +12,15 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
+from lib.configCsv import read_config_csv  # noqa: E402
 from lib.displayText import SPELLED, display_text  # noqa: E402
-from lib.midiDevice import text_sysex  # noqa: E402
+from lib.midiDevice import (  # noqa: E402
+    SYSEX_CMD_GET_STATE,
+    SYSEX_RSP_GET_STATE,
+    label_sysex,
+    parse_state,
+    text_sysex,
+)
 
 try:
     from lupa import lua54
@@ -220,9 +227,13 @@ class FakeLive:
         self.sent = []
         self.logged = []
         self.scene = Obj(name="")
-        self.view = Obj(selected_scene=self.scene)
+        self.view = Obj(selected_scene=self.scene, selected_track=None)
         self.the_song = Obj(cue_points=[], current_song_time=0.0, view=self.view, is_playing=False,
-                            record_mode=False, loop=False, metronome=False)
+                            record_mode=False, loop=False, metronome=False, tracks=[], visible_tracks=[],
+                            return_tracks=[], scenes=[self.scene], master_track=Obj(name="Main", devices=[]))
+
+    def handle(self):
+        return 7
 
     def song(self):
         return self.the_song
@@ -239,7 +250,7 @@ class FakeLive:
         self.logged.append(text)
 
 
-class LiveScriptTest(unittest.TestCase):
+class LiveHost(unittest.TestCase):
     def load(self, **settings):
         spec = importlib.util.spec_from_file_location("midi_commander_live", LIVE_SCRIPT)
         module = importlib.util.module_from_spec(spec)
@@ -249,11 +260,17 @@ class LiveScriptTest(unittest.TestCase):
             setattr(module, name, value)
         self.live = FakeLive()
         self.module = module
-        return module.create_instance(self.live)
+        script = module.create_instance(self.live)
+        # It asks the pedal which bank it is on
+        self.assertEqual(self.live.sent, [(0xF0, 0x7D, SYSEX_CMD_GET_STATE, 0xF7)] if module.SESSION_BANKS else [])
+        self.live.sent.clear()
+        return script
 
     def texts(self):
         out = []
         for msg in self.live.sent:
+            if msg == (0xF0, 0x7D, SYSEX_CMD_GET_STATE, 0xF7):
+                continue
             if msg[0] == 0xF0:
                 self.assertEqual(msg[:3] + msg[-1:], (0xF0, 0x7D, 0x48, 0xF7))
                 out.append((msg[3], msg[4], bytes(msg[5:-1]).decode("ascii")))
@@ -262,6 +279,8 @@ class LiveScriptTest(unittest.TestCase):
         self.live.sent.clear()
         return out
 
+
+class LiveScriptTest(LiveHost):
     def test_the_text_as_the_tools_spell_it(self):
         self.load()
         samples = ["Canci\u00f3n", "\u00d1u", "Stra\u00dfe", "\u201cLive\u201d \u2013 2026\u2026", "\u65e5\u672c",
@@ -331,6 +350,274 @@ class LiveScriptTest(unittest.TestCase):
         script.disconnect()
         self.assertEqual(self.texts(), [(2, 1, "")])
         self.assertEqual(script.suggest_output_port(), "MIDI Commander Custom")
+
+
+class FakeSlot:
+    def __init__(self, name=None, **clip):
+        self.clip = None if name is None else Obj(**{"name": name, "is_recording": False, **clip})
+        self.is_triggered = self.is_playing = False
+        self.calls = []
+
+    @property
+    def has_clip(self):
+        return self.clip is not None
+
+    def fire(self):
+        self.calls.append("fire")
+
+    def stop(self):
+        self.calls.append("stop")
+
+
+class FakeLooper:
+    class_name = "Looper"
+
+    def __init__(self, name="Looper", loop_length=0.0, items=("Stop", "Record", "Play", "Overdub")):
+        self.name, self.loop_length, self.calls = name, loop_length, []
+        self.state = Obj(name="State", value=0.0, value_items=items)
+        self.parameters = [Obj(name="Device On", value=1.0), self.state]
+        for call in ("record", "play", "overdub", "stop", "clear"):
+            setattr(self, call, lambda call=call: self.calls.append(call))
+
+
+def fake_track(name, slots, **fields):
+    return Obj(**{"name": name, "clip_slots": slots, "devices": [], "can_be_armed": True, "arm": False,
+                  "is_foldable": False, **fields})
+
+
+class LiveSessionTest(LiveHost):
+    """Session view on the pedal's buttons."""
+
+    OUT = ("-", 0)
+
+    def session(self, bank=None, **settings):
+        script = self.load(**settings)
+        song = self.live.the_song
+        song.is_playing = True
+        song.scenes = [Obj(name=n, is_triggered=False, calls=[]) for n in
+                       ("Intro", "Verse 1", "Verse 2", "", "Chorus", "Solo", "Bridge", "Outro", "Encore")]
+        for scene in song.scenes:
+            scene.fire = lambda scene=scene: scene.calls.append("fire")
+        clips = {("Gtr", 0): "Riff", ("Gtr", 1): "Verse riff 12", ("Bass", 0): "", ("Keys", 1): "Pad"}
+        song.tracks = [fake_track(t, [FakeSlot(clips.get((t, i))) for i in range(9)])
+                       for t in ("Gtr", "Bass", "Drums", "Keys", "Vox")]
+        song.visible_tracks = song.tracks
+        self.live.view.selected_track, self.live.view.selected_scene = song.tracks[1], song.scenes[0]
+        if bank:
+            self.enter(script, bank)
+        return script, song
+
+    def enter(self, script, name, uptime=100):
+        """The pedal goes to a bank: its enter CC, and its answer to what that asks."""
+        self.live.sent.clear()
+        script.receive_midi((0xB0, 69, 127))
+        self.assertEqual(self.live.sent, [(0xF0, 0x7D, SYSEX_CMD_GET_STATE, 0xF7)])
+        self.live.sent.clear()
+        script.receive_midi(self.answer(name, uptime))
+
+    def answer(self, name, uptime=100):
+        data = [2, 0, 0, 0] + [ord(c) for c in name.ljust(4)] + [32] * 32 + [0] * 24 + \
+               [uptime & 0x7F, uptime >> 7, 0, 0, 0, 0, 0]
+        self.assertEqual((parse_state(data)["bank_name"], parse_state(data)["uptime"]), (name, uptime))
+        return (0xF0, 0x7D, SYSEX_RSP_GET_STATE, *data, 0xF7)
+
+    def shown(self, script):
+        """What a step sends: {button: label}, {CC: value}."""
+        script.update_display()
+        labels, ccs = {}, {}
+        for msg in self.live.sent:
+            if msg[:3] == (0xF0, 0x7D, 0x52):
+                labels[msg[3]] = bytes(msg[5:-1]).decode("ascii")
+                self.assertEqual(list(msg), label_sysex("1234ABCD"[msg[3]], labels[msg[3]]))
+            elif msg[0] == 0xB0:
+                ccs[msg[1]] = msg[2]
+        self.live.sent.clear()
+        return labels, ccs
+
+    def test_nothing_off_its_banks(self):
+        script, _ = self.session()
+        self.assertEqual(self.shown(script), ({}, {}))
+        self.enter(script, "FX")
+        self.assertEqual(self.shown(script), ({}, {}))
+
+    def test_the_clips(self):
+        script, song = self.session("CLIP")
+        labels, ccs = self.shown(script)
+        # Four tracks of two scenes; a clip with no name takes its track's
+        self.assertEqual(list(labels.values()), ["Riff", "Bass", "-", "-", "Ver12", "-", "-", "Pad"])
+        self.assertEqual(ccs, dict.fromkeys(range(70, 78), 0))
+        self.assertEqual(self.shown(script), ({}, {}))
+        gtr, keys = song.tracks[0].clip_slots[0], song.tracks[3].clip_slots[1]
+        gtr.is_triggered = True
+        self.assertEqual(self.shown(script), ({}, {70: 1}))
+        gtr.is_triggered, gtr.is_playing = False, True
+        keys.is_playing = keys.clip.is_recording = True
+        self.assertEqual(self.shown(script), ({}, {70: 2, 77: 3}))
+        # A track armed: its empty slots record
+        song.tracks[2].arm = True
+        self.assertEqual(self.shown(script), ({2: "REC", 6: "REC"}, {}))
+        # The fifth track, in the last scene: what there is not is a dash
+        self.live.view.selected_track, self.live.view.selected_scene = song.tracks[4], song.scenes[8]
+        song.tracks[4].clip_slots[8] = FakeSlot("Ooh")
+        labels, ccs = self.shown(script)
+        self.assertEqual(labels, {0: "Ooh", 1: "-", 2: "-", 4: "-", 6: "-", 7: "-"})
+        self.assertEqual(ccs, {70: 0, 77: 0})
+
+    def test_a_clip_pressed(self):
+        for playing, calls in (("stop", ["fire", "stop"]), ("launch", ["fire", "fire"])):
+            script, song = self.session("CLIP", PLAYING_CLIP=playing)
+            self.shown(script)
+            slot = song.tracks[0].clip_slots[0]
+            script.receive_midi((0xB0, 70, 127))
+            slot.is_playing = True
+            # Its light, turned over by the press, is sent again
+            self.assertEqual(self.shown(script), ({}, {70: 2}))
+            script.receive_midi((0xB0, 70, 0))
+            self.assertEqual(self.shown(script), ({}, {70: 2}))
+            script.receive_midi((0xB0, 70, 127))
+            self.assertEqual(slot.calls, calls)
+        # One recording is played, not stopped, and one waiting is launched
+        slot = song.tracks[3].clip_slots[1]
+        slot.is_playing = slot.clip.is_recording = True
+        script.receive_midi((0xB0, 77, 127))
+        self.assertEqual(slot.calls, ["fire"])
+        # Another channel, another CC, or no clip there: nothing
+        script.receive_midi((0xB1, 70, 127))
+        script.receive_midi((0xB0, 20, 127))
+        self.live.view.selected_track = song.tracks[4]
+        script.receive_midi((0xB0, 77, 127))
+        self.assertEqual(slot.calls, ["fire"])
+
+    def test_the_song_stopped(self):
+        """Live goes on counting its clips as playing: out here, and pressed, launched."""
+        script, song = self.session("CLIP")
+        slot = song.tracks[0].clip_slots[0]
+        slot.is_playing = True
+        self.assertEqual(self.shown(script)[1][70], 2)
+        song.is_playing = False
+        self.assertEqual(self.shown(script), ({}, {70: 0}))
+        script.receive_midi((0xB0, 70, 127))
+        self.assertEqual(slot.calls, ["fire"])
+        song.tracks[1].clip_slots[0].is_playing = True
+        self.enter(script, "SCEN")
+        self.assertEqual(self.shown(script)[1][78], 0)
+        song.is_playing = True
+        self.assertEqual(self.shown(script), ({}, {78: 2}))
+
+    def test_the_application(self):
+        """From Live itself: Live 12's c_instance has none to give."""
+        script = self.load()
+        app = Obj()
+        self.module.Live = Obj(Application=Obj(get_application=lambda: app))
+        self.assertIs(script.application(), app)
+
+    def test_the_scenes(self):
+        script, song = self.session("SCEN")
+        labels, ccs = self.shown(script)
+        self.assertEqual(list(labels.values()), ["Intro", "Vers1", "Vers2", "Scn 4", "Choru", "Solo", "Bridg", "Outro"])
+        self.assertEqual(set(ccs), set(range(78, 86)))
+        # One plays when all its clips do
+        song.scenes[1].is_triggered = True
+        song.tracks[0].clip_slots[0].is_playing = True
+        self.assertEqual(self.shown(script), ({}, {79: 1}))
+        song.scenes[1].is_triggered = False
+        song.tracks[1].clip_slots[0].is_playing = True
+        self.assertEqual(self.shown(script), ({}, {78: 2, 79: 0}))
+        script.receive_midi((0xB0, 80, 127))
+        self.assertEqual(song.scenes[2].calls, ["fire"])
+        self.live.view.selected_scene = song.scenes[8]
+        self.assertEqual(self.shown(script)[0], {0: "Encor", **{i: "-" for i in range(1, 8)}})
+        script.receive_midi((0xB0, 79, 127))        # no tenth scene
+
+    def test_the_loopers(self):
+        script, song = self.session()
+        first, second = FakeLooper(), FakeLooper("Vox loop", items=("Stop", "Record", "Overdub", "Play"))
+        song.tracks[0].devices = [Obj(class_name="AudioEffectGroupDevice", can_have_chains=True,
+                                      chains=[Obj(devices=[first])])]
+        song.return_tracks = [fake_track("A", [], devices=[second])]
+        self.enter(script, "LOPR")
+        self.assertEqual(self.shown(script), ({0: "Gtr", 1: "Voxlo", 2: "-", 3: "-"}, {86: 0, 87: 0, 88: 0, 89: 0}))
+        first.state.value, second.state.value = 1.0, 2.0
+        self.assertEqual(self.shown(script), ({}, {86: 3, 87: 1}))
+        first.state.value, second.state.value = 2.0, 3.0
+        self.assertEqual(self.shown(script), ({}, {86: 2, 87: 2}))
+        # Record, play, overdub, play; stopped with a loop, play
+        for state, length, call in ((0.0, 0.0, "record"), (1.0, 0.0, "play"), (2.0, 4.0, "overdub"),
+                                    (3.0, 4.0, "play"), (0.0, 4.0, "play")):
+            first.state.value, first.loop_length = state, length
+            script.receive_midi((0xB0, 86, 127))
+            self.assertEqual(first.calls.pop(), call)
+        script.receive_midi((0xB0, 91, 127))
+        script.receive_midi((0xB0, 95, 127))
+        self.assertEqual(second.calls, ["stop", "clear"])
+        script.receive_midi((0xB0, 92, 127))        # no third Looper
+
+    def test_a_looper_without_functions_of_its_own(self):
+        script, song = self.session()
+        looper = FakeLooper()
+        for call in ("record", "play", "overdub", "stop", "clear", "loop_length"):
+            delattr(looper, call)
+        song.tracks[0].devices = [looper]
+        for value in (1.0, 2.0, 3.0, 2.0):
+            script.receive_midi((0xB0, 86, 127))
+            self.assertEqual(looper.state.value, value)
+        script.receive_midi((0xB0, 90, 127))
+        self.assertEqual(looper.state.value, 0.0)
+
+    def test_leaving_and_coming_back(self):
+        script, song = self.session("CLIP")
+        self.shown(script)
+        script.receive_midi((0xB0, 69, 0))
+        song.tracks[0].clip_slots[0].is_playing = True
+        self.assertEqual(self.shown(script), ({}, {}), "no label on another bank's buttons")
+        self.enter(script, "CLIP")
+        labels, ccs = self.shown(script)
+        self.assertEqual((len(labels), ccs[70]), (8, 2))
+        # The answer to what it asks every five seconds: the labels again only
+        # for a pedal that has started since
+        script.receive_midi(self.answer("CLIP", 105))
+        self.assertEqual(self.shown(script), ({}, {}))
+        script.receive_midi(self.answer("CLIP", 3))
+        self.assertEqual(len(self.shown(script)[0]), 8)
+
+    def test_asked_and_lit_again_now_and_then(self):
+        script, _ = self.session("CLIP")
+        self.shown(script)
+        for _ in range(48):
+            script.update_display()
+        self.live.sent.clear()
+        script.update_display()
+        self.assertIn((0xF0, 0x7D, SYSEX_CMD_GET_STATE, 0xF7), self.live.sent)
+        self.assertEqual([m for m in self.live.sent if m[0] == 0xB0], [(0xB0, cc, 0) for cc in range(70, 78)])
+        self.assertFalse([m for m in self.live.sent if m[:3] == (0xF0, 0x7D, 0x52)], "a label wakes the display")
+
+    def test_the_ccs_it_takes_from_live(self):
+        script = self.load()
+        taken = []
+        self.module.Live = Obj(MidiMap=Obj(forward_midi_cc=lambda *a: taken.append(a)))
+        script.build_midi_map("map")
+        self.assertEqual(taken, [(7, "map", 0, cc) for cc in range(69, 98)])
+
+    def test_the_template_is_the_scripts(self):
+        self.load()
+        sections = read_config_csv(os.path.join(ROOT, "python", "templates", "Ableton_Live.csv"))
+        names = sections["Bank_Naming"].set_index("Bank_Number")["Bank_Name_Large"]
+        banks = {what: number for number, name in names.items()
+                 for bank, what in self.module.SESSION_BANKS.items() if name == bank}
+        self.assertEqual(set(banks), {"clips", "scenes", "loopers"})
+        buttons = sections["Button_Settings"]
+        for what, bank in banks.items():
+            rows = buttons[buttons["Bank_Number"].astype(str) == str(bank)]
+            first = self.module.SESSION_CC + self.module.FIRST[what]
+            self.assertEqual([str(n) for n in rows["A_Number_(PC/CC/Note)"]], [str(first + i) for i in range(8)])
+
+    def test_disconnect_gives_the_buttons_back(self):
+        script, _ = self.session("LOPR")
+        self.shown(script)
+        script.disconnect()
+        self.assertEqual(self.live.sent[1:], [tuple(label_sysex(b, "")) for b in "1234"] +
+                         [(0xB0, cc, 0) for cc in range(86, 90)])
+
 
 
 class GigPerformerScriptTest(unittest.TestCase):

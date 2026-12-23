@@ -33,7 +33,8 @@ CC_BUTTONS = {
     "RC-600.csv": [(0, "1", "CC", "80", "127", "0"), (31, "3", "CC", "88", "127", "0")],
     "Gig_Performer.csv": [(0, "D", "CC", "20", "127", "0")],
     "Cantabile.csv": [(0, "D", "CC", "20", "127", "0")],
-    "Ableton_Live.csv": [(1, "D", "CC", "28", "127", "0")],
+    "Ableton_Live.csv": [(1, "D", "CC", "28", "127", "0"), (2, "1", "CC", "70", "127", "0"),
+                         (3, "D", "CC", "85", "127", "0"), (4, "A", "CC", "90", "127", "0")],
     "MainStage.csv": [(31, "A", "CC", "20", "127", "0")],
     "Enzo_X.csv": [(0, "4", "CC", "14", "0", "127"), (0, "D", "CC", "99", "127", ""),
                    (31, "2", "CC", "118", "127", "0"), (31, "3", "CC", "117", "127", "")],
@@ -219,7 +220,7 @@ class TemplatesTest(unittest.TestCase):
         self.assertEqual((row(buttons, 0, "A")["A_CommandType"], row(buttons, 0, "B")["A_CommandType"]),
                          ("Start", "Stop"))
 
-    def test_ableton_live_walks_its_two_banks(self):
+    def test_ableton_live_walks_its_banks(self):
         settings = read("Ableton_Live.csv")[0].set_index("Label")["Value"]
         self.assertEqual(norm(settings["Setlist_Mode"]), "Y")
 

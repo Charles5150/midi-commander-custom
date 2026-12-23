@@ -3460,6 +3460,57 @@ test("the Loopy Pro template: a clip recorded on the press and lit by Loopy, sto
   assert.deepEqual(usb(), ["USB b0 32 7f", "USB b0 32 00"], "UNDO");
 });
 
+test("the Ableton Live template: the Session view banks tell the script, and their buttons show what it answers", async () => {
+  const sim = simWithDemo(await flashWith(packDemo("d = read_config_csv('templates/Ableton_Live.csv')")));
+  sim.run(10000);
+  const seen = watch(sim);
+  const usb = () => seen.splice(0).filter((m) => m.startsWith("USB"));
+  // The LED's levels over a second, 25 ms apart: how often it changes, and its highest
+  const look = (id) => {
+    const levels = [];
+    for (let i = 0; i < 40; i++) { sim.run(25); levels.push(sim.leds()[id]); }
+    return [levels.filter((l, i) => i && (l > 0) !== (levels[i - 1] > 0)).length, Math.max(...levels)];
+  };
+  tap(sim, 9);
+  usb();
+  tap(sim, 9);
+  assert.deepEqual(usb(), ["USB b0 45 7f"], "CLIP says it is shown");
+  // All of a bank at once, as the script writes it
+  for (let i = 0; i < 8; i++) {
+    sim.usbIn([0xf0, 0x7d, 0x52, i, 0, ...Array.from(`Clip${i}`, (c) => c.charCodeAt(0)), 0xf7]);
+    sim.usbIn([0xb0, 70 + i, 0]);
+  }
+  sim.run(300);
+  for (let i = 0; i < 8; i++) {
+    assert.ok(smallTextAt(sim, 2 + 32 * (i % 4), i < 4 ? 26 : 48, `Clip${i}`), `label ${i} arrives`);
+  }
+  usb();
+  sim.footswitch(0, true); sim.run(5);
+  assert.deepEqual(usb(), ["USB b0 46 7f"], "the clip on the press, the toggle behind the If never sent");
+  sim.footswitch(0, false); sim.run(300);
+  assert.deepEqual(usb(), ["USB b0 46 00"]);
+  const looks = {};
+  for (const state of [1, 2, 3, 0]) {
+    sim.usbIn([0xb0, 70, state]);
+    sim.run(50);
+    looks[state] = look(0);
+  }
+  assert.deepEqual(looks[2], [0, 16], "playing: steady");
+  assert.deepEqual(looks[0], [0, 0], "stopped: out");
+  assert.ok(looks[1][1] === 16 && looks[1][0] >= 1 && looks[1][0] <= 3, `waiting: slow, ${looks[1]}`);
+  assert.ok(looks[3][1] === 16 && looks[3][0] >= 6, `recording: fast, ${looks[3]}`);
+
+  tap(sim, 9);
+  assert.deepEqual(usb(), ["USB b0 45 00", "USB b0 45 7f"], "CLIP left, SCEN shown");
+  assert.ok(!smallTextAt(sim, 2, 26, "Clip0"), "the clips' names gone with it");
+  tap(sim, 9);
+  usb();
+  sim.footswitch(4, true); sim.run(100); sim.footswitch(4, false); sim.run(100);
+  assert.deepEqual(usb(), ["USB b0 5a 7f", "USB b0 5a 00"], "a tap stops the Looper");
+  sim.footswitch(4, true); sim.run(700); sim.footswitch(4, false); sim.run(100);
+  assert.deepEqual(usb(), ["USB b0 5e 7f", "USB b0 5e 00"], "held, clears it");
+});
+
 test("an Exp Loop records how the pedal moves and plays it back in time until switched off (1.55)", async () => {
   // HOME's switch 1 records pedal 1 (CC 11) for half a bar and loops it
   const sim = simWithDemo(await flashWith(packDemo([

@@ -610,12 +610,17 @@ Cantabile responde a los Program Change mediante un binding: añade uno en el ba
 
 ### Ableton Live
 
-**`python/templates/Ableton_Live.csv`**. Live no responde a los Program Change, así que esta tiene dos bancos, y un setlist mantiene en ellos Bank Up y Bank Down.
+**`python/templates/Ableton_Live.csv`**. Live no responde a los Program Change, así que dos bancos van con sus atajos de teclado y con CC asignados, y tres enseñan la vista Session mediante [un script en Live](09-the-display.md#la-vista-session-en-los-botones). Un setlist mantiene Bank Up y Bank Down en los cinco.
 
 | Bancos | Botones |
 |---|---|
 | 0, `LIVE` | La vista Session y el transporte: 1 y 2 la escena de arriba y la de abajo (↑ ↓), 3 lanza la escena seleccionada (Enter), 4 el metrónomo (O, Live 12), A reproducir / parar (Espacio), B continuar (Shift+Espacio), C grabar (F9), D tap tempo |
 | 1, `FX` | FX1–FX8, CC 21–28, 127 activo y 0 apagado |
+| 2, `CLIP` | Ocho clips, con su nombre y encendidos como están en Live |
+| 3, `SCEN` | Ocho escenas, igual |
+| 4, `LOPR` | Cuatro Looper: 1–4 graban, reproducen y hacen overdub, A–D paran y, mantenidos, borran |
+
+Los tres últimos no hacen nada sin el script; quítalos del setlist si no lo usas.
 
 Asigna los CC una vez en el modo MIDI Map, **Cmd+M** (Ctrl+M en Windows): haz clic en el botón Tap y pisa D, haz clic en un parámetro y pisa un botón FX, y sal del modo. La entrada MIDI de la pedalera necesita **Remote** activado en Settings > Link, Tempo & MIDI.
 

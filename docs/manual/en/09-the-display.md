@@ -210,7 +210,7 @@ The settings are at the top of the file: where the song goes (`line`, `small`, `
 
 ### From Ableton Live
 
-`hosts/ableton/MIDI_Commander` is a Remote Script that writes the song you are on, from Live:
+`hosts/ableton/MIDI_Commander` is a Remote Script that writes the song you are on, from Live, and shows [Session view](#session-view-on-the-buttons) on the buttons:
 
 - **The song** is the last locator before the playhead, across the top line until the next one. Before the first locator the line goes back to the bank.
 - **In a set without locators**, the song is the scene selected in Session view, for a set played scene by scene.
@@ -219,10 +219,43 @@ The settings are at the top of the file: where the song goes (`line`, `small`, `
 To use it:
 
 1. Copy the `MIDI_Commander` folder into `Remote Scripts` in Live's User Library, `Music/Ableton/User Library` on a Mac and `Documents\Ableton\User Library` on Windows; make the `Remote Scripts` folder if there is none.
-2. Restart Live, and in **Settings > Link, Tempo & MIDI** pick **MIDI_Commander** as a **Control Surface**, with **MIDI Commander Custom** as its **Output**. Its **Input** can stay **None**.
+2. Restart Live, and in **Settings > Link, Tempo & MIDI** pick **MIDI_Commander** as a **Control Surface**, with **MIDI Commander Custom** as its **Output** and its **Input**. Without the Input the song and the transport still work, and Session view does not.
 3. In Arrangement view, put a locator where each song starts: click the bar in the ruler and press **Set**, then right-click the locator and **Rename** it.
 
 The settings are at the top of `__init__.py`: where the song goes, whether it comes from locators, scenes or either, and the CC for each part of the transport, none by default. Live loads the script once, so after changing them restart Live. The names are spelled as the tools spell them, and the song goes out again every five seconds. Tried on Live 12 Lite.
+
+#### Session view on the buttons
+
+Three banks of the [Ableton Live template](11-devices.md#ableton-live) show Live's Session view. Each button carries the name of what it launches, and its LED says how that is, whoever launched it, your foot, the mouse or another controller:
+
+| Bank | Buttons |
+|---|---|
+| `CLIP` | Eight clips: four tracks of the selected scene on 1–4, and of the next scene on A–D |
+| `SCEN` | Eight scenes |
+| `LOPR` | The first four Loopers in the set: 1–4 record, play and overdub, A–D stop, and held, clear |
+
+| LED | Clip or scene | Looper |
+|---|---|---|
+| Out | Stopped, or nothing there | Stopped |
+| Slow blink | Waiting for its bar | Overdubbing |
+| Lit | Playing | Playing |
+| Fast blink | Recording | Recording |
+
+- **They follow what is selected in Live.** The clips are those of the group of four tracks (1–4, 5–8…) the selected track is in, and the scenes those of the group of eight the selected scene is in. SCN- and SCN+ in the template's `LIVE` bank move the scene.
+- **A clip pressed while it plays stops.** Set `PLAYING_CLIP` to `"launch"` to launch it again instead. One that is recording starts playing. With Live stopped, the lights go out, and a press launches.
+- **An empty slot** shows `-`, or `REC` when its track is armed: pressed, it records there.
+- **A name** is cut to the five characters a label takes, keeping its number: `Verse 1` and `Verse 2` are `Vers1` and `Vers2`. A clip without a name shows its track's, a scene its number, and a Looper its track's.
+- **A scene** is lit while every clip in it plays. Live does not say which scene was launched, so it goes dark when you swap one of its clips.
+
+The script knows a bank by its name, so keep `CLIP`, `SCEN` and `LOPR`, or change `SESSION_BANKS` at the top of the script with them. *Needs firmware 1.34 or later.* The clips and the scenes were tried on Live 12 Lite with the pedal over USB. *Live Lite has no Looper, so that bank was tried on the pedal only against a stand-in for one, not yet with Live's own: if it does not work, please say so in an issue.*
+
+<details><summary>Under the hood</summary>
+
+The buttons send CCs on channel 1, 127 on the press and 0 on the release: clips 70–77, scenes 78–85, Loopers 86–89, their stop 90–93 and clear 94–97. Entering one of the banks sends CC 69 with 127 and leaving it 0. The script keeps those 29 CCs for itself, so they cannot be mapped in Live's MIDI Map mode; `SESSION_CC` and `SESSION_CHANNEL` move them, with the template's buttons.
+
+On CC 69, and every five seconds, the script asks the pedal which bank it is on (`GET_STATE`, `F0 7D 44 F7`) and goes by the bank's name in the answer. It writes the [labels](#button-labels) until the bank changes, and only when one changes, as each wakes the display. The state goes back on the button's own CC, 0 out, 1 slow, 2 steady and 3 fast, for three [`Listen`](06-commands.md#a-state-for-every-value) commands, so `LED_Feedback` can stay off.
+
+</details>
 
 ### From MainStage
 
