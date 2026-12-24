@@ -1857,6 +1857,58 @@ test("a Smooth LFO glides to a new random value every cycle, never jumping; Rand
   assert.ok(jumps >= 3, `Random jumps once a cycle: ${jumps} jumps`);
 });
 
+test("a Ramp or an LFO From Current starts from the last value sent on the CC, without a jump (1.65)", async () => {
+  // HOME: 1 a CC 20 of 90; 2 a momentary Ramp of 300 ms on CC 20, 0 to 127;
+  // 3 a Sine LFO of a bar on CC 20, 0 to 127. A second flash without From.
+  const build = async (from) => simWithDemo(await flashWith(packDemo([
+    "d.pop('LongPress_Settings')",
+    "b = d['Button_Settings']",
+    "cols = [c for c in b.columns if c[:2] in [x + '_' for x in 'ABCDEFGHIJ']]",
+    "F = ['CommandType', 'KeyMode_(Key)', 'Number_(PC/CC/Note)', 'OnValue_(CC/PB)', 'OffValue_(CC)', 'Channel_(PC/CC/Note/PB)', 'Duration_(Note/PB)', 'Toggle_(CC/PB/Note)']",
+    "cc = ['CC', '', '20', '127', '0', '1', '', 'N']",
+    "for sw, cmds in (('1', [['CC', '', '20', '90', '', '1', '', 'N']]),",
+    "                 ('2', [['Ramp', '', '', '', '" + from + "', '', '300', ''], cc]),",
+    "                 ('3', [['LFO', 'Sine', '', '1/1', '" + from + "', '', '', ''], cc])):",
+    "    row = (b.Bank_Number == '0') & (b.Button_Identifier == sw)",
+    "    for c in cols: b.loc[row, c] = ''",
+    "    for slot, cmd in zip('AB', cmds):",
+    "        b.loc[row, [slot + '_' + f for f in F]] = cmd",
+  ].join("\n"))));
+  const hold = (sim, seen, sw, ms) => {
+    seen.length = 0;
+    sim.footswitch(sw, true);
+    sim.run(ms);
+    const values = seen.filter((m) => m.startsWith("USB b0 14 ")).map((m) => parseInt(m.slice(-2), 16));
+    sim.footswitch(sw, false);
+    sim.run(600);
+    return values;
+  };
+  const steps = (values) => values.slice(1).map((v, i) => Math.abs(v - values[i]));
+
+  const sim = await build("Current");
+  const seen = watch(sim);
+  assert.equal(hold(sim, seen, 1, 600)[0], 0, "never sent yet: from Off, as ever");
+  tap(sim, 0);
+  const up = hold(sim, seen, 1, 600);
+  assert.equal(up[0], 90, "the Ramp starts where the CC is");
+  assert.equal(up.at(-1), 127);
+  assert.ok(up.every((v, i) => i === 0 || v >= up[i - 1]), "and only climbs");
+
+  tap(sim, 0);
+  const swing = hold(sim, seen, 2, 6000);
+  assert.ok(Math.abs(swing[0] - 90) <= 1, `the LFO starts where the CC is: ${swing[0]}`);
+  assert.ok(Math.max(...steps(swing)) <= 4, `never a jump: ${Math.max(...steps(swing))}`);
+  assert.equal(Math.max(...swing), 127, "then its whole swing");
+  assert.ok(Math.min(...swing) <= 1);
+
+  const fixed = await build("");
+  const seenFixed = watch(fixed);
+  tap(fixed, 0);
+  assert.equal(hold(fixed, seenFixed, 1, 600)[0], 0, "without it, from Off");
+  tap(fixed, 0);
+  assert.ok(hold(fixed, seenFixed, 2, 6000)[0] < 60, "and the LFO where its shape is");
+});
+
 test("takeover: back on a CC it left at another value, the pedal catches up with it or scales from it (before 1.18, it jumped)", async () => {
   // Pedal 1 on its own CC 11, but on CC 1 in FX; a plain sweep, nothing else
   const withTakeover = async (mode) => simWithDemo(await flashWith(packDemo([

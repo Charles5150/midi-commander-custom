@@ -44,6 +44,7 @@ from lib.cmdBinaryPacker import (
     SETTING_TRANSPOSE_ZERO,
     CMD_WAIT_MODE,
     CMD_RAMP_MODE,
+    FROM_CURRENT,
     CMD_CYCLE_MODE,
     CMD_LEAVE_MODE,
     CMD_EXP_MODE,
@@ -363,6 +364,8 @@ def unpack_command(raw: bytes, cycle_labels=None) -> dict:
     elif cmd_type == CMD_NO_CMD_NIBBLE and (b0 & 0x0F) == CMD_RAMP_MODE:
         cmd["CommandType"] = "Ramp"
         cmd["Duration_(Note/PB)"] = str((b2 | (b3 << 8)) * 10)
+        if b1 & FROM_CURRENT:
+            cmd["OffValue_(CC)"] = "Current"
     elif cmd_type == CMD_NO_CMD_NIBBLE and (b0 & 0x0F) == CMD_CYCLE_MODE:
         cmd["CommandType"] = "Cycle"
         if cycle_labels is not None and b1 < len(cycle_labels):
@@ -397,6 +400,8 @@ def unpack_command(raw: bytes, cycle_labels=None) -> dict:
         cmd["CommandType"] = "LFO"
         cmd["OnValue_(CC/PB)"] = LFO_DIVISIONS[min(b2, len(LFO_DIVISIONS) - 1)]
         cmd["KeyMode_(Key)"] = LFO_SHAPES[b3] if b3 < len(LFO_SHAPES) else LFO_SHAPES[0]
+        if b1 & FROM_CURRENT:
+            cmd["OffValue_(CC)"] = "Current"
     elif cmd_type == CMD_NO_CMD_NIBBLE and (b0 & 0x0F) == CMD_SEQ_MODE:
         cmd["CommandType"] = "Seq"
         cmd["KeyMode_(Key)"] = LFO_DIVISIONS[min(b1 & 0x0F, len(LFO_DIVISIONS) - 1)]

@@ -416,6 +416,26 @@ class GuiTest(unittest.TestCase):
         self.assertEqual(rows[("Down", "Short")], "N")
         app.load_csv(CSVS[0])               # back as it was, for the other tests
 
+    def test_a_ramp_and_an_lfo_from_the_current_value(self):
+        app = self.app
+        app.load_csv(CSVS[0])
+        app.update()
+        editor = app.power_on_editors[0]
+        for kind in ("Ramp", "LFO"):
+            editor.type_menu.set(kind)
+            editor._rebuild(kind)
+            self.assertEqual(editor.values()["OffValue_(CC)"], "", kind)
+            editor.widgets["from"].set("Current")
+            self.assertEqual(editor.values()["OffValue_(CC)"], "Current", kind)
+            app.update()
+            self.assertLess(editor.params.winfo_reqwidth(), 900, kind)
+            editor.initial = editor.values()
+            editor._rebuild(kind)
+            self.assertEqual(editor.widgets["from"].value(), "Current", kind)
+            editor.widgets["from"].set("Fixed")
+            editor.initial = editor.values()
+        app.load_csv(CSVS[0])               # back as it was, for the other tests
+
     def test_a_power_on_list(self):
         app = self.app
         app.load_csv(CSVS[0])

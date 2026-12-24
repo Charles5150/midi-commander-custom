@@ -30,6 +30,10 @@ CMD_WAIT_MODE = 1
 # and 3 (high) hold its time in 10 ms units.
 CMD_RAMP_MODE = 2
 RAMP_MAX_MS = 0xFFFF * 10
+# Byte 1 of a Ramp or an LFO (1.65): start from the last value the pedal sent
+# on the CC instead of the command's own
+FROM_CURRENT = 1
+FROM_MODES = ["Fixed", "Current"]
 # And a cycle step: in a button's short press list, each one starts a new
 # state, and every press sends the next state. Byte 1 is the state's label, an
 # index into the configuration's cycle label table, or CYCLE_NO_LABEL to show
@@ -858,24 +862,36 @@ def cmd_wait(cmd):
     return [CMD_NO_CMD_NIBBLE | CMD_WAIT_MODE, 0, 1 if mode == "count" else 0, beats]
 
 
+def from_current(cmd):
+    """Byte 1 of a Ramp or an LFO: OffValue says where it starts, Fixed when empty."""
+    text = str(cmd.get("OffValue_(CC)", "")).strip()
+    # A number is an Off value left over in a file from before 1.65, unused
+    if text.lower() in ("", "nan", "fixed") or text.replace(".", "", 1).isdigit():
+        return 0
+    if text.lower() != "current":
+        raise ValueError(f"{cmd.get('CommandType', 'Ramp')} From must be one of {', '.join(FROM_MODES)}, not {text!r}")
+    return FROM_CURRENT
+
+
 def cmd_ramp(cmd):
     """Turn the CC command right below into a ramp.
 
     Duration is the ramp time in milliseconds, stored in steps of 10 ms, so the
     longest ramp is RAMP_MAX_MS. The CC walks to its On value over that time on
     the press, and back to its Off value on the release or when a toggle is
-    switched off.
+    switched off. OffValue "Current" starts it from the last value sent.
     """
     ms = max(0, min(RAMP_MAX_MS, safe_int(cmd.get("Duration_(Note/PB)", 0))))
     steps = round(ms / 10)
-    return [CMD_NO_CMD_NIBBLE | CMD_RAMP_MODE, 0, steps & 0xFF, (steps >> 8) & 0xFF]
+    return [CMD_NO_CMD_NIBBLE | CMD_RAMP_MODE, from_current(cmd), steps & 0xFF, (steps >> 8) & 0xFF]
 
 
 def cmd_lfo(cmd):
     """Turn the CC command right below into an LFO locked to the tempo.
 
     OnValue is the length of one cycle as a note division (LFO_DIVISIONS, "1/4"
-    when empty), KeyMode the shape (LFO_SHAPES, Sine when empty).
+    when empty), KeyMode the shape (LFO_SHAPES, Sine when empty). OffValue
+    "Current" glides into it from the last value sent.
     """
     div = str(cmd.get("OnValue_(CC/PB)", "")).strip()
     if div in ("", "nan"):
@@ -888,7 +904,7 @@ def cmd_lfo(cmd):
     shapes = {s.upper(): i for i, s in enumerate(LFO_SHAPES)}
     if shape.upper() not in shapes:
         raise ValueError(f"LFO shape must be one of {', '.join(LFO_SHAPES)}, not {shape!r}")
-    return [CMD_NO_CMD_NIBBLE | CMD_LFO_MODE, 0, LFO_DIVISIONS.index(div), shapes[shape.upper()]]
+    return [CMD_NO_CMD_NIBBLE | CMD_LFO_MODE, from_current(cmd), LFO_DIVISIONS.index(div), shapes[shape.upper()]]
 
 
 def cmd_exp(cmd):

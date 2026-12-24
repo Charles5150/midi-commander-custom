@@ -88,7 +88,10 @@
 #define CMD_WAIT_MODE		(1)
 // Ramp: same empty command type, low nibble 2. Turns the CC command right
 // below it into a ramp: bytes 2 (low) and 3 (high) hold its time in 10ms units.
+// Byte 1 at FROM_CURRENT (1.65), for a Ramp and an LFO alike, starts it from
+// the last value the pedal sent on that CC instead of the command's own.
 #define CMD_RAMP_MODE		(2)
+#define FROM_CURRENT		(1)
 // Cycle: same empty command type, low nibble 3. Only in a button's short press
 // list, where each one starts a new state: the list before the first is state
 // 1, and every press sends the next state's commands, round and round. Byte 1

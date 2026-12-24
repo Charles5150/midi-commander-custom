@@ -28,7 +28,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 from lib.cmdBinaryPacker import (  # noqa: E402
-    EXP_TARGETS, LFO_DIVISIONS, LFO_SHAPES, MEDIA_KEYS, RAMP_MAX_MS,
+    EXP_TARGETS, FROM_MODES, LFO_DIVISIONS, LFO_SHAPES, MEDIA_KEYS, RAMP_MAX_MS,
     MMC_COMMANDS, MMC_LOCATE_MAX, SONG_MODES, SONG_POSITION_MAX,
     TEMPO_EXP_MIN, TEMPO_EXP_MAX, VAR_MODES, VAR_RANDOM, VAR_TEMPO, VAR_TEMPO_FROM, VAR_TEMPO_TO, VAR_USE, VAR_USE_INTO, VAR_USE_PLACES, VAR_USE_ZERO, VAR_COUNT, VAR_DEFAULT_TOP, IF_BUTTONS, IF_PROGRAM_NAMES, IF_TESTS, IF_BUTTON_TESTS, IF_VALUE_TESTS, IF_BANK_TESTS,
     SETTING_CONFIGURED_NAME, SETTING_KINDS, SETTING_LEDS, SETTING_STATES, SETTING_THRU_CHANNEL, SETTING_TRANSPOSE,
@@ -844,6 +844,14 @@ class SlotEditor:
         w.pack(side="left")
         self.widgets[key] = w
 
+    def _from_option(self):
+        """Where a Ramp or an LFO starts: the command's own value, or where the CC is."""
+        self._label("From")
+        now = clean(self.initial.get("OffValue_(CC)")).title()
+        w = Option(self.params, FROM_MODES, now if now in FROM_MODES else FROM_MODES[0], width=85)
+        w.pack(side="left")
+        self.widgets["from"] = w
+
     def _check(self, key, text, field):
         w = Check(self.params, text=text, checked=is_yes(self.initial.get(field)), width=20)
         w.pack(side="left", padx=(10, 0))
@@ -1218,9 +1226,10 @@ class SlotEditor:
             ).pack(side="left", padx=8)
         elif cmd_type == "Ramp":
             self._int("duration", "ms", "Duration_(Note/PB)", 0, RAMP_MAX_MS, width=75)
+            self._from_option()
             ctk.CTkLabel(
                 self.params,
-                text="(the CC right below walks to its value over this time)",
+                text="(the CC right below walks to its value over this time;\nCurrent: from the last value sent, firmware 1.65)",
                 text_color=MUTED,
             ).pack(side="left", padx=8)
         elif cmd_type == "LFO":
@@ -1232,9 +1241,10 @@ class SlotEditor:
             w = Option(self.params, LFO_SHAPES, clean(self.initial.get("KeyMode_(Key)")) or "Sine", width=90)
             w.pack(side="left")
             self.widgets["lfoshape"] = w
+            self._from_option()
             ctk.CTkLabel(
                 self.params,
-                text="(the CC right below swings between Off and On, locked to the tempo)",
+                text="(the CC right below swings between Off and On, in time;\nCurrent: gliding in from the last value sent, firmware 1.65)",
                 text_color=MUTED,
             ).pack(side="left", padx=8)
         elif cmd_type == "Seq":
@@ -1528,6 +1538,8 @@ class SlotEditor:
                 out["Number_(PC/CC/Note)"] = w["waitbeats"].value()
         if cmd_type == "Cycle":
             out["OnValue_(CC/PB)"] = w["cyclelabel"].value().strip()
+        if cmd_type in ("Ramp", "LFO"):
+            out["OffValue_(CC)"] = "" if w["from"].value() == FROM_MODES[0] else w["from"].value()
         if cmd_type == "LFO":
             out["OnValue_(CC/PB)"] = w["lfodiv"].value()
             out["KeyMode_(Key)"] = w["lfoshape"].value()

@@ -257,6 +257,28 @@ class RampTest(unittest.TestCase):
         """Byte 1 stays clear: its top bit is what marks a toggling command."""
         self.assertEqual(self.pack(str(cbp.RAMP_MAX_MS))[1] & 0x80, 0)
 
+    def test_from_current(self):
+        """From Current (1.65), bit 0 of byte 1, for a Ramp and an LFO; Fixed, empty or a leftover number is 0."""
+        import re
+        for kind, tail in (("Ramp", [50, 0]), ("LFO", [6, 0])):
+            low = {"Ramp": 0x02, "LFO": 0x06}[kind]
+
+            def pack(start):
+                row = {"A_CommandType": kind, "A_Duration_(Note/PB)": "500", "A_OffValue_(CC)": start}
+                return list(cbp.pack_row(pd.Series(row))[:4])
+            for start in ("", "Fixed", "0", "127"):
+                self.assertEqual(pack(start), [low, 0, *tail], (kind, start))
+            for start in ("Current", "current"):
+                self.assertEqual(pack(start), [low, 1, *tail], (kind, start))
+            self.assertEqual(unpacker.unpack_command(bytes(pack("Current")))["OffValue_(CC)"], "Current")
+            self.assertEqual(unpacker.unpack_command(bytes(pack("")))["OffValue_(CC)"], "")
+            with self.assertRaises(ValueError):
+                pack("Pedal")
+        path = os.path.join(os.path.dirname(__file__), "..", "..", "firmware", "Core", "Inc", "midi_defines.h")
+        with open(path) as handle:
+            m = re.search(r"#define\s+FROM_CURRENT\s+\((\d+)\)", handle.read())
+        self.assertEqual(int(m.group(1)), cbp.FROM_CURRENT)
+
     def test_demo_ramps(self):
         packed = packer.pack_config(read_config_csv(DEMO_CSV))
         buttons = unpacker.unpack_config(packed)[2]

@@ -18,7 +18,7 @@ A field is a dict:
 import lib.channelPorts as channelPorts
 from lib.cmdBinaryPacker import (
     BUTTON_ACTIONS, BUTTON_STATE_ACTIONS, BUTTON_STATE_MAX, CHAN_OUTPUTS, EXP_TARGETS, HID_SPECIAL_KEYS, IF_BUTTONS, IF_BANK_TESTS, IF_BUTTON_TESTS,
-    IF_PROGRAM_NAMES, IF_TESTS, IF_VALUE_TESTS, LFO_DIVISIONS, LFO_SHAPES, LISTEN_LOOKS, MACRO_LISTS, MEDIA_KEYS,
+    IF_PROGRAM_NAMES, IF_TESTS, IF_VALUE_TESTS, FROM_MODES, LFO_DIVISIONS, LFO_SHAPES, LISTEN_LOOKS, MACRO_LISTS, MEDIA_KEYS,
     MMC_COMMANDS, MMC_LOCATE_MAX, NRPN_KINDS, NRPN_MAX, OFF_FIELD, RAMP_MAX_MS, SCENE_BUTTONS, SCENE_MODES,
     SETTING_CONFIGURED_NAME, SETTING_KINDS, SETTING_STATES,
     SONG_MODES, SONG_POSITION_MAX, SYSEX_MODES, VAR_COUNT, VAR_DEFAULT_TOP, VAR_MODES, VAR_RANDOM, VAR_TEMPO, VAR_TEMPO_FROM, VAR_TEMPO_TO, VAR_USE, VAR_USE_INTO, VAR_USE_PLACES, VAR_USE_ZERO, WAIT_BAR_MAX, TEMPO_EXP_MIN, TEMPO_EXP_MAX,
@@ -345,11 +345,15 @@ COMMAND_SPECS = {
     "Chan": {"fields": [_f(CH, "Channels", {"kind": "text", "max": 47}),
                         _f(MODE, "Output", _choice(CHAN_OUTPUTS, blank="Both"))],
              "hint": "\"1 2 3\" or \"1-3\"; empty: its own"},
-    "Ramp": {"fields": [_f(DUR, "ms", _int(0, RAMP_MAX_MS))],
-             "hint": "the CC right below walks to its value over this time"},
+    "Ramp": {"fields": [_f(DUR, "ms", _int(0, RAMP_MAX_MS)),
+                        _f(OFF, "From", _choice(FROM_MODES, blank=FROM_MODES[0]))],
+             "hint": "the CC right below walks to its value over this time; From Current: "
+                     "from the last value sent, as a pedal left it (firmware 1.65)"},
     "LFO": {"fields": [_f(ON, "Every", _choice(LFO_DIVISIONS), default="1/4"),
-                       _f(MODE, "Shape", _choice(LFO_SHAPES), default="Sine")],
-            "hint": "the CC right below swings between Off and On, locked to the tempo"},
+                       _f(MODE, "Shape", _choice(LFO_SHAPES), default="Sine"),
+                       _f(OFF, "From", _choice(FROM_MODES, blank=FROM_MODES[0]))],
+            "hint": "the CC right below swings between Off and On, locked to the tempo; From Current: "
+                    "gliding in from the last value sent, as a pedal left it (firmware 1.65)"},
     "Seq": {"fields": [_f(ON, "Steps", {"kind": "text", "max": 15}),
                        _f(MODE, "Every", _choice(LFO_DIVISIONS), default="1/8")],
             "hint": "two steps, \"100 -\"; one Seq after another makes a longer sequence"},

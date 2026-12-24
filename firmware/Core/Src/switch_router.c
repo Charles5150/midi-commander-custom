@@ -2095,7 +2095,8 @@ static void pending_task(void){
  * A ramp starts from the other end of the command, Off on the way to On and
  * the other way round, so a swell always sounds the same. A ramp started on a
  * channel and CC already ramping starts where that one got to instead, so
- * pressing again halfway turns it round without a jump.
+ * pressing again halfway turns it round without a jump. With FROM_CURRENT
+ * (1.65) it always starts from the last value sent on the CC, by a pedal, say.
  */
 #define RAMP_SLOTS		(8)
 #define RAMP_STEP_MS	(5)	// at most one message per ramp this often
@@ -2116,6 +2117,12 @@ static ramp_t ramps[RAMP_SLOTS];
 
 static inline bool cmd_is_ramp(const uint8_t *pRom){
 	return (pRom[0] & 0xF0) == CMD_NO_CMD_NIBBLE && (pRom[0] & 0x0F) == CMD_RAMP_MODE;
+}
+
+// Where the CC a Ramp or LFO command moves is now, if the command starts from
+// there and the pedal has sent it before; 0xFF otherwise
+static uint8_t cc_current(const uint8_t *mod, uint8_t channel, uint8_t cc){
+	return (mod[1] & FROM_CURRENT) ? midiCmd_cc_sent(midiCmd_channel(channel), cc) : 0xFF;
 }
 
 static uint32_t ramp_time_ms(const uint8_t *pRom){
@@ -2142,11 +2149,12 @@ static uint8_t ramp_value_at(const ramp_t *r, uint32_t now){
 }
 
 /*
- * The CC command pRom, on its way to On (on = 1) or Off, as a ramp of ms.
+ * The CC command pRom, on its way to On (on = 1) or Off, as the Ramp `ramp`.
  * Off above 127 means the command has no off value: nothing to ramp to, and
  * on the way to On such a command starts from 0.
  */
-static void ramp_cc(const uint8_t *pRom, uint8_t on, uint32_t ms){
+static void ramp_cc(const uint8_t *ramp, const uint8_t *pRom, uint8_t on){
+	uint32_t ms = ramp_time_ms(ramp);
 	uint8_t channel = pRom[0] & 0x0F;
 	uint8_t cc = pRom[1] & 0x7F;
 	bool has_off = pRom[3] <= 0x7F;
@@ -2171,6 +2179,8 @@ static void ramp_cc(const uint8_t *pRom, uint8_t on, uint32_t ms){
 	for(uint8_t i=0; r == NULL && i<RAMP_SLOTS; i++){
 		if(!ramps[i].active) r = &ramps[i];
 	}
+	uint8_t current = cc_current(ramp, channel, cc);
+	if(current <= 0x7F) from = current;
 
 	if(r == NULL || ms == 0 || from == to){
 		// No time, nowhere to go or every slot busy: straight to the value
@@ -2229,6 +2239,9 @@ static void ramp_task(void){
  * An LFO keeps running when the bank changes, like any CC the button left on,
  * and the toggled ones start again after a power cycle.
  *
+ * With FROM_CURRENT (1.65) it glides from the last value sent on the CC into
+ * its swing over the first half cycle's time, still on the beat.
+ *
  * An expression pedal sent to Speed changes the division of every LFO and
  * sequence while it is there (see sw_set_mod_speed). The cycle carries on from
  * where it is, only faster or slower, so the sound does not jump; the offset
@@ -2253,6 +2266,9 @@ typedef struct {
 	uint8_t value;			// last value sent
 	uint16_t random;		// the Random shape's value for this cycle
 	uint16_t from;			// and the last one, where Smooth glides from
+	uint16_t glide_ms;		// time to glide into the swing, 0 once there
+	uint32_t glide_start;	// HAL tick the glide started
+	uint8_t glide_from;		// and the value it started from
 	bool active;
 } lfo_t;
 
@@ -2375,10 +2391,15 @@ static uint8_t lfo_value(const lfo_t *l, uint32_t pos){
 }
 
 static void lfo_send(lfo_t *l, uint32_t pos){
-	uint8_t v = lfo_value(l, pos);
+	int32_t v = lfo_value(l, pos);
+	if(l->glide_ms){
+		uint32_t t = HAL_GetTick() - l->glide_start;
+		if(t >= l->glide_ms) l->glide_ms = 0;
+		else v = l->glide_from + (v - l->glide_from) * (int32_t)t / l->glide_ms;
+	}
 	if(v != l->value){
-		midiCmd_send_cc(l->channel, l->cc, v);
-		l->value = v;
+		midiCmd_send_cc(l->channel, l->cc, (uint8_t)v);
+		l->value = (uint8_t)v;
 	}
 	l->last_pos = pos;
 	l->last_tick = HAL_GetTick();
@@ -2418,6 +2439,10 @@ static void lfo_start(const uint8_t *lfo, const uint8_t *pRom){
 	l->from = lfo_rand();
 	l->random = lfo_rand();
 	l->value = 0xFF;	// the first value always goes out
+	l->glide_from = cc_current(lfo, channel, cc);
+	l->glide_start = HAL_GetTick();
+	// half a cycle: div / 2 24ths of a beat of 60000 / bpm ms
+	l->glide_ms = l->glide_from <= 0x7F ? (uint16_t)(l->div * 1250U / tempo_get_bpm()) : 0;
 	l->active = true;
 	lfo_send(l, lfo_pos(l));
 }
@@ -2943,7 +2968,7 @@ static bool run_list_stack(frame_t *st, uint8_t depth, uint8_t toggle,
   while(depth > 0){
 	frame_t *f = &st[depth - 1];
 	uint8_t *base = f->base;
-	uint32_t ramp = 0;	// time of a Ramp just above the command, 0 for none
+	const uint8_t *ramp = NULL;	// a Ramp just above the command, NULL for none
 	const uint8_t *lfo = NULL;	// an LFO just above the command
 	const uint8_t *tapout = NULL;	// a Tap Out just above the command
 	const uint8_t *chan = NULL;	// a Chan just above the command
@@ -2964,7 +2989,7 @@ static bool run_list_stack(frame_t *st, uint8_t depth, uint8_t toggle,
 			skip = false;	// it is skipped anyway, If or no If
 			continue;
 		}
-		uint32_t ramp_ms = ramp;
+		const uint8_t *ramp_cmd = ramp;
 		const uint8_t *lfo_cmd = lfo;
 		const uint8_t *tapout_cmd = tapout;
 		const uint8_t *chan_cmd = chan;
@@ -2972,14 +2997,14 @@ static bool run_list_stack(frame_t *st, uint8_t depth, uint8_t toggle,
 		const uint8_t *nrpn_cmd = nrpn;
 		const uint8_t *seq_run = seq;
 		uint8_t seq_run_cmds = seq_cmds;
-		ramp = 0;	// a Ramp, LFO, Tap Out, Chan, Add or NRPN only reaches the command right below it
+		ramp = NULL;	// a Ramp, LFO, Tap Out, Chan, Add or NRPN only reaches the command right below it
 		lfo = NULL;
 		tapout = NULL;
 		chan = NULL;
 		add = NULL;
 		nrpn = NULL;
 		if(cmd_is_ramp(pRom)){
-			ramp = ramp_time_ms(pRom);
+			ramp = ramp_time_ms(pRom) ? pRom : NULL;
 			continue;
 		}
 		if(cmd_is_lfo(pRom)){
@@ -3012,7 +3037,7 @@ static bool run_list_stack(frame_t *st, uint8_t depth, uint8_t toggle,
 		if(cmd_is_if(pRom) || cmd_is_use(pRom)){
 			if(cmd_is_use(pRom)) use = pRom;
 			else if(!if_holds(pRom)) skip = true;
-			ramp = ramp_ms;	// an If passes on what was above it, either way round
+			ramp = ramp_cmd;	// an If passes on what was above it, either way round
 			lfo = lfo_cmd;
 			tapout = tapout_cmd;
 			chan = chan_cmd;
@@ -3081,8 +3106,8 @@ static bool run_list_stack(frame_t *st, uint8_t depth, uint8_t toggle,
 			exp_add(add_cmd, pRom, toggle);	// the pedal sends it, not the press
 			continue;
 		}
-		if(ramp_ms && (*pRom & 0xF0) == CMD_CC_NIBBLE){
-			ramp_cc(pRom, midiCmd_get_cmd_toggle(pRom) ? toggle : MIDI_CONTROL_ON, ramp_ms);
+		if(ramp_cmd && (*pRom & 0xF0) == CMD_CC_NIBBLE){
+			ramp_cc(ramp_cmd, pRom, midiCmd_get_cmd_toggle(pRom) ? toggle : MIDI_CONTROL_ON);
 			continue;
 		}
 		if(lfo_cmd && (*pRom & 0xF0) == CMD_CC_NIBBLE){
@@ -3138,7 +3163,7 @@ static void run_list_up(uint8_t *base, uint8_t first, uint8_t toggle, uint8_t fl
   while(depth > 0){
 	frame_t *f = &st[depth - 1];
 	base = f->base;
-	uint32_t ramp = 0;
+	const uint8_t *ramp = NULL;
 	bool lfo = false;
 	bool tapout = false;
 	bool seq = false;
@@ -3179,18 +3204,18 @@ static void run_list_up(uint8_t *base, uint8_t first, uint8_t toggle, uint8_t fl
 				&& !cmd_is_chan(pRom) && !cmd_is_seq(pRom) && !cmd_is_exp_add(pRom)
 				&& !cmd_is_nrpn(pRom) && !cmd_is_sysex_value(pRom)){
 			skip = false;		// the command it held back, and no Off for it
-			ramp = 0; lfo = false; tapout = false; seq = false; add = false; chan = NULL; nrpn = NULL;
+			ramp = NULL; lfo = false; tapout = false; seq = false; add = false; chan = NULL; nrpn = NULL;
 			use = NULL;
 			continue;
 		}
-		uint32_t ramp_ms = ramp;
+		const uint8_t *ramp_cmd = ramp;
 		bool lfo_above = lfo;
 		bool tapout_above = tapout;
 		bool seq_above = seq;
 		bool add_above = add;
 		const uint8_t *chan_cmd = chan;
 		const uint8_t *nrpn_cmd = nrpn;
-		ramp = cmd_is_ramp(pRom) ? ramp_time_ms(pRom) : 0;
+		ramp = (cmd_is_ramp(pRom) && ramp_time_ms(pRom)) ? pRom : NULL;
 		lfo = cmd_is_lfo(pRom);
 		tapout = cmd_is_tapout(pRom);
 		seq = cmd_is_seq(pRom);
@@ -3209,9 +3234,9 @@ static void run_list_up(uint8_t *base, uint8_t first, uint8_t toggle, uint8_t fl
 		}
 		if((flags & LIST_SKIP_CC_OFF) && (*pRom & 0xF0) == CMD_CC_NIBBLE) continue;
 		if((flags & LIST_SKIP_BANK) && (*pRom & 0xF0) == CMD_BANK_NIBBLE) continue;
-		if(ramp_ms && (*pRom & 0xF0) == CMD_CC_NIBBLE){
+		if(ramp_cmd && (*pRom & 0xF0) == CMD_CC_NIBBLE){
 			// A momentary CC ramps back to Off; a toggle one moves on the press only
-			if(!midiCmd_get_cmd_toggle(pRom)) ramp_cc(pRom, MIDI_CONTROL_OFF, ramp_ms);
+			if(!midiCmd_get_cmd_toggle(pRom)) ramp_cc(ramp_cmd, pRom, MIDI_CONTROL_OFF);
 			continue;
 		}
 		cc_param = nrpn_cmd;
