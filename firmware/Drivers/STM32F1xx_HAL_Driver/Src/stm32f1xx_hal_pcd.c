@@ -1275,16 +1275,6 @@ void HAL_PCD_IRQHandler(PCD_HandleTypeDef *hpcd)
     (void)HAL_PCD_SetAddress(hpcd, 0U);
   }
 
-  if (__HAL_PCD_GET_FLAG(hpcd, USB_ISTR_PMAOVR))
-  {
-    __HAL_PCD_CLEAR_FLAG(hpcd, USB_ISTR_PMAOVR);
-  }
-
-  if (__HAL_PCD_GET_FLAG(hpcd, USB_ISTR_ERR))
-  {
-    __HAL_PCD_CLEAR_FLAG(hpcd, USB_ISTR_ERR);
-  }
-
   if (__HAL_PCD_GET_FLAG(hpcd, USB_ISTR_WKUP))
   {
     hpcd->Instance->CNTR &= (uint16_t) ~(USB_CNTR_LP_MODE);
@@ -1344,22 +1334,7 @@ void HAL_PCD_IRQHandler(PCD_HandleTypeDef *hpcd)
 #endif /* USE_HAL_PCD_REGISTER_CALLBACKS */
   }
 
-  if (__HAL_PCD_GET_FLAG(hpcd, USB_ISTR_SOF))
-  {
-    __HAL_PCD_CLEAR_FLAG(hpcd, USB_ISTR_SOF);
-
-#if (USE_HAL_PCD_REGISTER_CALLBACKS == 1U)
-    hpcd->SOFCallback(hpcd);
-#else
-    HAL_PCD_SOFCallback(hpcd);
-#endif /* USE_HAL_PCD_REGISTER_CALLBACKS */
-  }
-
-  if (__HAL_PCD_GET_FLAG(hpcd, USB_ISTR_ESOF))
-  {
-    /* clear ESOF flag in ISTR */
-    __HAL_PCD_CLEAR_FLAG(hpcd, USB_ISTR_ESOF);
-  }
+  /* MIDI Commander: the start of frame, the expected one and the errors do not interrupt, see USB_EnableGlobalInt */
 }
 
 

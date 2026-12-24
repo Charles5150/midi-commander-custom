@@ -30,12 +30,11 @@ class FontTest(unittest.TestCase):
         reads them, to the very rows of its picture; and the bytes are what the flash pays."""
         sizes = {}
         for name, (width, height, last, glyphs) in self.fonts:
+            packed, cols = pack_fonts.pack_font(glyphs), pack_fonts.columns(glyphs)
             for i, rows in enumerate(glyphs):
-                packed = pack_fonts.pack_glyph(rows, width)
-                self.assertEqual(len(packed), pack_fonts.bytes_per_glyph(width, height))
-                self.assertEqual(pack_fonts.unpack_glyph(packed, width, height), rows, f"{name} {chr(32 + i)!r}")
-            sizes[name] = len(glyphs) * pack_fonts.bytes_per_glyph(width, height)
-        self.assertEqual(sizes, {"6x8": 95 * 6, "7x10": 95 * 9, "11x18": 64 * 25})
+                self.assertEqual(pack_fonts.unpack_glyph(packed, i, width, height, cols), rows, f"{name} {chr(32 + i)!r}")
+            sizes[name] = len(packed)
+        self.assertEqual(sizes, {"6x8": 440, "7x10": 569, "11x18": 844})
 
     def test_fonts_cover_what_the_tools_send(self):
         """The small fonts hold every printable ASCII character, 0x20 to 0x7E, as display_text

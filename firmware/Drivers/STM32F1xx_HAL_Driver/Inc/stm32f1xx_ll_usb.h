@@ -530,6 +530,9 @@ typedef struct
   */
 
 #define BTABLE_ADDRESS                         0x000U
+
+/* MIDI Commander: every change of an endpoint register, once, in place of a copy in each PCD_ macro */
+void USB_EPModify(uint32_t num, uint32_t keep, uint32_t toggle);
 #define PMA_ACCESS                             2U
 #endif /* defined (USB) */
 #if defined (USB_OTG_FS)

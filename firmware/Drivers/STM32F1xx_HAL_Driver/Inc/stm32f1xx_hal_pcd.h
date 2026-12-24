@@ -553,23 +553,7 @@ PCD_StateTypeDef HAL_PCD_GetState(PCD_HandleTypeDef *hpcd);
   * @param  wState new state
   * @retval None
   */
-#define PCD_SET_EP_TX_STATUS(USBx, bEpNum, wState) \
-  do { \
-    uint16_t _wRegVal; \
-    \
-    _wRegVal = PCD_GET_ENDPOINT((USBx), (bEpNum)) & USB_EPTX_DTOGMASK; \
-    /* toggle first bit ? */ \
-    if ((USB_EPTX_DTOG1 & (wState))!= 0U) \
-    { \
-      _wRegVal ^= USB_EPTX_DTOG1; \
-    } \
-    /* toggle second bit ?  */ \
-    if ((USB_EPTX_DTOG2 & (wState))!= 0U) \
-    { \
-      _wRegVal ^= USB_EPTX_DTOG2; \
-    } \
-    PCD_SET_ENDPOINT((USBx), (bEpNum), (_wRegVal | USB_EP_CTR_RX | USB_EP_CTR_TX)); \
-  } while(0) /* PCD_SET_EP_TX_STATUS */
+#define PCD_SET_EP_TX_STATUS(USBx, bEpNum, wState) USB_EPModify((bEpNum), USB_EPTX_DTOGMASK, (wState))
 
 /**
   * @brief  sets the status for rx transfer (bits STAT_TX[1:0])
@@ -578,23 +562,7 @@ PCD_StateTypeDef HAL_PCD_GetState(PCD_HandleTypeDef *hpcd);
   * @param  wState new state
   * @retval None
   */
-#define PCD_SET_EP_RX_STATUS(USBx, bEpNum,wState) \
-  do { \
-    uint16_t _wRegVal; \
-    \
-    _wRegVal = PCD_GET_ENDPOINT((USBx), (bEpNum)) & USB_EPRX_DTOGMASK; \
-    /* toggle first bit ? */ \
-    if ((USB_EPRX_DTOG1 & (wState))!= 0U) \
-    { \
-      _wRegVal ^= USB_EPRX_DTOG1; \
-    } \
-    /* toggle second bit ? */ \
-    if ((USB_EPRX_DTOG2 & (wState))!= 0U) \
-    { \
-      _wRegVal ^= USB_EPRX_DTOG2; \
-    } \
-    PCD_SET_ENDPOINT((USBx), (bEpNum), (_wRegVal | USB_EP_CTR_RX | USB_EP_CTR_TX)); \
-  } while(0) /* PCD_SET_EP_RX_STATUS */
+#define PCD_SET_EP_RX_STATUS(USBx, bEpNum,wState) USB_EPModify((bEpNum), USB_EPRX_DTOGMASK, (wState))
 
 /**
   * @brief  sets the status for rx & tx (bits STAT_TX[1:0] & STAT_RX[1:0])
@@ -709,23 +677,9 @@ PCD_StateTypeDef HAL_PCD_GetState(PCD_HandleTypeDef *hpcd);
   * @param  bEpNum Endpoint Number.
   * @retval None
   */
-#define PCD_CLEAR_RX_EP_CTR(USBx, bEpNum) \
-  do { \
-    uint16_t _wRegVal; \
-    \
-    _wRegVal = PCD_GET_ENDPOINT((USBx), (bEpNum)) & (0x7FFFU & USB_EPREG_MASK); \
-    \
-    PCD_SET_ENDPOINT((USBx), (bEpNum), (_wRegVal | USB_EP_CTR_TX)); \
-  } while(0) /* PCD_CLEAR_RX_EP_CTR */
+#define PCD_CLEAR_RX_EP_CTR(USBx, bEpNum) USB_EPModify((bEpNum), USB_EPREG_MASK, USB_EP_CTR_RX)
 
-#define PCD_CLEAR_TX_EP_CTR(USBx, bEpNum) \
-  do { \
-    uint16_t _wRegVal; \
-    \
-    _wRegVal = PCD_GET_ENDPOINT((USBx), (bEpNum)) & (0xFF7FU & USB_EPREG_MASK); \
-    \
-    PCD_SET_ENDPOINT((USBx), (bEpNum), (_wRegVal | USB_EP_CTR_RX)); \
-  } while(0) /* PCD_CLEAR_TX_EP_CTR */
+#define PCD_CLEAR_TX_EP_CTR(USBx, bEpNum) USB_EPModify((bEpNum), USB_EPREG_MASK, USB_EP_CTR_TX)
 
 /**
   * @brief  Toggles DTOG_RX / DTOG_TX bit in the endpoint register.
@@ -756,29 +710,9 @@ PCD_StateTypeDef HAL_PCD_GetState(PCD_HandleTypeDef *hpcd);
   * @param  bEpNum Endpoint Number.
   * @retval None
   */
-#define PCD_CLEAR_RX_DTOG(USBx, bEpNum) \
-  do { \
-    uint16_t _wRegVal; \
-    \
-    _wRegVal = PCD_GET_ENDPOINT((USBx), (bEpNum)); \
-    \
-    if ((_wRegVal & USB_EP_DTOG_RX) != 0U)\
-    { \
-      PCD_RX_DTOG((USBx), (bEpNum)); \
-    } \
-  } while(0) /* PCD_CLEAR_RX_DTOG */
+#define PCD_CLEAR_RX_DTOG(USBx, bEpNum) USB_EPModify((bEpNum), USB_EPREG_MASK | USB_EP_DTOG_RX, 0U)
 
-#define PCD_CLEAR_TX_DTOG(USBx, bEpNum) \
-  do { \
-    uint16_t _wRegVal; \
-    \
-    _wRegVal = PCD_GET_ENDPOINT((USBx), (bEpNum)); \
-    \
-    if ((_wRegVal & USB_EP_DTOG_TX) != 0U)\
-    { \
-      PCD_TX_DTOG((USBx), (bEpNum)); \
-    } \
-  } while(0) /* PCD_CLEAR_TX_DTOG */
+#define PCD_CLEAR_TX_DTOG(USBx, bEpNum) USB_EPModify((bEpNum), USB_EPREG_MASK | USB_EP_DTOG_TX, 0U)
 
 /**
   * @brief  Sets address in an endpoint register.
@@ -804,10 +738,10 @@ PCD_StateTypeDef HAL_PCD_GetState(PCD_HandleTypeDef *hpcd);
   */
 #define PCD_GET_EP_ADDRESS(USBx, bEpNum) ((uint8_t)(PCD_GET_ENDPOINT((USBx), (bEpNum)) & USB_EPADDR_FIELD))
 
-#define PCD_EP_TX_CNT(USBx, bEpNum) ((uint16_t *)((((uint32_t)(USBx)->BTABLE\
+#define PCD_EP_TX_CNT(USBx, bEpNum) ((uint16_t *)(((BTABLE_ADDRESS\
                                                     + ((uint32_t)(bEpNum) * 8U) + 2U) * PMA_ACCESS) + ((uint32_t)(USBx) + 0x400U)))
 
-#define PCD_EP_RX_CNT(USBx, bEpNum) ((uint16_t *)((((uint32_t)(USBx)->BTABLE\
+#define PCD_EP_RX_CNT(USBx, bEpNum) ((uint16_t *)(((BTABLE_ADDRESS\
                                                     + ((uint32_t)(bEpNum) * 8U) + 6U) * PMA_ACCESS) + ((uint32_t)(USBx) + 0x400U)))
 
 
@@ -823,7 +757,7 @@ PCD_StateTypeDef HAL_PCD_GetState(PCD_HandleTypeDef *hpcd);
     __IO uint16_t *_wRegVal; \
     uint32_t _wRegBase = (uint32_t)USBx; \
     \
-    _wRegBase += (uint32_t)(USBx)->BTABLE; \
+    _wRegBase += BTABLE_ADDRESS; \
     _wRegVal = (__IO uint16_t *)(_wRegBase + 0x400U + (((uint32_t)(bEpNum) * 8U) * PMA_ACCESS)); \
     *_wRegVal = ((wAddr) >> 1) << 1; \
   } while(0) /* PCD_SET_EP_TX_ADDRESS */
@@ -833,7 +767,7 @@ PCD_StateTypeDef HAL_PCD_GetState(PCD_HandleTypeDef *hpcd);
     __IO uint16_t *_wRegVal; \
     uint32_t _wRegBase = (uint32_t)USBx; \
     \
-    _wRegBase += (uint32_t)(USBx)->BTABLE; \
+    _wRegBase += BTABLE_ADDRESS; \
     _wRegVal = (__IO uint16_t *)(_wRegBase + 0x400U + ((((uint32_t)(bEpNum) * 8U) + 4U) * PMA_ACCESS)); \
     *_wRegVal = ((wAddr) >> 1) << 1; \
   } while(0) /* PCD_SET_EP_RX_ADDRESS */
@@ -897,7 +831,7 @@ PCD_StateTypeDef HAL_PCD_GetState(PCD_HandleTypeDef *hpcd);
     uint32_t _wRegBase = (uint32_t)(USBx); \
     __IO uint16_t *pdwReg; \
     \
-    _wRegBase += (uint32_t)(USBx)->BTABLE; \
+    _wRegBase += BTABLE_ADDRESS; \
     pdwReg = (__IO uint16_t *)(_wRegBase + 0x400U + ((((uint32_t)(bEpNum) * 8U) + 2U) * PMA_ACCESS)); \
     PCD_SET_EP_CNT_RX_REG(pdwReg, (wCount)); \
   } while(0)
@@ -914,7 +848,7 @@ PCD_StateTypeDef HAL_PCD_GetState(PCD_HandleTypeDef *hpcd);
     uint32_t _wRegBase = (uint32_t)(USBx); \
     __IO uint16_t *_wRegVal; \
     \
-    _wRegBase += (uint32_t)(USBx)->BTABLE; \
+    _wRegBase += BTABLE_ADDRESS; \
     _wRegVal = (__IO uint16_t *)(_wRegBase + 0x400U + ((((uint32_t)(bEpNum) * 8U) + 2U) * PMA_ACCESS)); \
     *_wRegVal = (uint16_t)(wCount); \
   } while(0)
@@ -924,7 +858,7 @@ PCD_StateTypeDef HAL_PCD_GetState(PCD_HandleTypeDef *hpcd);
     uint32_t _wRegBase = (uint32_t)(USBx); \
     __IO uint16_t *_wRegVal; \
     \
-    _wRegBase += (uint32_t)(USBx)->BTABLE; \
+    _wRegBase += BTABLE_ADDRESS; \
     _wRegVal = (__IO uint16_t *)(_wRegBase + 0x400U + ((((uint32_t)(bEpNum) * 8U) + 6U) * PMA_ACCESS)); \
     PCD_SET_EP_CNT_RX_REG(_wRegVal, (wCount)); \
   } while(0)
@@ -1019,7 +953,7 @@ PCD_StateTypeDef HAL_PCD_GetState(PCD_HandleTypeDef *hpcd);
       if ((bDir) == 1U) \
       { \
         /* IN endpoint */ \
-        _wBase += (uint32_t)(USBx)->BTABLE; \
+        _wBase += BTABLE_ADDRESS; \
         _wEPRegVal = (__IO uint16_t *)(_wBase + 0x400U + ((((uint32_t)(bEpNum) * 8U) + 6U) * PMA_ACCESS)); \
         *_wEPRegVal = (uint16_t)(wCount); \
       } \

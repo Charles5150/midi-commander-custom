@@ -1856,10 +1856,9 @@ HAL_StatusTypeDef USB_EnableGlobalInt(USB_TypeDef *USBx)
   USBx->ISTR = 0U;
 
   /* Set winterruptmask variable */
+  /* (MIDI Commander: not the start of frame, the expected one or the errors, which nothing here acts on) */
   winterruptmask = USB_CNTR_CTRM  | USB_CNTR_WKUPM |
-                   USB_CNTR_SUSPM | USB_CNTR_ERRM |
-                   USB_CNTR_SOFM | USB_CNTR_ESOFM |
-                   USB_CNTR_RESETM;
+                   USB_CNTR_SUSPM | USB_CNTR_RESETM;
 
   /* Set interrupt mask */
   USBx->CNTR = (uint16_t)winterruptmask;
@@ -1980,6 +1979,18 @@ HAL_StatusTypeDef USB_FlushRxFifo(USB_TypeDef *USBx)
 }
 
 #if defined (HAL_PCD_MODULE_ENABLED)
+/*
+ * MIDI Commander: change an endpoint register. keep says the bits written back
+ * as read; of those, a DTOG or STAT bit read as 1 toggles to 0. toggle then
+ * flips bits of the word written: the new STAT, which toggles the bits read
+ * into it, or a CTR flag, cleared by writing it 0 where a 1 leaves it be.
+ */
+void __attribute__((noinline)) USB_EPModify(uint32_t num, uint32_t keep, uint32_t toggle)
+{
+  __IO uint16_t *reg = (__IO uint16_t *)(&USB->EP0R + (num * 2U));
+  *reg = (uint16_t)(((*reg & keep) | USB_EP_CTR_RX | USB_EP_CTR_TX) ^ toggle);
+}
+
 /**
   * @brief  Activate and configure an endpoint
   * @param  USBx Selected device

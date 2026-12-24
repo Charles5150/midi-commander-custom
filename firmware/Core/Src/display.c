@@ -688,12 +688,14 @@ static void draw_text(uint8_t x, uint8_t y, uint8_t w, const char *text, FontDef
 	uint16_t over = width - w;
 	if(over > scroll_need) scroll_need = over;
 	uint16_t off = (scroll_px < over) ? scroll_px : over;
+	const uint16_t *rows = NULL;
 	for(uint16_t col=0; col<w; col++){
 		uint16_t px = col + off;
 		char ch = text[px / font.FontWidth];
 		if(ch < 32 || ch > 126) continue;
 		uint8_t j = px % font.FontWidth;
-		const uint16_t *rows = ssd1306_Glyph(ch, font);
+		// A character is unpacked once, as its columns come one after the other
+		if(col == 0 || j == 0) rows = ssd1306_Glyph(ch, font);
 		for(uint8_t i=0; i<font.FontHeight; i++){
 			if((uint16_t)(rows[i] << j) & 0x8000) ssd1306_DrawPixel(x + col, y + i, White);
 		}

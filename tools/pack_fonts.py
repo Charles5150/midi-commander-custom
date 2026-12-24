@@ -4,9 +4,9 @@
 A font is a text file: `width`, `height` and `last`, its last character, then
 one block per character from the space to that one, `[A]` and its rows, a #
 for a lit pixel and a . for a dark one; a line starting with ; is a remark.
-The C file holds each font as bytes: the rows of a character one after the
-other, `width` bits each with the leftmost pixel first, every character from
-a byte boundary, and ssd1306_Glyph unpacks them. Run it after changing a
+The C file holds each font as bits: for each row of a character a 0 when it
+is the same as the row above, or a 1 and its pixels, with an index to one
+character in eight before them, and ssd1306_Glyph unpacks them. Run it after changing a
 picture; a test checks the C file is what the pictures give.
 """
 import os
@@ -18,6 +18,7 @@ FONTS_DIR = os.path.join(SSD1306, "fonts")
 C_FILE = os.path.join(SSD1306, "ssd1306_fonts.c")
 FONTS = ("6x8", "7x10", "11x18")   # in the order of the C file
 MAX_HEIGHT = 18                    # SSD1306_FONT_MAX_HEIGHT, the buffer ssd1306_Glyph unpacks into
+INDEX_STEP = 8                     # SSD1306_FONT_INDEX_STEP, the characters between two entries of the index
 
 
 def parse_font(text):
@@ -65,22 +66,52 @@ def parse_font(text):
     return width, height, last, glyphs
 
 
-def pack_glyph(rows, width):
-    """The bytes of a character: its rows one after the other, width bits
-    each, the leftmost pixel first, padded to whole bytes at the end."""
-    bits = "".join(str(p) for row in rows for p in row)
+def columns(glyphs):
+    """How many columns from the left hold a pixel in some character: the rest
+    of the width is the gap between letters, and is not kept."""
+    return max(x + 1 for rows in glyphs for row in rows for x, p in enumerate(row) if p)
+
+
+def glyph_bits(rows, cols):
+    """A character as text of 0 and 1: for each row a 0 when it is the row above
+    again, a blank one above the first, or a 1 and its cols pixels."""
+    bits = ""
+    above = [0] * len(rows[0])
+    for row in rows:
+        bits += "0" if row == above else "1" + "".join(str(p) for p in row[:cols])
+        above = row
+    return bits
+
+
+def pack_font(glyphs):
+    """A font's bytes: for one character in every INDEX_STEP the bit it starts
+    at, counted from the first byte, high byte first; then the characters'
+    bits one after the other, and two bytes ssd1306_Glyph may read past them."""
+    cols = columns(glyphs)
+    at = 16 * ((len(glyphs) + INDEX_STEP - 1) // INDEX_STEP)
+    index, bits = b"", ""
+    for i, rows in enumerate(glyphs):
+        if i % INDEX_STEP == 0:
+            index += (at + len(bits)).to_bytes(2, "big")
+        bits += glyph_bits(rows, cols)
     bits += "0" * (-len(bits) % 8)
-    return int(bits, 2).to_bytes(len(bits) // 8, "big") if bits else b""
+    return index + int(bits, 2).to_bytes(len(bits) // 8, "big") + b"\0\0"
 
 
-def unpack_glyph(data, width, height):
-    """The rows a character's bytes hold, as ssd1306_Glyph reads them."""
-    bits = "".join(f"{b:08b}" for b in data)
-    return [[int(bits[i * width + j]) for j in range(width)] for i in range(height)]
-
-
-def bytes_per_glyph(width, height):
-    return (width * height + 7) // 8
+def unpack_glyph(data, n, width, height, cols):
+    """The rows of a font's character n, read as ssd1306_Glyph does."""
+    k = 2 * (n // INDEX_STEP)
+    bit = data[k] << 8 | data[k + 1]
+    for _ in range(n % INDEX_STEP + 1):
+        rows, row = [], 0
+        for _ in range(height):
+            v = int.from_bytes(data[bit // 8 : bit // 8 + 3], "big") << (8 + bit % 8) & 0xFFFFFFFF
+            bit += 1
+            if v >> 31:
+                row = v >> 15 & 0xFFFF & (0xFFFF << (16 - cols))
+                bit += cols
+            rows.append([row >> (15 - x) & 1 for x in range(width)])
+    return rows
 
 
 def _name(ch):
@@ -96,25 +127,25 @@ def c_source(fonts):
     out = [
         "// The display's fonts, packed by tools/pack_fonts.py from the pictures in",
         "// fonts/: to change one, edit its picture and run the script, not this.",
-        "// A character is its rows one after the other, FontWidth bits each with",
-        "// the leftmost pixel first, from a byte boundary; ssd1306_Glyph unpacks it.",
+        "// First the bit each eighth character starts at, two bytes each; then the",
+        "// characters, for each row a 0 when it is the row above again, or a 1 and",
+        "// its Columns pixels, the leftmost first. ssd1306_Glyph unpacks them.",
         "",
         '#include "ssd1306_fonts.h"',
         "",
     ]
     for name, (width, height, last, glyphs) in fonts:
-        per = bytes_per_glyph(width, height)
+        cols, data = columns(glyphs), pack_font(glyphs)
         out += [
             f"#ifdef SSD1306_INCLUDE_FONT_{name}",
-            f"// From a space to {_name(last)}: {len(glyphs)} characters of {per} bytes, {height} rows of {width} bits",
+            f"// From a space to {_name(last)}: {len(glyphs)} characters of {height} rows, in {len(data)} bytes",
             f"static const uint8_t Font{name}[] = {{",
         ]
-        for i, rows in enumerate(glyphs):
-            out.append("\t" + " ".join(f"0x{b:02X}," for b in pack_glyph(rows, width)) + f"  // {_name(chr(32 + i))}")
+        out += ["\t" + " ".join(f"0x{b:02X}," for b in data[i : i + 16]) for i in range(0, len(data), 16)]
         out += [
             "};",
             f"_Static_assert({height} <= SSD1306_FONT_MAX_HEIGHT, \"ssd1306_Glyph's buffer is too small for Font{name}\");",
-            f"const FontDef Font_{name} = {{{width}, {height}, {_c_char(last)}, Font{name}}};",
+            f"const FontDef Font_{name} = {{{width}, {height}, {_c_char(last)}, {cols}, Font{name}}};",
             "#endif",
             "",
         ]
@@ -142,7 +173,7 @@ def main(argv):
     with open(C_FILE, "w", encoding="ascii") as handle:
         handle.write(text)
     for name, (width, height, last, glyphs) in fonts:
-        print(f"Font{name}: {len(glyphs)} characters, {len(glyphs) * bytes_per_glyph(width, height)} bytes")
+        print(f"Font{name}: {len(glyphs)} characters, {len(pack_font(glyphs))} bytes")
     return 0
 
 

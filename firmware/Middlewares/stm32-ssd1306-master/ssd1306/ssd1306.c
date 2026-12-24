@@ -366,17 +366,24 @@ void ssd1306_DrawPixel(uint8_t x, uint8_t y, SSD1306_COLOR color) {
 const uint16_t *ssd1306_Glyph(char ch, FontDef Font) {
     static uint16_t rows[SSD1306_FONT_MAX_HEIGHT];
     if (ch > Font.Last) ch = (ch >= 'a' && ch <= 'z') ? ch - 32 : '?';
-    const uint8_t *p = Font.data + (ch - 32) * ((Font.FontWidth * Font.FontHeight + 7) / 8);
-    uint32_t acc = 0;
-    uint8_t have = 0;
-    for (uint32_t i = 0; i < Font.FontHeight; i++) {
-        while (have < Font.FontWidth) {
-            acc = (acc << 8) | *p++;
-            have += 8;
+    uint32_t n = ch - 32;
+    const uint8_t *p = Font.data + n / SSD1306_FONT_INDEX_STEP * 2;
+    uint32_t bit = p[0] << 8 | p[1];
+    n %= SSD1306_FONT_INDEX_STEP;
+    // From the last character in the index, those before it unpacked on the way
+    do {
+        uint32_t row = 0;
+        for (uint32_t i = 0; i < Font.FontHeight; i++) {
+            p = Font.data + bit / 8;
+            uint32_t v = (uint32_t)(p[0] << 16 | p[1] << 8 | p[2]) << (8 + bit % 8);
+            bit++;
+            if (v >> 31) {	// a row of its own, not the one above again
+                row = (v << 1 >> 16) & (0xFFFF0000U >> Font.Columns);
+                bit += Font.Columns;
+            }
+            rows[i] = (uint16_t)row;
         }
-        have -= Font.FontWidth;
-        rows[i] = (uint16_t)((acc >> have) << (16 - Font.FontWidth));
-    }
+    } while (n--);
     return rows;
 }
 

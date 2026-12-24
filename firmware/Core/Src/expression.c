@@ -912,30 +912,16 @@ void expression_init(void)
   sw_set_mod_speed(MOD_SPEED_OWN);
   for (uint32_t i = 0; i < EXP_PEDAL_COUNT; i++) {
     box_release(&pedals[i]);	// with the switches of the configuration left
+    // Everything else at zero: no reading yet, sending a CC, nothing armed until
+    // the first real one, see process_pedal
+    exp_pedal_t *p = &pedals[i];
+    memset(p, 0, sizeof(*p));
     load_calibration(i);
-    pedals[i].box_seen = 0;
-    pedals[i].zone = 0xFFU;
-    pedals[i].zone_seen = 0xFFU;
-    pedals[i].zone_again = false;
-    pedals[i].last_sent_midi = 0xFFU;
-    pedals[i].last_sent_value = 0xFFFFU;
-    pedals[i].target_kind = SEND_CC7;
-    pedals[i].activity_ref = 0;
-    pedals[i].activity_ref_set = false;
-    pedals[i].last_stable_adc = 0;
-    pedals[i].ema_adc_value = 0;
-    pedals[i].initialised = false;
-    // Armed from the first real reading, see process_pedal
-    pedals[i].toe_armed = false;
-    pedals[i].heel_armed = false;
-    pedals[i].switches_primed = false;
-    pedals[i].target_cc = 0xFFU;
-    pedals[i].target_channel = 0xFFU;
-    pedals[i].target_min = 0xFFU;
-    pedals[i].target_max = 0xFFU;
-    pedals[i].auto_primed = false;
-    pedals[i].bank = 0xFFU;
-    pedals[i].pickup = false;
+    p->zone = p->zone_seen = 0xFFU;
+    p->last_sent_midi = 0xFFU;
+    p->last_sent_value = 0xFFFFU;
+    p->target_cc = p->target_channel = p->target_min = p->target_max = 0xFFU;
+    p->bank = 0xFFU;
     loops[i].len = 0;
     set_pin_pulldown(kExpChannels[i]);   // never leave the pin floating
   }
