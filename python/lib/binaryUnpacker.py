@@ -35,6 +35,7 @@ from lib.cmdBinaryPacker import (
     CMD_NO_CMD_NIBBLE,
     SETLIST_NEXT,
     BANK_MODE_SETTING,
+    BANK_MODE_TIMER,
     SETTING_CONFIGURED,
     SETTING_CONFIGURED_NAME,
     SETTING_KINDS,
@@ -42,6 +43,7 @@ from lib.cmdBinaryPacker import (
     SETTING_THRU_CHANNEL,
     SETTING_TRANSPOSE,
     SETTING_TRANSPOSE_ZERO,
+    TIMER_RESET,
     CMD_WAIT_MODE,
     CMD_RAMP_MODE,
     FROM_CURRENT,
@@ -616,6 +618,12 @@ def unpack_command(raw: bytes, cycle_labels=None) -> dict:
                                   else str(b2) if which in (SETTING_LEDS, SETTING_THRU_CHANNEL)
                                   else "On" if b2 else "Off")
         cmd["Toggle_(CC/PB/Note)"] = "Y" if b1 & 0x80 else "N"
+    elif cmd_type == CMD_BANK_NIBBLE and b0 & 0x0F == BANK_MODE_TIMER:
+        cmd["CommandType"] = "Timer"
+        cmd["KeyMode_(Key)"] = "Reset" if b1 == TIMER_RESET else "Countdown" if b2 or b3 else "Stopwatch"
+        if cmd["KeyMode_(Key)"] == "Countdown":
+            cmd["OnValue_(CC/PB)"] = str(b2)
+            cmd["OffValue_(CC)"] = str(b3)
     elif cmd_type == CMD_BANK_NIBBLE:
         cmd["CommandType"] = "Bank"
         mode = b0 & 0x0F

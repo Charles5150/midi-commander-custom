@@ -1165,6 +1165,45 @@ class ParamTest(unittest.TestCase):
             self.assertRegex(defines, rf"#define\s+{name}\s+\({value}\)")
 
 
+class TimerTest(unittest.TestCase):
+    """The stopwatch and countdown on the display (#230, firmware 1.66)."""
+
+    @staticmethod
+    def pack(mode, on="", off=""):
+        return cbp.cmd_timer({"KeyMode_(Key)": mode, "OnValue_(CC/PB)": on, "OffValue_(CC)": off})
+
+    def test_round_trip(self):
+        for args, packed in ((("Stopwatch",), [0x4D, 0, 0, 0]), (("Countdown", "15", "0"), [0x4D, 0, 15, 0]),
+                             (("Countdown", "0", "30"), [0x4D, 0, 0, 30]), (("Countdown", "99", "59"), [0x4D, 0, 99, 59]),
+                             (("Reset",), [0x4D, 1, 0, 0])):
+            self.assertEqual(self.pack(*args), packed)
+            d = unpacker.unpack_command(bytes(packed))
+            self.assertEqual((d["CommandType"], d["KeyMode_(Key)"]), ("Timer", args[0]))
+            if args[0] == "Countdown":
+                self.assertEqual((d["OnValue_(CC/PB)"], d["OffValue_(CC)"]), args[1:])
+        self.assertEqual(self.pack(""), [0x4D, 0, 0, 0])
+        self.assertEqual(self.pack("countdown", "5"), [0x4D, 0, 5, 0])
+
+    def test_bad_values(self):
+        for args in (("Lap",), ("Countdown",), ("Countdown", "0", "0"), ("Countdown", "100"), ("Countdown", "1", "60")):
+            with self.assertRaises(ValueError, msg=args):
+                self.pack(*args)
+
+    def test_sentences(self):
+        from lib.buttonWords import describe
+        words = lambda mode, on="", off="": describe({"A_CommandType": "Timer", "A_KeyMode_(Key)": mode,
+                                                      "A_OnValue_(CC/PB)": on, "A_OffValue_(CC)": off})
+        self.assertIn("starts or stops the stopwatch", words("Stopwatch"))
+        self.assertIn("starts or stops a countdown from 5:00", words("Countdown", "5"))
+        self.assertIn("puts the timer back to its start", words("Reset"))
+
+    def test_firmware_agrees(self):
+        with open(os.path.join(os.path.dirname(HERE), "..", "firmware", "Core", "Inc", "midi_defines.h")) as f:
+            defines = f.read()
+        self.assertRegex(defines, rf"#define\s+BANK_MODE_TIMER\s+\({cbp.BANK_MODE_TIMER}\)")
+        self.assertRegex(defines, rf"#define\s+TIMER_RESET\s+\({cbp.TIMER_RESET}\)")
+
+
 class SettingTest(unittest.TestCase):
     """A global setting changed live: USB thru, an output, the LEDs (#218, firmware 1.52)."""
 

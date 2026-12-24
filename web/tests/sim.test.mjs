@@ -3787,3 +3787,81 @@ test("a title sent behind a bank change is the new bank's, and goes with the nex
   song.run(300);
   assert.ok(!shown(song, "NOWHERE"));
 });
+
+test("a stopwatch and a countdown, on $S in the info line and a label, or for a moment (#230)", async () => {
+  const tweak = (info, label, bank) => [
+    "b = d['Button_Settings']",
+    "n = d['Bank_Naming']",
+    `n.loc[n.Bank_Number.astype(str) == '${bank}', 'Bank_Info_Small'] = '${info}'`,
+    "for k, mode, on, off in (('1', 'Stopwatch', '', ''), ('2', 'Countdown', '0', '3'), ('3', 'Reset', '', ''), ('4', 'Countdown', '99', '59')):",
+    `    r = (b.Bank_Number == '${bank}') & (b.Button_Identifier == k)`,
+    "    for c in [c for c in b.columns if c[1:2] == '_' and c[0] in 'ABCDEFGHIJ']: b.loc[r, c] = ''",
+    "    b.loc[r, 'A_CommandType'] = 'Timer'",
+    "    b.loc[r, 'A_KeyMode_(Key)'] = mode",
+    "    b.loc[r, 'A_OnValue_(CC/PB)'] = on",
+    "    b.loc[r, 'A_OffValue_(CC)'] = off",
+    `b.loc[(b.Bank_Number == '${bank}') & (b.Button_Identifier == '1'), 'Label'] = '${label}'`,
+  ].join("\n");
+  const open = async (info, label, bank = 7) => {
+    const sim = simWithDemo(await flashWith(packDemo(tweak(info, label, bank))));
+    sim.run(10000);
+    if (bank === 7) tap(sim, 6);
+    sim.run(2000);
+    return sim;
+  };
+  const sim = await open("T $S", "$S");
+  const seen = watch(sim);
+  assert.ok(infoLineIs(sim, "T 0:00"));
+  tap(sim, 0);                              // 0.7 s of it
+  sim.run(2600);
+  assert.ok(infoLineIs(sim, "T 0:03"), "it counts, with no readout over it");
+  assert.ok(bigTextAt(sim, 2, 25, "0:03"), "in the label too");
+  tap(sim, 0);
+  sim.run(5000);
+  assert.ok(infoLineIs(sim, "T 0:03"), "stopped where it was");
+  tap(sim, 0);
+  sim.run(9300);
+  assert.ok(infoLineIs(sim, "T 0:13"), "on from there");
+  sim.run(60000);
+  assert.ok(infoLineIs(sim, "T 1:13"));
+  tap(sim, 2);
+  sim.run(3000);
+  assert.ok(infoLineIs(sim, "T 0:00"), "reset: back to 0:00, stopped");
+  tap(sim, 0);
+  sim.run(6000 * 1000);
+  assert.ok(infoLineIs(sim, "T 1H40"), "from 100 minutes on, hours and minutes");
+
+  tap(sim, 1);                              // a countdown from 0:03 takes its place
+  assert.ok(infoLineIs(sim, "T 0:03"));
+  sim.run(1000);
+  assert.ok(infoLineIs(sim, "T 0:02"));
+  sim.run(1600);
+  assert.ok(infoLineIs(sim, "TIME UP"));
+  sim.run(5500);
+  assert.ok(infoLineIs(sim, "T 0:00"), "and there it stays");
+  tap(sim, 1);
+  assert.ok(infoLineIs(sim, "T 0:03"), "pressed again, from the top");
+  sim.run(500);
+  tap(sim, 2);
+  sim.run(5000);
+  assert.ok(infoLineIs(sim, "T 0:03"), "reset: the whole count, stopped");
+  tap(sim, 3);
+  assert.ok(infoLineIs(sim, "T 99:59"), "another count starts from its own time");
+  assert.deepEqual(seen.splice(0), [], "none of it sends MIDI");
+
+  const plain = await open("KNOBS", "SW");
+  tap(plain, 0);
+  assert.ok(infoLineIs(plain, "0:00"), "with no $S, the time for a moment");
+  plain.run(4000);
+  assert.ok(infoLineIs(plain, "KNOBS"));
+  tap(plain, 0);
+  assert.ok(infoLineIs(plain, "0:04"));
+
+  // Under the place in the setlist the info line's $S does not show
+  const listed = await open("T $S", "SW", 0);
+  assert.ok(infoLineIs(listed, "1/10>S01"));
+  tap(listed, 0);
+  assert.ok(infoLineIs(listed, "0:00"), "so a press shows the time for a moment");
+  listed.run(2000);
+  assert.ok(infoLineIs(listed, "1/10>S01"));
+});

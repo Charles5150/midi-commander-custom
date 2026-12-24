@@ -95,6 +95,7 @@ Una etiqueta, el nombre de un banco o su línea de información pueden mostrar u
 | `$N` | Lo mismo, con un programa mostrado por su nombre en los [nombres de preset](#nombres-de-preset) cuando tiene uno |
 | `$1` a `$8` | Uno de los ocho valores del [comando `Value`](06-commands.md#valores-y-condiciones) |
 | `$T` | El tempo |
+| `$S` | El [cronómetro o la cuenta atrás](06-commands.md#cronómetro-y-cuenta-atrás), `3:21` (firmware 1.66). Pasados los 9:59 ocupa 5 caracteres: caben en una etiqueta o en la línea de información, pero no en el nombre del banco ni en la rejilla de diez celdas |
 | `$$` | Un `$` |
 
 Un programa que nadie ha seleccionado todavía, o un botón sin ninguno de esos comandos, muestra `-`. También vale en minúscula, `$v`, y un `$` seguido de cualquier otra cosa se queda tal cual.

@@ -1686,6 +1686,7 @@ void handle_cmd_sw_down(uint8_t *pRom, uint8_t toggleState){
 		case BANK_MODE_GIG:         display_gig_toggle(); break;
 		case BANK_MODE_SETLIST:     setlist_select(pRom[1]); break;
 		case BANK_MODE_SETTING:     run_setting(pRom, toggleState); break;
+		case BANK_MODE_TIMER:       display_timer(pRom); break;
 		default: pending_bank = (pRom[1] < MIDI_NUM_BANKS) ? pRom[1] : 0xFF; break;
 		}
 		break;

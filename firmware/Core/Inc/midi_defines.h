@@ -433,6 +433,11 @@
 #define SETTING_TRANSPOSE_ZERO	(64)
 #define SETTING_TRANSPOSE_MAX	(48)
 #define SETTING_CONFIGURED	(0x7F)
+// Timer (1.66): the stopwatch or countdown $S shows. Byte 1 TIMER_RESET puts it
+// back to its start, stopped; 0 starts it, or stops it where it is. Bytes 2 and
+// 3 are the minutes and seconds to count down from, both 0 for the stopwatch.
+#define BANK_MODE_TIMER		(13)
+#define TIMER_RESET		(1)
 #define CONFIG_NEXT		(0x80)
 #define CMD_SCENE_NIBBLE	(0xA0)	// Scene: byte1 = buttons affected (bit 0 = button 1 .. bit 7 = D), byte2 = wanted states
 #define SCENE_SAVE		(1)	// Scene low nibble: store the toggles now into the first scene of byte 2's button (bits 0-2) and list (bits 4-5)

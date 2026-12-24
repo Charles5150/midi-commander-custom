@@ -466,17 +466,49 @@ static void draw_bank_switch_cell(const uint8_t *labels, uint8_t which){
  *       has one
  *   $1 to $8  the eight values of the Value command
  *   $T  the tempo
+ *   $S  the stopwatch or countdown (1.66), 3:21, from 100 minutes on 1H40
  *   $$  a $
  * Anything else after a $ stays as it is. The text is cut at max chars. sw is
  * the button, or 0xFF for the bank's own texts. live_sum adds up the values
- * shown, so a change to any of them is seen, and live_any notes there was one.
+ * shown, so a change to any of them is seen, and live_any notes there was one,
+ * with LIVE_TIMER when it was $S.
  */
+#define LIVE_TIMER	(2)
 #define LIVE_LOOK_MS	(50)
 static uint32_t live_sum;
 static uint8_t live_any;
 static uint8_t live_shown_any;	// as the screen was drawn
 static uint32_t live_shown_sum;
 static uint32_t live_next;
+
+/*
+ * The timer (1.66): one, counting up, or down from timer_from seconds. While it
+ * runs timer_ms is the tick it started at, less what it had counted by then;
+ * stopped, what it has counted.
+ */
+#define TIME_UP_MS	(5000)
+static uint8_t timer_on;
+static uint16_t timer_from;	// 0: the stopwatch
+static uint32_t timer_ms;
+
+static uint32_t timer_counted(void){
+	return timer_on ? HAL_GetTick() - timer_ms : timer_ms;
+}
+
+static uint16_t timer_seconds(void){
+	uint32_t s = timer_counted() / 1000U;
+	if(timer_from) s = s < timer_from ? timer_from - s : 0;
+	return (uint16_t)s;
+}
+
+static void time_text(uint16_t s, char out[6]){
+	char sep = ':';
+	if(s >= 6000){
+		s /= 60;
+		sep = 'H';
+	}
+	snprintf(out, 6, "%u%c%u%u", s / 60, sep, s % 60 / 10, s % 10);
+}
 
 static void put(char *dst, uint8_t *n, uint8_t max, const char *text){
 	while(*text && *n < max) dst[(*n)++] = *text++;
@@ -503,7 +535,7 @@ static void expand(const char *src, char *dst, uint8_t max, uint8_t bank, uint8_
 	for(; *src && n < max; src++){
 		char t = src[1];
 		if(t >= 'a' && t <= 'z') t = (char)(t - 'a' + 'A');
-		if(src[0] != '$' || !(t == 'V' || t == 'N' || t == 'T' || t == '$' || (t >= '1' && t <= '8'))){
+		if(src[0] != '$' || !(t == 'V' || t == 'N' || t == 'T' || t == 'S' || t == '$' || (t >= '1' && t <= '8'))){
 			dst[n++] = *src;
 			continue;
 		}
@@ -516,6 +548,9 @@ static void expand(const char *src, char *dst, uint8_t max, uint8_t bank, uint8_
 		uint16_t v;
 		if(t == 'T'){
 			v = tempo_get_bpm();
+		} else if(t == 'S'){
+			v = timer_seconds();
+			live_any |= LIVE_TIMER;
 		} else if(t != 'V' && t != 'N'){
 			v = sw_get_value((uint8_t)(t - '1'));
 		} else if(sw < MIDI_NUM_SWITCHES){
@@ -527,7 +562,7 @@ static void expand(const char *src, char *dst, uint8_t max, uint8_t bank, uint8_
 			kind = LIVE_PROGRAM;
 			v = sw_get_program(midiCmd_channel(ch <= 15 ? ch : 0));
 		}
-		live_any = 1;
+		live_any |= 1;
 		live_sum = live_sum * 31U + v + ((uint32_t)kind << 16);
 		if(kind == LIVE_NONE || (kind == LIVE_PROGRAM && v > 127)){
 			put(dst, &n, max, "-");
@@ -539,7 +574,8 @@ static void expand(const char *src, char *dst, uint8_t max, uint8_t bank, uint8_
 			continue;
 		}
 		char num[6];
-		snprintf(num, sizeof(num), "%u", v);
+		if(t == 'S') time_text(v, num);
+		else snprintf(num, sizeof(num), "%u", v);
 		put(dst, &n, max, num);
 	}
 	dst[n] = 0;
@@ -584,7 +620,8 @@ static void live_scan(uint8_t bank){
 	live_any = 0;
 	for(uint8_t sw=0; sw<MIDI_NUM_SWITCHES; sw++) button_text(bank, sw, text);
 	bank_text(bank, false, text);
-	bank_text(bank, true, text);
+	// Not under the bar and beat or the place in the setlist
+	if(!beat_text[0] && !setlist_text[0]) bank_text(bank, true, text);
 }
 
 // Once in a while: true when a live value on the screen has changed
@@ -1316,6 +1353,38 @@ void display_show_message(const char *msg){
 	show_overlay(msg);
 }
 
+void display_timer(const uint8_t *pRom){
+	uint32_t counted = timer_counted();
+	uint32_t now = HAL_GetTick();
+	uint16_t from = (uint16_t)(pRom[2] * 60U + pRom[3]);
+	if(pRom[1] == TIMER_RESET){
+		timer_on = 0;
+		timer_ms = 0;
+	} else if(timer_on && from == timer_from){
+		timer_on = 0;
+		timer_ms = counted;
+	} else {
+		// On from where it was; from the start when it is another count, or done
+		if(from != timer_from || (from && counted >= from * 1000U)) counted = 0;
+		timer_from = from;
+		timer_ms = now - counted;
+		timer_on = 1;
+	}
+	if(live_shown_any & LIVE_TIMER) return;
+	char msg[6];
+	time_text(timer_seconds(), msg);
+	show_overlay(msg);
+}
+
+// The countdown got to the end: it stops there, and the display says so
+static bool timer_done(void){
+	if(!timer_on || !timer_from || timer_seconds()) return false;
+	timer_on = 0;
+	timer_ms = timer_from * 1000U;
+	show_readout_for("TIME UP", 0xFF, false, TIME_UP_MS);
+	return true;
+}
+
 void display_show_config(uint8_t slot){
 	banner_on = 0;
 	drop_bank_text();
@@ -1578,6 +1647,7 @@ void display_task(void){
 		draw_pedal();
 		return;
 	}
+	if(timer_done()) return;
 	// An external clock appeared or changed tempo
 	if(tempo_take_display_update()){
 		display_show_tempo();

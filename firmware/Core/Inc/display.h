@@ -45,6 +45,9 @@ void display_show_tempo_saved(uint16_t bpm);
 void display_show_upload(void);
 // A short message in the bank's info line, for a moment (8 characters fit)
 void display_show_message(const char *msg);
+// A Timer command (1.66), its four bytes; the time shows for a moment unless
+// the bank has it on show already
+void display_timer(const uint8_t *pRom);
 // An expression pedal's value (0-127) for a moment, as a number or a bar
 // (1.29); drawn from the main loop when the screen is free, so a pedal
 // swept fast only shows its latest value

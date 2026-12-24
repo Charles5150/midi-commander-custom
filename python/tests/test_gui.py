@@ -436,6 +436,28 @@ class GuiTest(unittest.TestCase):
             editor.initial = editor.values()
         app.load_csv(CSVS[0])               # back as it was, for the other tests
 
+    def test_a_timer(self):
+        app = self.app
+        app.load_csv(CSVS[0])
+        app.update()
+        editor = app.power_on_editors[0]
+        editor.type_menu.set("Timer")
+        editor._rebuild("Timer")
+        self.assertEqual(editor.values()["KeyMode_(Key)"], "Stopwatch")
+        editor._remode("Timer", "Countdown")
+        editor.widgets["timermin"].set("12")
+        editor.widgets["timersec"].set("30")
+        editor.initial = editor.values()
+        editor._rebuild("Timer")
+        values = editor.values()
+        self.assertEqual((values["CommandType"], values["KeyMode_(Key)"], values["OnValue_(CC/PB)"],
+                          values["OffValue_(CC)"]), ("Timer", "Countdown", "12", "30"))
+        app.update()
+        self.assertLess(editor.params.winfo_reqwidth(), 900)
+        editor._remode("Timer", "Reset")
+        self.assertNotIn("timermin", editor.widgets)
+        app.load_csv(CSVS[0])               # back as it was, for the other tests
+
     def test_a_power_on_list(self):
         app = self.app
         app.load_csv(CSVS[0])

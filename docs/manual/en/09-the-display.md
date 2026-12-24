@@ -95,6 +95,7 @@ A label, a bank's name or its info line can show a value as it is now in place o
 | `$N` | The same, a program shown by its name in the [preset names](#preset-names) when it has one |
 | `$1` to `$8` | One of the eight values of the [`Value` command](06-commands.md#values-and-conditions) |
 | `$T` | The tempo |
+| `$S` | The [stopwatch or countdown](06-commands.md#stopwatch-and-countdown), `3:21` (firmware 1.66). Past 9:59 it takes 5 characters: they fit in a label or the info line, but not in the bank's name or the ten cell grid |
 | `$$` | A `$` |
 
 A program nothing has selected yet, or a button with none of those commands, shows `-`. Lowercase works too, `$v`, and a `$` followed by anything else stays as it is.

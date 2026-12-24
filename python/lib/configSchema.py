@@ -20,7 +20,7 @@ from lib.cmdBinaryPacker import (
     BUTTON_ACTIONS, BUTTON_STATE_ACTIONS, BUTTON_STATE_MAX, CHAN_OUTPUTS, EXP_TARGETS, HID_SPECIAL_KEYS, IF_BUTTONS, IF_BANK_TESTS, IF_BUTTON_TESTS,
     IF_PROGRAM_NAMES, IF_TESTS, IF_VALUE_TESTS, FROM_MODES, LFO_DIVISIONS, LFO_SHAPES, LISTEN_LOOKS, MACRO_LISTS, MEDIA_KEYS,
     MMC_COMMANDS, MMC_LOCATE_MAX, NRPN_KINDS, NRPN_MAX, OFF_FIELD, RAMP_MAX_MS, SCENE_BUTTONS, SCENE_MODES,
-    SETTING_CONFIGURED_NAME, SETTING_KINDS, SETTING_STATES,
+    SETTING_CONFIGURED_NAME, SETTING_KINDS, SETTING_STATES, TIMER_MODES,
     SONG_MODES, SONG_POSITION_MAX, SYSEX_MODES, VAR_COUNT, VAR_DEFAULT_TOP, VAR_MODES, VAR_RANDOM, VAR_TEMPO, VAR_TEMPO_FROM, VAR_TEMPO_TO, VAR_USE, VAR_USE_INTO, VAR_USE_PLACES, VAR_USE_ZERO, WAIT_BAR_MAX, TEMPO_EXP_MIN, TEMPO_EXP_MAX,
 )
 from lib.configPacker import (
@@ -39,7 +39,7 @@ THIS_BANK = "This bank"
 COMMAND_TYPES = [NO_COMMAND, "PC", "PCInc", "CC", "Note", "PB", "CCInc", "Key", "Media", "Bank",
                  "SysEx", "Tap", "Start", "Stop", "MMC", "Song", "Panic", "Scene", "Wait", "Ramp",
                  "LFO", "Seq", "Exp", "Chan", "Value", "If", "Macro", "Button", "Listen", "NRPN",
-                 "Pressure", "Setting"]
+                 "Pressure", "Setting", "Timer"]
 # Cycle splits a button's short press list into states, so only that list offers it
 SHORT_COMMAND_TYPES = COMMAND_TYPES + ["Cycle"]
 # Leave splits a bank's enter list into the commands on entering and on leaving
@@ -424,6 +424,15 @@ COMMAND_SPECS = {
                 "hint": "live, until power off; Out Off mutes what the pedal sends there. "
                         "A toggle puts the configured way back when off (firmware 1.52). "
                         "Thru Channel and Transpose change what the USB thru passes on (firmware 1.54)"},
+    "Timer": {"fields": [_f(MODE, "Do", _choice(TIMER_MODES)),
+                         _f(ON, "Min", _int(0, 99), default="5", **_when(MODE, "Countdown")),
+                         _f(OFF, "Sec", _int(0, 59), default="0", **_when(MODE, "Countdown"))],
+              "hint_by": MODE,
+              "hints": {"Stopwatch": "starts it, or stops it where it is; $S in a label or an info line "
+                                     "shows it (firmware 1.66)",
+                        "Countdown": "starts it, or stops it where it is; at 0:00 the display says TIME UP; $S in "
+                                     "a label or an info line shows it (firmware 1.66)",
+                        "Reset": "back to its start, stopped; best on a long press (firmware 1.66)"}},
     "Exp": {"fields": [_f(ON, "Pedal", _choice(["1", "2"])), _f(MODE, "To", _choice(EXP_TARGETS)),
                        _f(NUM, "CC#", _int(0, 127), **_when(MODE, "CC")),
                        _f(CH, "Ch", _choice(["Own"] + CHANNELS, blank="Own"), **_when(MODE, "CC")),

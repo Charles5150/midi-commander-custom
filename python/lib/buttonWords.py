@@ -226,6 +226,12 @@ class _Words:
                 return f"moves the USB thru's notes {amount} semitones" if n else "plays the USB thru's notes untransposed"
             name = {"USB Thru": "the USB thru", "DIN Out": "the DIN output", "USB Out": "the USB output"}.get(what, what)
             return f"turns {name} {(on or 'On').lower()}"
+        if kind == "Timer":
+            if mode == "Reset":
+                return "puts the timer back to its start"
+            if mode == "Countdown":
+                return f"starts or stops a countdown from {_int(on) or 0}:{_int(cmd.get('OffValue_(CC)', '')) or 0:02d}"
+            return "starts or stops the stopwatch"
         if kind == "Seq":
             return f"plays the steps {on}" + (f", every {mode}" if mode else "")
         if kind == "Scene":

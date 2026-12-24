@@ -272,6 +272,13 @@ SETTING_CONFIGURED = 0x7F
 SETTING_CONFIGURED_NAME = "Configured"
 SETTING_STATES = ["On", "Off", SETTING_CONFIGURED_NAME]
 
+# A Timer command (firmware 1.66), packed as a Bank command with its own mode:
+# the stopwatch or countdown a $S shows. Byte 1 is 1 for Reset; bytes 2 and 3
+# are the minutes and seconds counted down from, both 0 for the stopwatch.
+BANK_MODE_TIMER = 13
+TIMER_RESET = 1
+TIMER_MODES = ["Stopwatch", "Countdown", "Reset"]
+
 # USB HID Consumer Control usage IDs (usage page 0x0C) for media keys
 MEDIA_KEYS = {
     "play_pause": 0xCD,
@@ -790,6 +797,27 @@ def cmd_setting(cmd):
                          f"{SETTING_CONFIGURED_NAME}, not {text!r}")
     toggle = get_toggle_bit(str(cmd.get("Toggle_(CC/PB/Note)", "")))
     return [CMD_BANK_NIBBLE | BANK_MODE_SETTING, toggle | which, value, 0]
+
+
+def cmd_timer(cmd):
+    """The stopwatch or countdown on the display (firmware 1.66).
+
+    KeyMode: Stopwatch (or empty) and Countdown start it, or stop it where it
+    is; Reset puts it back to its start, stopped. A Countdown takes the minutes,
+    0-99, in OnValue and the seconds, 0-59, in OffValue.
+    """
+    text = cell_text(cmd.get("KeyMode_(Key)")).lower()
+    names = {m.lower(): m for m in TIMER_MODES}
+    if text and text not in names:
+        raise ValueError(f"Timer must be one of {', '.join(TIMER_MODES)}, not {cmd.get('KeyMode_(Key)')!r}")
+    mode = names.get(text, TIMER_MODES[0])
+    minutes = seconds = 0
+    if mode == "Countdown":
+        minutes = ranged_int(cell_text(cmd.get("OnValue_(CC/PB)")) or "0", 0, 99, "Timer Countdown minutes")
+        seconds = ranged_int(cell_text(cmd.get("OffValue_(CC)")) or "0", 0, 59, "Timer Countdown seconds")
+        if not minutes and not seconds:
+            raise ValueError("Timer Countdown needs a time to count down from")
+    return [CMD_BANK_NIBBLE | BANK_MODE_TIMER, TIMER_RESET if mode == "Reset" else 0, minutes, seconds]
 
 
 def cmd_stop(cmd):
@@ -1394,6 +1422,7 @@ cmd_route_table = {
     "NRPN": cmd_nrpn,
     "Pressure": cmd_pressure,
     "Setting": cmd_setting,
+    "Timer": cmd_timer,
 }
 
 

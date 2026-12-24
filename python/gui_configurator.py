@@ -31,7 +31,7 @@ from lib.cmdBinaryPacker import (  # noqa: E402
     EXP_TARGETS, FROM_MODES, LFO_DIVISIONS, LFO_SHAPES, MEDIA_KEYS, RAMP_MAX_MS,
     MMC_COMMANDS, MMC_LOCATE_MAX, SONG_MODES, SONG_POSITION_MAX,
     TEMPO_EXP_MIN, TEMPO_EXP_MAX, VAR_MODES, VAR_RANDOM, VAR_TEMPO, VAR_TEMPO_FROM, VAR_TEMPO_TO, VAR_USE, VAR_USE_INTO, VAR_USE_PLACES, VAR_USE_ZERO, VAR_COUNT, VAR_DEFAULT_TOP, IF_BUTTONS, IF_PROGRAM_NAMES, IF_TESTS, IF_BUTTON_TESTS, IF_VALUE_TESTS, IF_BANK_TESTS,
-    SETTING_CONFIGURED_NAME, SETTING_KINDS, SETTING_LEDS, SETTING_STATES, SETTING_THRU_CHANNEL, SETTING_TRANSPOSE,
+    SETTING_CONFIGURED_NAME, SETTING_KINDS, SETTING_LEDS, SETTING_STATES, SETTING_THRU_CHANNEL, SETTING_TRANSPOSE, TIMER_MODES,
     SCENE_BUTTONS, SCENE_MODES, MACRO_LISTS, LISTEN_LOOKS, BUTTON_ACTIONS, BUTTON_STATE_ACTIONS, BUTTON_STATE_MAX, CHAN_OUTPUTS, WAIT_BAR_MAX, NRPN_KINDS, NRPN_MAX, SYSEX_MODES, button_mode, command_type,
 )
 from lib.cheatSheet import cheat_sheet  # noqa: E402
@@ -1428,6 +1428,25 @@ class SlotEditor:
                 text="(live, until power off; a toggle puts the configured way back when off)",
                 text_color=MUTED,
             ).pack(side="left", padx=8)
+        elif cmd_type == "Timer":
+            self._label("Do")
+            w = Option(self.params, TIMER_MODES, clean(self.initial.get("KeyMode_(Key)")) or TIMER_MODES[0], width=95,
+                       command=lambda v: self._remode("Timer", v))
+            w.pack(side="left")
+            self.widgets["timermode"] = w
+            if w.get() == "Countdown":
+                for key, label, col, top, default in (("timermin", "Min", "OnValue_(CC/PB)", 99, "5"),
+                                                      ("timersec", "Sec", "OffValue_(CC)", 59, "0")):
+                    self._label(label)
+                    v = IntEntry(self.params, 0, top, clean(self.initial.get(col)) or default, width=45)
+                    v.pack(side="left")
+                    self.widgets[key] = v
+            ctk.CTkLabel(
+                self.params,
+                text=("(back to its start, stopped)" if w.get() == "Reset"
+                      else "(starts it, or stops it where it is; $S in a label or an info line shows it)"),
+                text_color=MUTED,
+            ).pack(side="left", padx=8)
         elif cmd_type == "Exp":
             self._label("Pedal")
             w = Option(self.params, ["1", "2"], self.initial.get("OnValue_(CC/PB)"), width=50)
@@ -1549,6 +1568,11 @@ class SlotEditor:
         if cmd_type == "Setting":
             out["KeyMode_(Key)"] = w["settingkind"].value()
             out["OnValue_(CC/PB)"] = w["settingvalue"].value()
+        if cmd_type == "Timer":
+            out["KeyMode_(Key)"] = w["timermode"].value()
+            if "timermin" in w:
+                out["OnValue_(CC/PB)"] = w["timermin"].value()
+                out["OffValue_(CC)"] = w["timersec"].value()
         if cmd_type == "Exp":
             out["OnValue_(CC/PB)"] = w["exppedal"].value()
             out["KeyMode_(Key)"] = w["exptarget"].value()
