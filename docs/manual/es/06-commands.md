@@ -105,7 +105,7 @@ Random es el bit alto del byte de `OnValue` del CC, que el valor de un CC nunca 
 
 ### Notas
 
-`Channel` es el canal, `Number` la nota y `Velocity` su velocidad, 0–127. La nota se suelta con un Note Off al soltar el botón; pasado `Duration` si lo pones, en pasos de 10 ms hasta 1,27 s, aunque el botón siga pisado; o en la siguiente pulsación con `Toggle`.
+`Channel` es el canal, `Number` la nota y `Velocity` su velocidad, 0–127; vacía es 0, que casi todos los instrumentos toman como silencio, así que los configuradores empiezan una nota nueva en 100. La nota se suelta con un Note Off al soltar el botón; pasado `Duration` si lo pones, en pasos de 10 ms hasta 1,27 s, aunque el botón siga pisado; o en la siguiente pulsación con `Toggle`.
 
 ### Pitch Bend
 

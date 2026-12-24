@@ -246,6 +246,22 @@ class GuiTest(unittest.TestCase):
         app.load_button_commands(0, "1")
         self.assertEqual(app.off_after_hold.value(), "Y")
 
+    def test_a_new_note_can_be_heard(self):
+        import customtkinter as ctk
+        import gui_configurator as g
+        frame = ctk.CTkFrame(self.app)
+        try:
+            ed = g.SlotEditor(frame, "A", {})
+            ed._chosen("Note")
+            self.assertEqual(ed.values()["Velocity_(Note)"], "100")
+            ed._chosen("CC")
+            self.assertEqual(ed.values()["OnValue_(CC/PB)"], "127")
+            # One from a file with none stays as it is
+            old = g.SlotEditor(frame, "B", {"CommandType": "Note", "Number_(PC/CC/Note)": "60"})
+            self.assertEqual(old.values()["Velocity_(Note)"], "")
+        finally:
+            frame.destroy()
+
     def test_a_command_from_the_device_dictionary(self):
         import lib.deviceDictionary as dd
         self.app.load_csv(os.path.join(ROOT, "templates", "HX_Stomp.csv"))
@@ -621,7 +637,22 @@ class GuiTest(unittest.TestCase):
         banks = app.df_banks.set_index("Bank_Number")
         self.assertEqual(banks.at["29", "Bank_Info_Small"], "TimeLine")
         self.assertTrue(app._unsaved())
+        self.assertIn("not saved to a file yet", app.lbl_file.cget("text"))
         app.load_csv(CSVS[0])               # back as it was, for the other tests
+
+    def test_start_empty(self):
+        app = self.app
+        app.load_csv(CSVS[0])
+        app._note_change()
+        self.assertEqual(app.setlist_off.cget("text"), "")      # the demo follows its setlist
+        app.start_empty()
+        app.update()
+        app._note_change()
+        self.assertIn("not saved to a file yet", app.lbl_file.cget("text"))
+        self.assertFalse(app._unsaved())
+        self.assertIn("Follow the setlist is off", app.setlist_off.cget("text"))
+        self.assertEqual(set(app.df_buttons["Label"].fillna("")), {""})
+        app.load_csv(CSVS[0])
 
     def test_many_banks_at_once(self):
         from unittest import mock

@@ -5,7 +5,10 @@ with ``*`` and the section name. Lines starting with ``#`` are comments; a
 ``#`` anywhere else is data, as in a bank named ``F#m`` or a label ``C#1``.
 """
 
+import codecs
+import csv
 import io
+import re
 
 import pandas as pd
 
@@ -15,19 +18,33 @@ from lib.configSchema import GLOBAL_GROUPS
 PAD = "," * 50
 
 
+def _with_commas(text: str) -> str:
+    """The CSV with commas between its cells, whichever separator it came with."""
+    title = re.search(r'^"?\*[^,;\t\n]*([,;\t])', text, re.M)
+    if title is None or title[1] == ",":
+        return text
+    out = io.StringIO()
+    csv.writer(out, lineterminator="\n").writerows(csv.reader(io.StringIO(text), delimiter=title[1]))
+    return out.getvalue()
+
+
 def read_config_csv(path: str) -> dict:
     """Parse the sectioned CSV into ``{section_name: DataFrame}`` (all strings).
 
     The file is UTF-8, with or without the mark Excel puts at its start, or
-    else Windows-1252, what Excel writes for a plain "CSV" on Windows.
+    else Windows-1252, what Excel writes for a plain "CSV" on Windows. Its
+    cells are parted by commas, or by the semicolons Excel writes where the
+    comma is the decimal mark (Spain, France, Germany...), or by tabs, its
+    "Unicode text", which is UTF-16.
     """
     with open(path, "rb") as f:
         data = f.read()
     try:
-        text = data.decode("utf-8-sig")
+        utf16 = data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE))
+        text = data.decode("utf-16" if utf16 else "utf-8-sig")
     except UnicodeDecodeError:
         text = data.decode("cp1252", errors="replace")
-    raw = io.StringIO(text, newline=None).readlines()
+    raw = _with_commas(io.StringIO(text, newline=None).read()).splitlines(keepends=True)
 
     no_comments = [l for l in raw if not l.lstrip().startswith("#")]
     titles = [

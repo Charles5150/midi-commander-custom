@@ -67,12 +67,18 @@ const state = {
 
 // --- Messages -----------------------------------------------------------------
 // An error stays until closed, read or not; the rest go after a few seconds
+// or until the next message: what it said is over by then
 function toast(text, kind = "info") {
   const error = kind === "error";
+  dropErrors();
   const el = h("div", { class: `toast ${kind}`, role: error ? "alert" : null }, h("span", {}, text),
     error ? h("button", { class: "close", "aria-label": "Close", onclick: () => el.remove() }, "×") : null);
   $("#toasts").append(el);
   if (!error) setTimeout(() => el.remove(), 4500);
+}
+
+function dropErrors() {
+  for (const el of document.querySelectorAll("#toasts .error")) el.remove();
 }
 
 // What went wrong and what to do about it, there until closed: for the
@@ -159,14 +165,15 @@ function infoDialog(title, body) {
   });
 }
 
-function confirmDialog(title, body, ok = "Continue") {
+// check, when given, says whether the dialog can go on; while it cannot, it stays open
+function confirmDialog(title, body, ok = "Continue", check = null) {
   return new Promise((resolve) => {
     const dlg = h("dialog", { class: "dialog" },
       h("h3", {}, title),
       ...(Array.isArray(body) ? body : [body]).map((p) => (p.nodeType ? p : h("p", {}, p))),
       h("div", { class: "dialog-buttons" },
         h("button", { onclick: () => { dlg.close(); resolve(false); } }, "Cancel"),
-        h("button", { class: "primary", onclick: () => { dlg.close(); resolve(true); } }, ok)));
+        h("button", { class: "primary", onclick: () => { if (check && !check()) return; dlg.close(); resolve(true); } }, ok)));
     dlg.addEventListener("close", () => { dlg.remove(); resolve(false); });
     document.body.append(dlg);
     dlg.showModal();
@@ -371,6 +378,7 @@ function showProblem(problem) {
 }
 
 function setConfig(sections, fileName) {
+  dropErrors();
   state.config = sections;
   state.fileName = fileName;
   clearTimeout(noting);
@@ -683,7 +691,7 @@ function commandRow(sec, row, slot, types, redraw) {
     const fresh = {};
     for (const f of s.fields) {
       if (f.kind === "choice") fresh[f.col] = f.default ?? (f.blank !== undefined ? "" : f.options[0]);
-      else fresh[f.col] = f.default ?? (f.kind === "check" ? "N" : "");
+      else fresh[f.col] = f.start ?? f.default ?? (f.kind === "check" ? "N" : "");
       if (t === type && get(f.col) !== "") delete fresh[f.col];
     }
     store(t, fresh);
@@ -810,11 +818,12 @@ function drawToolbar() {
   $("#btn-open").disabled = !state.tools || state.busy;
   $("#btn-demo").disabled = !state.tools || state.busy;
   $("#btn-template").disabled = !state.tools || state.busy;
+  $("#btn-blank").disabled = !state.tools || state.busy;
   $("#btn-undo").disabled = !state.config || state.busy || !undo.canUndo;
   $("#btn-redo").disabled = !state.config || state.busy || !undo.canRedo;
   $("#btn-replace").disabled = !state.config || state.busy || !state.tools;
   // The start page's own buttons, as the toolbar's
-  const start = { "start-read": $("#btn-read").disabled, "start-open": $("#btn-open").disabled, "start-demo": $("#btn-demo").disabled, "start-template": $("#btn-template").disabled };
+  const start = { "start-read": $("#btn-read").disabled, "start-open": $("#btn-open").disabled, "start-demo": $("#btn-demo").disabled, "start-template": $("#btn-template").disabled, "start-blank": $("#btn-blank").disabled };
   for (const [id, off] of Object.entries(start)) { const b = document.getElementById(id); if (b) b.disabled = off; }
 }
 
@@ -865,7 +874,8 @@ function welcome() {
       start("start-read", "Read from the pedal", "Edit what the pedal holds now. Connect it first.", readFromPedal, !state.pedal || !state.tools || state.busy),
       start("start-template", "Start from your rig", "Pick the amps, effects and apps on your board for a ready-made layout.", openTemplate, !state.tools || state.busy),
       start("start-open", "Open a CSV file", "A configuration saved here, by the desktop configurator or the command line tools.", openFile, !state.tools || state.busy),
-      start("start-demo", "Open the demo", "Every feature in use, to look around and borrow from.", openDemo, !state.tools || state.busy)),
+      start("start-demo", "Open the demo", "Every feature in use, to look around and borrow from.", openDemo, !state.tools || state.busy),
+      start("start-blank", "Start empty", "Every bank and button blank, for a device the list does not have.", openBlank, !state.tools || state.busy)),
     h("p", { class: "hint" }, "No pedal at hand? Try without a pedal, at the top: the pedal’s own firmware runs in the page, with the demo in it, and everything here works on it as on the real one."),
     h("p", { class: "hint" }, "Chrome, Edge or Opera on a computer: they have Web MIDI and WebUSB. Firefox has Web MIDI, through a site permission add-on it offers when you connect, but no WebUSB, so no firmware update. The page asks to use MIDI devices with SysEx when you connect."));
 }
@@ -1511,8 +1521,18 @@ function renderSetlist(main) {
     onclick: () => { state.setlist = Number(k); render(); },
   }, `Setlist ${k}`)));
   const name = h("input", { type: "text", maxlength: state.schema.setlistNameLen, value: list.name, "aria-label": `Name of setlist ${n}`, placeholder: "no name" });
+  // The same setting as in the Global tab: with it off, a setlist does nothing
+  const follow = h("input", { type: "checkbox", checked: yes(globalValue("Setlist_Mode")) });
+  const off = h("p", { class: "hint" }, "Off: Bank Up and Bank Down go through every bank by its number, whatever is in the setlists.");
+  off.hidden = follow.checked;
+  follow.addEventListener("change", () => {
+    const r = rowOf("Global_Settings", { Label: "Setlist_Mode" });
+    setCell(r.sec, r.row, "Value", follow.checked ? "Y" : "N");
+    off.hidden = follow.checked;
+  });
   name.addEventListener("change", () => { list.name = name.value.trim(); writeSetlists(lists); });
-  main.append(h("p", { class: "hint" }, "The order Bank Up and Bank Down follow when Follow the setlist (Global) is on. Up to four, one for each show: the pedal follows the first until a Bank command with the action Setlist picks another, and shows its name as it does."),
+  main.append(h("p", { class: "hint" }, "The order Bank Up and Bank Down follow. Up to four, one for each show: the pedal follows the first until a Bank command with the action Setlist picks another, and shows its name as it does."),
+    h("label", { class: "check" }, follow, "Follow the setlist"), off,
     h("div", { class: "setlist-head" }, picks, h("label", { class: "field" }, "Name ", name),
       h("button", { onclick: () => importSetlist(n, list.name), title: "A setlist exported from BandHelper, OnSong or AbleSet, or a text file with a song a line" }, "Import setlist"),
       h("button", { onclick: () => songMidi(n), title: "The MIDI each song sends from BandHelper or OnSong when it is loaded: the pedal goes to its bank and shows its title" }, "Song MIDI")),
@@ -1534,11 +1554,11 @@ function renderCombos(main) {
   const sec = section("Combo_Settings") || (state.config.Combo_Settings = { columns: [...state.schema.comboColumns], rows: [] });
   const fields = state.schema.sectionColumns.Combo_Settings;
   main.append(h("p", { class: "hint" }, "Two switches pressed together run another button's list. Switches: two of 1-4, A-D, e.g. 3+4. In bank: a number or All."),
-    sec.rows.length ? h("table", { class: "grid" },
+    sec.rows.length ? h("div", { class: "table-scroll" }, h("table", { class: "grid" },
       h("thead", {}, h("tr", {}, h("th", {}, "#"), fields.map((f) => h("th", {}, f.label)), h("th", {}))),
       h("tbody", {}, sec.rows.map((row, i) => h("tr", {}, h("td", { class: "key" }, String(i + 1)),
         fields.map((f) => h("td", {}, named(fieldControl(f, () => cell(sec, row, f.col), (v) => setCell(sec, row, f.col, v)), `${f.label}, combo ${i + 1}`))),
-        h("td", {}, h("button", { "aria-label": `Remove combo ${i + 1}`, onclick: () => { sec.rows.splice(i, 1); changed(); render(); } }, "Remove")))))) : h("p", {}, "No combos yet."),
+        h("td", {}, h("button", { "aria-label": `Remove combo ${i + 1}`, onclick: () => { sec.rows.splice(i, 1); changed(); render(); } }, "Remove"))))))) : h("p", {}, "No combos yet."),
     h("button", {
       disabled: sec.rows.length >= state.schema.comboCount,
       onclick: () => { sec.rows.push(sec.columns.map((c) => ({ Switches: "1+2", Bank: "All", Run_Bank: "0", Run_Button: "1", Run_List: "Short" }[c] ?? ""))); changed(); render(); },
@@ -1629,6 +1649,11 @@ async function openDemo() {
   }
 }
 
+async function openBlank() {
+  if (state.busy || !(await confirmDiscard())) return;
+  setConfig(state.tools.blank(), "");
+}
+
 // The templates that come with the tools (python/templates), one per device:
 // templates/index.json lists them, since a web server lists no folder. Up to
 // four devices, each on its channel, make one configuration (lib/rigWizard.py)
@@ -1653,10 +1678,27 @@ async function openTemplate() {
       named(device, i ? `Device ${i + 1}` : "Main device"), named(channel, `Channel of device ${i + 1}`),
       i ? h("label", { class: "check" }, follow, " changes preset with the banks") : null) };
   });
+  // Two devices on one channel: said here, so nothing picked is lost
+  const clash = h("p", { class: "problem", role: "alert", hidden: true });
+  const check = () => {
+    const seen = {};
+    let said = "";
+    for (const r of rows) {
+      r.el.classList.toggle("unused", !r.device.value);
+      if (!r.device.value) continue;
+      if (seen[r.channel.value]) said = `${titles[r.device.value]} and ${seen[r.channel.value]} are both on channel ${r.channel.value}: give each device a channel of its own.`;
+      seen[r.channel.value] = titles[r.device.value];
+    }
+    clash.textContent = said;
+    clash.hidden = !said;
+    return !said;
+  };
+  for (const r of rows) for (const el of [r.device, r.channel]) el.addEventListener("change", check);
+  check();
   if (!(await confirmDialog("Start from your rig", [
     h("p", { class: "hint" }, "The main device first, then up to three more, each on the MIDI channel it is set to. The main device’s template makes the configuration; each of the others brings its footswitches or looper in a bank of its own."),
-    h("div", { class: "rig" }, h("div", { class: "rig-row rig-head" }, h("span", {}, "Device"), h("span", {}, "Channel")), ...rows.map((r) => r.el)),
-    h("p", { class: "hint" }, "Everything goes out of both USB and DIN, so each device needs a channel of its own. Change it all as you like afterwards, and save it under your own name.")], "Make it"))) return;
+    h("div", { class: "rig" }, h("div", { class: "rig-row rig-head" }, h("span", {}, "Device"), h("span", {}, "Channel")), ...rows.map((r) => r.el)), clash,
+    h("p", { class: "hint" }, "Everything goes out of both USB and DIN, so each device needs a channel of its own. Change it all as you like afterwards, and save it under your own name.")], "Make it", check))) return;
   const picked = rows.filter((r) => r.device.value);
   try {
     const parts = await Promise.all(picked.map(async (r) => ({
@@ -1668,9 +1710,9 @@ async function openTemplate() {
     state.dirty = parts.length > 1 || parts[0].channel !== "1";
     if (state.dirty) state.clean = null;
     renderToolbar();
-    await confirmDialog(parts.length > 1 ? "Your rig" : `The ${titles[parts[0].template]} template`, [
+    await infoDialog(parts.length > 1 ? "Your rig" : `The ${titles[parts[0].template]} template`, [
       h("p", {}, "Set up on the devices:"),
-      h("ul", {}, rig.notes.map((n) => h("li", {}, n[0].toUpperCase() + n.slice(1) + ".")))], "OK");
+      h("ul", {}, rig.notes.map((n) => h("li", {}, n[0].toUpperCase() + n.slice(1) + ".")))]);
   } catch (e) {
     toast(`Cannot make that configuration: ${e.message}`, "error");
   }
@@ -2205,6 +2247,7 @@ async function previousVersions() {
   dlg.showModal();
 }
 
+const MANY_CHANGES = 100;
 async function writeToPedal(preset) {
   const problem = checkConfig();
   if (problem) { toast("Fix the configuration first: " + problem, "error"); return; }
@@ -2216,7 +2259,7 @@ async function writeToPedal(preset) {
   const pick = slotChooser("Write to", true);
   if (Number.isInteger(preset)) pick.sel.value = preset;
   const note = h("p", { class: "hint" }, "");
-  const changes = h("ul", { class: "changes" });
+  const changes = h("div", {});
   // One look at a time, and over before the write: each selects a slot. A
   // look is the whole slot read and compared, so a newer one stops it
   let looking = Promise.resolve();
@@ -2237,8 +2280,10 @@ async function writeToPedal(preset) {
       seen = { slot: s, data, image };
       const lines = state.tools.changes(data, image, state.config);
       const name = String.fromCharCode(...data.slice(16, 32).map((b) => (b >= 32 && b < 127 ? b : 32))).trim();
-      note.textContent = lines.length ? `It holds “${name}”. Writing changes ${lines.length === 1 ? "this" : `these ${lines.length} things`}:` : `It holds “${name}”, already exactly this configuration.`;
-      changes.replaceChildren(...lines.map((l) => h("li", {}, l)));
+      note.textContent = lines.length ? `It holds “${name}”. Writing ${lines.length > MANY_CHANGES ? `replaces it: ${lines.length} things change.` : `changes ${lines.length === 1 ? "this" : `these ${lines.length} things`}:`}` : `It holds “${name}”, already exactly this configuration.`;
+      const list = h("ul", { class: "changes" }, lines.map((l) => h("li", {}, l)));
+      // Another configuration altogether: the list is there, but not in the way
+      changes.replaceChildren(lines.length > MANY_CHANGES ? h("details", {}, h("summary", {}, "Show them"), list) : list);
     } catch (e) {
       if (id === lookId) note.textContent = `Could not read the slot to say what changes: ${e.message}`;
     }
@@ -2706,7 +2751,7 @@ async function updateToNewest() {
 }
 
 function renderFirmware(main) {
-  const file = h("input", { type: "file", accept: ".dfu" });
+  const file = h("input", { type: "file", accept: ".dfu", "aria-label": "Firmware file" });
   const info = h("p", {}, state.dfuPayload ? `${state.dfuName}: ${state.dfuPayload.length} bytes, ready.` : "No file chosen.");
   file.addEventListener("change", async () => {
     const f = file.files[0];
@@ -2834,6 +2879,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("#btn-open").addEventListener("click", openFile);
   $("#btn-demo").addEventListener("click", openDemo);
   $("#btn-template").addEventListener("click", openTemplate);
+  $("#btn-blank").addEventListener("click", openBlank);
   $("#btn-read").addEventListener("click", readFromPedal);
   $("#pedal-state").addEventListener("click", showNotOnPedal);
   $("#btn-print").addEventListener("click", cheatSheet);

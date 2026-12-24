@@ -160,6 +160,16 @@ class SchemaTest(unittest.TestCase):
         demo = set(read_config_csv(CSVS[0])["Global_Settings"]["Label"])
         self.assertEqual(demo - labels, set())
 
+    def test_an_empty_configuration(self):
+        blank = wb.blank()
+        self.assertEqual(wb.check(blank), "")
+        sections = json.loads(blank)
+        types = [i for i, c in enumerate(sections["Button_Settings"]["columns"]) if c.endswith("CommandType")]
+        self.assertEqual({row[i] for row in sections["Button_Settings"]["rows"] for i in types}, {""})
+        # Written and read back it is the same, so nothing in it is odd
+        config, image = wb.pack(blank)
+        self.assertEqual(json.loads(wb.changes(bytes(config), bytes(image), blank)), [])
+
     def test_a_song_through_the_page(self):
         demo = wb.csv_to_sections(read(CSVS[0]))
         saved = json.loads(wb.save_song(demo, 12))

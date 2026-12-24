@@ -15,6 +15,7 @@ import pandas as pd
 
 import lib.binaryUnpacker as unpacker
 import lib.bulkEdit as bulk
+from lib.blankConfig import blank_sections
 from lib.configCsv import SECTION_ARGS, read_config_csv, write_config_csv
 from lib.configDiff import config_sections, diff, image_sections
 from lib.configPacker import pack_config, pack_flash_image, sysex_problem
@@ -254,6 +255,11 @@ def song_midi(text: str, data, filename: str, which: int) -> str:
 def rig_titles(names: str) -> str:
     """{template: the device's name} for a JSON list of template names."""
     return json.dumps({n: rig.title(n) for n in json.loads(names)})
+
+
+def blank() -> str:
+    """A configuration with nothing in it yet, as sections JSON."""
+    return _to_json(blank_sections())
 
 
 def build_rig(parts: str) -> str:

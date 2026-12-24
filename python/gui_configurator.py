@@ -35,6 +35,7 @@ from lib.cmdBinaryPacker import (  # noqa: E402
     SCENE_BUTTONS, SCENE_MODES, MACRO_LISTS, LISTEN_LOOKS, BUTTON_ACTIONS, BUTTON_STATE_ACTIONS, BUTTON_STATE_MAX, CHAN_OUTPUTS, WAIT_BAR_MAX, NRPN_KINDS, NRPN_MAX, SYSEX_MODES, button_mode, command_type,
 )
 from lib.cheatSheet import cheat_sheet  # noqa: E402
+from lib.blankConfig import blank_sections  # noqa: E402
 from lib.configCsv import read_config_csv, write_config_csv  # noqa: E402
 from lib.configDiff import config_sections, diff  # noqa: E402
 from lib.displayText import display_text  # noqa: E402
@@ -287,6 +288,8 @@ class Help(ctk.CTkFrame):
 # Loaded at start: the demo covers every feature, so it doubles as the
 # reference for how anything is configured.
 DEFAULT_CSV = os.path.join(HERE, "demo-all-features.csv")
+# Configurations made here, in no file until saved
+RIG_NAME, NEW_NAME = MADE_HERE = ("rig.csv", "new.csv")
 TEMPLATES_DIR = os.path.join(HERE, "templates")
 # Files that ship with the tools. They open as a starting point: saving one
 # asks where to put the copy, so the originals are never overwritten.
@@ -304,7 +307,7 @@ def is_reference_csv(path):
 # Shared with the web configurator: see lib/configSchema.py
 from lib.configSchema import (  # noqa: E402
     BANK_MODES, BANKS, BUTTON_GROUPS, CCINC_DIRECTIONS, PCINC_DIRECTIONS, CHANNELS, CMD_FIELDS, SETLIST_CHOICES,
-    COMMAND_TYPES, CONFIG_SLOT_NAMES, ENTER_COMMAND_TYPES, GLOBAL_FIELDS, GLOBAL_GROUPS, KEY_MODES,
+    COMMAND_SPECS, COMMAND_TYPES, CONFIG_SLOT_NAMES, ENTER_COMMAND_TYPES, GLOBAL_FIELDS, GLOBAL_GROUPS, KEY_MODES,
     KEY_NAMES, LABEL_SOURCES, LED_MODES, MODIFIERS, NO_COMMAND, OFF_FIELD, SHORT_COMMAND_TYPES, SLOTS, TAP_MODES, THIS_BANK,
     WAIT_MODES,
 )
@@ -694,7 +697,7 @@ class SlotEditor:
             pass                                # shown as written; packing says what is wrong
         cmd_type = cmd_type or NO_COMMAND
         self.type_menu = Option(
-            self.frame, types, cmd_type, width=80, command=self._rebuild
+            self.frame, types, cmd_type, width=80, command=self._chosen
         )
         self.type_menu.pack(side="left", padx=4)
         self.learn_button = ctk.CTkButton(
@@ -900,6 +903,14 @@ class SlotEditor:
     def _color_letter(self, cmd_type: str):
         kind = kind_of("" if cmd_type == NO_COMMAND else cmd_type)
         self.letter.configure(text_color=MUTED if kind == "none" or self.is_off() else MSG[kind])
+
+    def _chosen(self, cmd_type: str):
+        """Another type picked: its empty fields begin as a new command's do."""
+        self.initial = dict(self.initial)
+        for f in COMMAND_SPECS.get(cmd_type, {}).get("fields", []):
+            if "start" in f and not clean(self.initial.get(f["col"])):
+                self.initial[f["col"]] = f["start"]
+        self._rebuild(cmd_type)
 
     def _rebuild(self, cmd_type: str):
         self._color_letter(cmd_type)
@@ -2255,6 +2266,7 @@ class MidiCommanderGUI(ctk.CTk):
         file = tk.Menu(bar, tearoff=0)
         file.add_command(label="Open a CSV File\u2026", accelerator=f"{key}+O", command=self.load_csv)
         file.add_command(label="Start from Your Rig\u2026", command=self.rig_wizard)
+        file.add_command(label="Start Empty", command=self.start_empty)
         file.add_separator()
         file.add_command(label="Save", accelerator=f"{key}+S", command=self.save_csv)
         file.add_command(label="Save As\u2026", accelerator=f"{key}+Shift+S", command=self.save_csv_as)
@@ -2310,6 +2322,18 @@ class MidiCommanderGUI(ctk.CTk):
             self._recount(text)
         self._show_states()
         self._show_undo()
+        self._show_setlist_off()
+
+    def _show_setlist_off(self):
+        """In the Setlist tab, that the setlists do nothing while Global has them off."""
+        off = True
+        if self.df_global is not None:
+            on = self.df_global.loc[self.df_global["Label"] == "Setlist_Mode", "Value"]
+            off = not on.astype(str).str.strip().str.upper().str.startswith("Y").any()
+        text = ("Follow the setlist is off in the Global tab: Bank Up and Bank Down go through every bank "
+                "by its number, whatever is in the setlists.") if off else ""
+        if self.setlist_off.cget("text") != text:
+            self.setlist_off.configure(text=text)
 
     # --- What the pedal holds (#207) ----------------------------------------------
     @staticmethod
@@ -2626,6 +2650,8 @@ class MidiCommanderGUI(ctk.CTk):
         if hasattr(self, "lbl_file"):
             if self.current_csv_path:
                 name = os.path.basename(self.current_csv_path)
+            elif self.loaded_name in MADE_HERE:
+                name = f"{self.loaded_name}  (not saved to a file yet)"
             elif self.loaded_name:
                 name = f"{self.loaded_name}  (comes with the tools: Save asks where to keep your copy)"
             else:
@@ -3002,6 +3028,18 @@ class MidiCommanderGUI(ctk.CTk):
         self._show_file()
 
     # --- A configuration for the devices on a board ----------------------------------
+    def start_empty(self):
+        """Every bank and button blank, for a device with no template."""
+        if not self._may_discard("Start Empty"):
+            return
+        self._load(blank_sections())
+        self.current_csv_path = None
+        self.loaded_name = NEW_NAME
+        self._show_file()
+        self.saved_text = self._config_text()
+        self.undo.reset(self.saved_text)
+        self._show_undo()
+
     def rig_wizard(self):
         """Up to four devices, each on its channel, made into a configuration
         from their templates (lib/rigWizard.py)."""
@@ -3064,7 +3102,7 @@ class MidiCommanderGUI(ctk.CTk):
         self._load(sections)
         self.current_csv_path = None
         one = len(parts) == 1 and str(parts[0]["channel"]) == "1"
-        self.loaded_name = f"{parts[0]['template']}.csv" if one else "rig.csv"
+        self.loaded_name = f"{parts[0]['template']}.csv" if one else RIG_NAME
         self._show_file()
         # A template as it comes is saved; a rig made of it is new
         self.saved_text = self._config_text() if one else ""
@@ -4401,6 +4439,9 @@ class MidiCommanderGUI(ctk.CTk):
             "the pedal follows the first until a Bank command with the action Setlist picks another, "
             "and shows its name as it does.",
         ).pack(anchor="w", padx=10, pady=(10, 6))
+        # Nothing while it is on, see _show_setlist_off
+        self.setlist_off = ctk.CTkLabel(tab, text="", font=FONT_SMALL, text_color=WARN, anchor="w", height=24)
+        self.setlist_off.pack(anchor="w", padx=10)
         top = ctk.CTkFrame(tab, fg_color="transparent")
         top.pack(fill="x", padx=10, pady=(0, 6))
         self.setlist_lists = setlists(None)
@@ -5418,6 +5459,8 @@ class MidiCommanderGUI(ctk.CTk):
         elif self.loaded_name and NAME_OF_KEPT.match(self.loaded_name):
             question = ("Flash the current settings? They are not saved to a file: "
                         f"{self.loaded_name} is a previous version of a slot and stays as it is.")
+        elif self.loaded_name in MADE_HERE:
+            question = "Flash the current settings? They are not saved to a file."
         else:
             question = ("Flash the current settings? They are not saved to a file: "
                         f"{self.loaded_name or 'this file'} comes with the tools and stays as it is.")

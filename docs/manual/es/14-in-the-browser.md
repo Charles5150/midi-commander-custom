@@ -46,8 +46,9 @@ El menú **File** abre una, en **Open** y **From the pedal**:
 - **Open a CSV file…** abre un fichero de configuración, del configurador o de las herramientas de línea de comandos.
 - **Open the demo** abre la configuración de demostración, que usa todas las funciones.
 - **Start from your rig…** abre una de las plantillas que vienen con las herramientas, hechas para un aparato o un programa: una Quad Cortex, un BigSky, Ableton Live y el resto de [las plantillas](11-devices.md). Hasta tres aparatos más, cada uno en su canal, le añaden sus pulsadores o su looper en bancos propios, como explica [Tu equipo](11-devices.md#tu-equipo-varios-aparatos-a-la-vez), y luego una lista dice qué poner en cada aparato. Se abre sin nombre de fichero, así que **Save as CSV** le pone el de la configuración.
+- **Start empty** empieza una configuración sin nada en los botones.
 
-Sin nada abierto, la página ofrece los mismos cuatro, cada uno con una línea que dice para qué sirve; ninguno se puede pulsar mientras se lee o se escribe la pedalera.
+Sin nada abierto, la página ofrece los mismos cinco, cada uno con una línea que dice para qué sirve; ninguno se puede pulsar mientras se lee o se escribe la pedalera.
 
 Un cambio hecho mientras se escribe en la pedalera sigue marcado como **Unsaved changes**, y cuenta en **N changes not on the pedal**, porque no está en ella. Salir de la página con cambios sin guardar, o mientras se escribe o se actualiza la pedalera, pregunta antes.
 

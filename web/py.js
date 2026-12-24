@@ -7,7 +7,7 @@ const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.7/full/";
 
 // Everything webBridge.py imports; tests/test_web_bridge.py keeps this complete
 const FILES = [
-  "webBridge.py", "bankClipboard.py", "bankReorder.py", "bulkEdit.py", "binaryUnpacker.py", "buttonWords.py", "channelPorts.py", "cheatSheet.py", "cmdBinaryPacker.py", "configCsv.py", "configDiff.py", "configPacker.py",
+  "webBridge.py", "bankClipboard.py", "bankReorder.py", "blankConfig.py", "bulkEdit.py", "binaryUnpacker.py", "buttonWords.py", "channelPorts.py", "cheatSheet.py", "cmdBinaryPacker.py", "configCsv.py", "configDiff.py", "configPacker.py",
   "configSchema.py", "deviceDictionary.py", "devices.json", "displayText.py", "flashLayout.py", "rigWizard.py", "settingsBinaryPacker.py", "setlistImport.py", "songFile.py",
 ];
 
@@ -72,6 +72,11 @@ export class Tools {
 
   csvToSections(bytes) {
     return JSON.parse(this._call(this.bridge.csv_to_sections, bytes));
+  }
+
+  // A configuration with nothing in it yet
+  blank() {
+    return JSON.parse(this._call(this.bridge.blank));
   }
 
   sectionsToCsv(sections) {

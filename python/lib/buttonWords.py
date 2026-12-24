@@ -51,7 +51,7 @@ class _Words:
 
     def followed(self, cmd: dict) -> str:
         """The note or CC a toggle command's LED follows, as said in words."""
-        number = cmd.get("Number_(PC/CC/Note)", "").strip()
+        number = cmd.get("Number_(PC/CC/Note)", "").strip() or "0"
         what = f"note {_note(number)}" if cmd.get("CommandType", "").strip() == "Note" else f"CC {number}"
         return f"{what} (channel {self.channel(cmd)})"
 
@@ -70,6 +70,8 @@ class _Words:
         mode = cmd.get("KeyMode_(Key)", "").strip()
         duration = cmd.get("Duration_(Note/PB)", "").strip()
         toggle = _yes(cmd.get("Toggle_(CC/PB/Note)"))
+        if kind in ("PC", "CC", "CCInc", "Note"):
+            number = number or "0"      # what an empty cell sends
         named = dictionary.describe(self.devices, ch, kind, number, on, "Y" if toggle else "N")
 
         if kind == "PC":
@@ -81,7 +83,7 @@ class _Words:
             if swing:
                 verb, how = swing
                 return f"{verb} {where}{how}" + (", and stops on the next press" if toggle else "")
-            on = on or "127"
+            on = on or "0"
             if (_int(off) or 0) > 127:     # 128: no off at all
                 off = ""
             if mode.upper() in ("Y", "YES", "RANDOM"):
@@ -103,12 +105,12 @@ class _Words:
             if toggle:
                 return f"plays {what}, and stops it on the next press"
             if _int(duration):
-                return f"plays {what} for {duration} ms"
+                return f"plays {what} for {_int(duration) * 10} ms"
             return f"plays {what} while held"
         if kind == "PB":
             return f"bends the pitch to {on or '0'} (channel {ch})"
         if kind == "Pressure":
-            return f"sends aftertouch {on} (channel {ch})"
+            return f"sends aftertouch {on or '0'} (channel {ch})"
         if kind == "Bank":
             if mode in ("", "GoTo"):
                 return f"goes to {self.bank(on or '0')}"
@@ -162,10 +164,12 @@ class _Words:
         if kind == "Panic":
             return "silences every note"
         if kind == "Song":
-            return f"selects song {on}" if mode in ("", "Select") else "sends a song position"
+            return f"selects song {on or '0'}" if mode in ("", "Select") else "sends a song position"
         if kind == "SysEx":
             return f"sends SysEx string {number or '0'}"
         if kind == "NRPN":
+            if not number:
+                return "needs a parameter number"
             return f"sends {(mode or 'NRPN').split()[0]} {number}"
         if kind == "Wait":
             if mode in ("", "Time"):
@@ -197,6 +201,8 @@ class _Words:
                 return f"turns expression pedal {pedal} off"
             if mode == "Own":
                 return f"gives expression pedal {pedal} back its own CC"
+            if mode in ("", "CC") and not number:
+                return f"needs a CC for expression pedal {pedal}"
             if mode in ("", "CC"):
                 return f"points expression pedal {pedal} at CC {number}"
             if mode == "Loop":
@@ -233,6 +239,8 @@ class _Words:
                 return f"starts or stops a countdown from {_int(on) or 0}:{_int(cmd.get('OffValue_(CC)', '')) or 0:02d}"
             return "starts or stops the stopwatch"
         if kind == "Seq":
+            if not on:
+                return "plays no steps yet"
             return f"plays the steps {on}" + (f", every {mode}" if mode else "")
         if kind == "Scene":
             return "saves a scene" if mode.startswith("Save") else "recalls a scene"
@@ -250,7 +258,7 @@ class _Words:
                 return f"sets value {number or 1} from the tempo, 0 at {on or '60'} BPM to 127 at {off or '180'}"
             if mode.lower() == "random":
                 return f"sets value {number or 1} to a random one from {on or '0'} to {off or '127'}"
-            return f"changes value {number}"
+            return f"changes value {number or 1}"
         return f"sends {kind}"
 
     def sentence(self, row: dict, press: str) -> str:
@@ -304,7 +312,7 @@ class _Words:
         extras = []
         if listens:
             c = listens[0]
-            extras.append(f"Its light follows CC {c.get('Number_(PC/CC/Note)', '').strip()} from the device.")
+            extras.append(f"Its light follows CC {c.get('Number_(PC/CC/Note)', '').strip() or '0'} from the device.")
         elif follows and short:
             extras.append(f"Its light follows {follows} from the computer.")
         if short:

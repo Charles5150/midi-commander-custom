@@ -236,23 +236,26 @@ def _when(col, *values):
 
 # The fields each command type shows, as the desktop configurator's command
 # editor has them; hint says what the command does, or hints by the value of
-# hint_by. Start, Stop, Panic and (none) have none.
+# hint_by. Start, Stop, Panic and (none) have none. An empty field with a
+# default takes it; start is only what a new command begins with, where empty is
+# 0: a note with no velocity sounds as nothing.
 COMMAND_SPECS = {
     "PC": {"fields": [_channel(), _f(NUM, "Program", _int(0, 127)),
                       _f(BS, "BankSel", _int(0, 16383)), _f(BSH, "Send bank MSB", CHECK),
                       _f(MODE, "Force", CHECK)],
            "hint": "Force: sent even when Skip_Same_PC would drop it, to reload the preset"},
-    "CC": {"fields": [_channel(), _f(NUM, "CC#", _int(0, 127)), _f(ON, "On", _int(0, 127)),
+    "CC": {"fields": [_channel(), _f(NUM, "CC#", _int(0, 127)), _f(ON, "On", _int(0, 127), start="127"),
                       _f(OFF, "Off", _int(0, 127)), _toggle(), _f(MODE, "Random", CHECK, off="")],
            "hint": "Random: a value from Off (0 when empty) to On each time it goes on (firmware 1.56)"},
-    "Pressure": {"fields": [_channel(), _f(ON, "On", _int(0, 127)), _f(OFF, "Off", _int(0, 127)),
+    "Pressure": {"fields": [_channel(), _f(ON, "On", _int(0, 127), start="127"), _f(OFF, "Off", _int(0, 127)),
                             _toggle()],
                  "hint": "Channel Pressure"},
     "NRPN": {"fields": [_f(MODE, "Kind", _choice(NRPN_KINDS, blank=NRPN_KINDS[0])),
                         _f(NUM, "Param", _int(0, NRPN_MAX))],
              "hint": "the CC below sends its values to this parameter"},
-    "Note": {"fields": [_channel(), _f(NUM, "Note", _int(0, 127)), _f(VEL, "Vel", _int(0, 127)),
-                        _f(DUR, "Dur", _int(0, 127)), _toggle()]},
+    "Note": {"fields": [_channel(), _f(NUM, "Note", _int(0, 127)), _f(VEL, "Vel", _int(0, 127), start="100"),
+                        _f(DUR, "Dur", _int(0, 127)), _toggle()],
+             "hint": "Dur: how long it sounds, in steps of 10 ms (50 is half a second); empty: while held"},
     "PB": {"fields": [_channel(), _f(ON, "Bend", _int(-8192, 8191)), _f(DUR, "Dur", _int(0, 127)),
                       _toggle()]},
     "Key": {"fields": [_f(NUM, "Modifiers", {"kind": "modifiers",

@@ -5,11 +5,15 @@ Run from the repository root:
     python -m unittest python/tests/test_display_text.py
 """
 
+import csv
+import io
 import os
 import shutil
 import sys
 import tempfile
 import unittest
+
+import pandas as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
@@ -135,6 +139,22 @@ class CsvFromExcelTest(unittest.TestCase):
 
     def test_plain_utf8(self):
         self.assertEqual(self.read("utf-8")[1], "Canción")
+
+    def test_semicolons_and_tabs(self):
+        # Excel where the comma is the decimal mark, and its "Unicode text"
+        want = read_config_csv(DEMO_CSV)
+        rows = list(csv.reader(io.StringIO(self.text)))
+        for separator, encoding in ((";", "utf-8-sig"), (";", "cp1252"), ("\t", "utf-16")):
+            with self.subTest(separator=separator, encoding=encoding):
+                out = io.StringIO()
+                csv.writer(out, delimiter=separator, lineterminator="\n").writerows(rows)
+                self.text = out.getvalue()
+                sections, name = self.read(encoding)
+                self.assertEqual(name, "Canción")
+                self.assertEqual(list(sections), list(want))
+                for key, df in want.items():
+                    if key != "Global_Settings":
+                        pd.testing.assert_frame_equal(sections[key], df)
 
 
 if __name__ == "__main__":

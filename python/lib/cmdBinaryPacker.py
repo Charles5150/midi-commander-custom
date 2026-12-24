@@ -411,7 +411,7 @@ def ranged_int(val, low, high, what, default=None) -> int:
     except ValueError:
         number = None
     if number is None or number != int(number) or not low <= number <= high:
-        raise ValueError(f"{what} must be {low}-{high}, not {text!r}")
+        raise ValueError(f"{what} must be {low}-{high}, " + (f"not {text!r}" if text else "and it is empty"))
     return int(number)
 
 
@@ -954,7 +954,8 @@ def cmd_exp(cmd):
     if target in ("", "NAN", "CC"):
         cc = safe_int(cmd.get("Number_(PC/CC/Note)"), -1)
         if not 0 <= cc <= 127:
-            raise ValueError(f"Exp needs a CC number 0-127, not {cmd.get('Number_(PC/CC/Note)')!r}")
+            text = cell_text(cmd.get("Number_(PC/CC/Note)"))
+            raise ValueError("Exp needs a CC number 0-127" + (f", not {text!r}" if text else ": it is empty"))
     elif target == "OFF":
         cc = EXP_TARGET_OFF
     elif target == "OWN":

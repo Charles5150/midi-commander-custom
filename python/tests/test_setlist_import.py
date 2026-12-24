@@ -112,11 +112,18 @@ class ImportTest(unittest.TestCase):
         self.assertTrue(out["BankEnter_Settings"].equals(sections["BankEnter_Settings"]))
 
     def test_follow_the_setlist_off_is_said(self):
-        sections = read_config_csv(DEMO)
+        sections = read_config_csv(ABLESET)
         g = sections["Global_Settings"]
         g.loc[g["Label"] == "Setlist_Mode", "Value"] = "N"
-        _, _, notes = import_setlist(sections, [Song("Nowhere at all")], 1, None)
+        _, _, notes = import_setlist(sections, [Song("AbleSet")], 1, None)
         self.assertTrue(any("Follow the setlist is off" in n for n in notes))
+
+    def test_no_song_with_a_bank_keeps_the_list_there_is(self):
+        demo = read_config_csv(DEMO)
+        with self.assertRaisesRegex(ValueError, "no bank is free"):
+            import_setlist(demo, [Song("A Song Nobody Has")])
+        with self.assertRaisesRegex(ValueError, "is in a bank$"):
+            import_setlist(demo, [Song("A Song Nobody Has")], new_banks=False)
 
     def test_no_songs_or_a_wrong_list(self):
         sections = read_config_csv(ABLESET)

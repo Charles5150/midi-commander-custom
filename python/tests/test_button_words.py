@@ -39,6 +39,22 @@ class TestWords(unittest.TestCase):
         self.assertEqual(describe(row(cc("6"), Off_After_Hold="Y")),
                          "Pressed, it sends 127 on CC 6 (channel 1) on a tap, and 0 after it when held.")
 
+    def test_what_an_empty_field_sends(self):
+        def said(kind, **more):
+            return describe(row({"CommandType": kind, **more}))
+        self.assertEqual(said("PC"), "Pressed, it loads program 0 (channel 1).")
+        self.assertEqual(said("CC"), "Pressed, it sends 0 on CC 0 (channel 1).")
+        self.assertEqual(said("Note"), "Pressed, it plays note C-1 (channel 1) while held.")
+        self.assertEqual(said("CCInc"), "Pressed, it steps CC 0 (channel 1) up.")
+        self.assertEqual(said("Pressure"), "Pressed, it sends aftertouch 0 (channel 1).")
+        self.assertEqual(said("Seq"), "Pressed, it plays no steps yet.")
+        self.assertEqual(said("Exp"), "Pressed, it needs a CC for expression pedal 1.")
+        self.assertEqual(said("NRPN"), "Pressed, it needs a parameter number.")
+
+    def test_a_note_s_duration_is_in_steps_of_10_ms(self):
+        note = {"CommandType": "Note", "Number_(PC/CC/Note)": "60", "Duration_(Note/PB)": "50"}
+        self.assertEqual(describe(row(note)), "Pressed, it plays note C4 (channel 1) for 500 ms.")
+
     def test_the_press_names_the_list(self):
         r = row({"CommandType": "Tap", "KeyMode_(Key)": "Tap"})
         self.assertEqual(describe(r, "Long"), "Held, it taps the tempo.")

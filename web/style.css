@@ -344,6 +344,9 @@ input[type="file"]::file-selector-button { font: inherit; background: var(--card
 .setting-name { font-weight: 500; }
 .setting > select, .setting > input { justify-self: start; }
 
+/* A table wider than a phone scrolls on its own, not the page */
+.table-scroll { overflow-x: auto; }
+.rig-row.unused > .check { visibility: hidden; }
 table.grid { border-collapse: collapse; margin: 10px 0; }
 table.grid th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12.5px; padding: 4px 8px; }
 table.grid td { padding: 3px 8px; }

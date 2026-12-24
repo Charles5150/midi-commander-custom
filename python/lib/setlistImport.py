@@ -302,6 +302,8 @@ def import_setlist(sections: dict, songs: list, which: int = 1, name: str = None
             if note:
                 notes.append(note)
         banks.append(bank)
+    if not banks:       # an empty list would only lose the one there is
+        raise ValueError("none of its songs is in a bank" + (", and no bank is free for them" if new_banks else ""))
     missing = [p[0].title for p in places if p[1] is None]
     if missing:
         notes.append(("no bank for " if not new_banks else "no free bank left for ")

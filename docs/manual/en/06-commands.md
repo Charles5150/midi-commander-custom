@@ -105,7 +105,7 @@ Random is the top bit of the CC's `OnValue` byte, which a CC's value never uses.
 
 ### Notes
 
-`Channel` is the channel, `Number` the note and `Velocity` its velocity, 0–127. The note is let go with a Note Off on the release, after `Duration` if one is set, in steps of 10 ms up to 1.27 s even if the button is still held, or on the next press with `Toggle`.
+`Channel` is the channel, `Number` the note and `Velocity` its velocity, 0–127; empty is 0, which most instruments take as silence, so the configurators start a new note at 100. The note is let go with a Note Off on the release, after `Duration` if one is set, in steps of 10 ms up to 1.27 s even if the button is still held, or on the next press with `Toggle`.
 
 ### Pitch Bend
 

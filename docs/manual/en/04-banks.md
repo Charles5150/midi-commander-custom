@@ -43,7 +43,7 @@ For a gig you rarely want banks 12, 13, 14 in number order: you want tonight's s
 
 ![Bank Up with and without a setlist](../images/setlist-en.svg)
 
-In the configurator, put the banks in order in the **Setlist** tab, one drop-down per position, and tick **Follow the setlist** in the **Global** tab. The list ends at its first empty row.
+In the configurator, put the banks in order in the **Setlist** tab, one drop-down per position, and tick **Follow the setlist** in the **Global** tab (in the browser, above the list too). The list ends at its first empty row.
 
 - Bank Up / Down, their long press and relative `Bank` commands follow the list, and wrap round at both ends. A long press jumps `Bank_Jump_Step` entries of the list.
 - From a bank that is not in the list, Up enters it at its first entry and Down at its last.
@@ -86,7 +86,7 @@ The night's running order usually lives in another app already: BandHelper, OnSo
 
 Each song goes to the bank that carries its name: the bank whose info line, or large name, starts the song's title, comparing letters and digits only, case and accents ignored. `Sweet Ch` or `SCOM` carries *Sweet Child O' Mine*; the longest such name wins. A song no bank carries takes the first free bank, one with no name and no commands on its buttons or on entering it, and names it: the large name from the initials of a title of three words or more, or else its first four letters, and the info line the title cut to eight characters. With its tempo in the file, the song's BPM becomes the tempo the bank sets on entering, a `Tap` `Set`, changing the one there is or taking the first empty command. The setlist takes the file's name when it has none.
 
-Before replacing anything, the configurator says how many songs it found in a bank, which went to new banks, and what did not fit: no free bank left, more than 32 songs, or **Follow the setlist** still off. The new banks have names but nothing on their buttons yet; [Load song](#songs-a-bank-in-a-file-of-its-own) fills one from a song file. `Setlist_Import.py` does the same from the command line; see [Setlist_Import](13-command-line-tools.md#setlist_import-a-setlist-from-another-app).
+Before replacing anything, the configurator says how many songs it found in a bank, which went to new banks, and what did not fit: no free bank left, more than 32 songs, or **Follow the setlist** still off. The new banks have names but nothing on their buttons yet; [Load song](#songs-a-bank-in-a-file-of-its-own) fills one from a song file. When none of the songs has a bank and none is free, nothing is imported and the setlist stays as it was. `Setlist_Import.py` does the same from the command line; see [Setlist_Import](13-command-line-tools.md#setlist_import-a-setlist-from-another-app).
 
 ### Picking a song from the computer
 

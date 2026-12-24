@@ -24,6 +24,7 @@ Los atajos se dan como en macOS; en Windows y Linux Ctrl ocupa el lugar de Cmd.
 
 - **Open a CSV File…** (Cmd+O) abre un archivo de configuración. Al arrancar se carga `python/demo-all-features.csv`, así que tienes todas las funciones a la vista desde el principio.
 - **Start from Your Rig…** hace una configuración para los aparatos de tu equipo, hasta cuatro, cada uno en su canal MIDI, a partir de sus plantillas, y luego dice qué poner en cada aparato; mira [Tu equipo](11-devices.md#tu-equipo-varios-aparatos-a-la-vez).
+- **Start Empty** empieza una configuración sin nada en los botones y con los ajustes en sus valores habituales.
 - **Save** (Cmd+S) guarda los ajustes actuales en el archivo abierto, y **Save As…** (Cmd+Shift+S) en uno nuevo, que desde entonces pasa a ser el archivo abierto.
 - La demo, el ejemplo y las [plantillas](11-devices.md) vienen con las herramientas y nunca se sobrescriben: al abrirlos son un punto de partida, y el primer **Save** pregunta dónde guardar tu copia.
 - Abrir otro archivo o cerrar el configurador con cambios sin guardar pregunta antes.
@@ -126,7 +127,7 @@ Un nombre para cada programa 0–127, de hasta 8 caracteres, en cuatro columnas.
 
 ## Setlist
 
-El orden que siguen Bank Up / Down cuando **Follow the setlist** (`Setlist_Mode`) está activado: un desplegable por posición, con cada banco por número y nombre. La lista termina en la primera fila vacía. **Setlist 1** a **Setlist 4**, encima, eligen cuál de los cuatro editas, y **Name** le pone nombre. **Import setlist…** lee uno exportado de BandHelper, OnSong, AbleSet o un archivo de texto; mira [Importar un setlist](04-banks.md#importar-un-setlist). **Song MIDI…** escribe lo que BandHelper u OnSong deberían enviar al cargar cada canción; mira [El MIDI de las canciones](04-banks.md#el-midi-de-las-canciones-para-bandhelper-y-onsong). Mira [Setlist](04-banks.md#setlist).
+El orden que siguen Bank Up / Down cuando **Follow the setlist** (`Setlist_Mode`) está activado: un desplegable por posición, con cada banco por número y nombre. La lista termina en la primera fila vacía. Mientras **Follow the setlist** está desactivado, una línea lo dice. **Setlist 1** a **Setlist 4**, encima, eligen cuál de los cuatro editas, y **Name** le pone nombre. **Import setlist…** lee uno exportado de BandHelper, OnSong, AbleSet o un archivo de texto; mira [Importar un setlist](04-banks.md#importar-un-setlist). **Song MIDI…** escribe lo que BandHelper u OnSong deberían enviar al cargar cada canción; mira [El MIDI de las canciones](04-banks.md#el-midi-de-las-canciones-para-bandhelper-y-onsong). Mira [Setlist](04-banks.md#setlist).
 
 ## Expression
 

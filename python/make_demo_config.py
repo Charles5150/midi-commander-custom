@@ -17,7 +17,7 @@ import pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from lib.binaryUnpacker import CMD_FIELDS, SLOT_NAMES  # noqa: E402
+from lib.blankConfig import blank_button_rows  # noqa: E402
 from lib.configCsv import write_config_csv  # noqa: E402
 from lib.configPacker import (  # noqa: E402
     BUTTON_IDS,
@@ -95,33 +95,6 @@ DEMO_SETLIST = [0, 12, 15, 13, 14, 18, 16, 17, 19, 20]
 # A second show, shorter, which A+B picks: the setlists are named, and the
 # display shows the name as it changes to one
 DEMO_SETLISTS = {1: ("FULL SET", DEMO_SETLIST), 2: ("ACOUSTIC", [12, 13, 17, 21])}
-
-
-def blank_button_rows():
-    """One row per bank/button with every column present and empty."""
-    columns = ["Bank_Number", "Button_Identifier", "Label"]
-    for slot in SLOT_NAMES:
-        columns += [f"{slot}_{f}" for f in CMD_FIELDS]
-    columns += ["Light_Mode", "Group", "Momentary_Hold", "Tempo_Flash", "Global",
-                "Reset_On_Bank", "Instant_Press", "Reload_When_Lit"]
-    columns += [f"{slot}_KeyMode_(Key)" for slot in SLOT_NAMES]
-
-    rows = []
-    for bank in range(NUM_BANKS):
-        for btn in BUTTON_IDS:
-            row = {c: "" for c in columns}
-            row.update(
-                {
-                    "Bank_Number": str(bank),
-                    "Button_Identifier": btn,
-                    "Label": "",
-                    "Light_Mode": "Normal",
-                }
-            )
-            for slot in SLOT_NAMES:
-                row[f"{slot}_Toggle_(CC/PB/Note)"] = "N"
-            rows.append(row)
-    return pd.DataFrame(rows, columns=columns)
 
 
 class Demo:

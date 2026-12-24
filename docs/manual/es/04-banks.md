@@ -43,7 +43,7 @@ En un bolo casi nunca quieres los bancos 12, 13 y 14 en orden de número: quiere
 
 ![Bank Up con y sin setlist](../images/setlist-es.svg)
 
-En el configurador, pon los bancos en orden en la pestaña **Setlist**, un desplegable por puesto, y marca **Follow the setlist** en la pestaña **Global**. La lista termina en su primera fila vacía.
+En el configurador, pon los bancos en orden en la pestaña **Setlist**, un desplegable por puesto, y marca **Follow the setlist** en la pestaña **Global** (en el navegador, también encima de la lista). La lista termina en su primera fila vacía.
 
 - Bank Up / Down, su pulsación larga y los comandos `Bank` relativos siguen la lista, y dan la vuelta por los dos extremos. Una pulsación larga salta `Bank_Jump_Step` puestos de la lista.
 - Desde un banco que no está en la lista, Up entra por su primer puesto y Down por el último.
@@ -86,7 +86,7 @@ El orden de la noche suele estar ya en otra app: BandHelper, OnSong, AbleSet, un
 
 Cada canción va al banco que lleva su nombre: aquel cuya línea de información, o nombre grande, es el principio del título, comparando solo letras y cifras, sin mayúsculas ni acentos. `Sweet Ch` o `SCOM` llevan *Sweet Child O' Mine*; gana el nombre más largo. Una canción que ningún banco lleva ocupa el primer banco libre, sin nombre y sin comandos en sus botones ni al entrar, y le pone nombre: el grande, las iniciales de un título de tres palabras o más, o si no sus cuatro primeras letras, y la línea de información, el título cortado a ocho caracteres. Si el archivo trae el tempo, los BPM de la canción pasan a ser el tempo que el banco pone al entrar, un `Tap` `Set`: cambia el que haya o usa el primer comando vacío. El setlist toma el nombre del archivo si no tiene uno.
 
-Antes de sustituir nada, el configurador dice cuántas canciones encontró en un banco, cuáles fueron a bancos nuevos y qué no cupo: no quedan bancos libres, más de 32 canciones, o **Follow the setlist** sigue desactivado. Los bancos nuevos tienen nombre pero aún nada en los botones; [Load song](#canciones-un-banco-en-un-archivo-propio) llena uno desde un archivo de canción. `Setlist_Import.py` hace lo mismo desde la línea de comandos; mira [Setlist_Import](13-command-line-tools.md#setlist_import-un-setlist-de-otra-app).
+Antes de sustituir nada, el configurador dice cuántas canciones encontró en un banco, cuáles fueron a bancos nuevos y qué no cupo: no quedan bancos libres, más de 32 canciones, o **Follow the setlist** sigue desactivado. Los bancos nuevos tienen nombre pero aún nada en los botones; [Load song](#canciones-un-banco-en-un-archivo-propio) llena uno desde un archivo de canción. Si ninguna canción tiene banco y no queda ninguno libre, no se importa nada y el setlist se queda como estaba. `Setlist_Import.py` hace lo mismo desde la línea de comandos; mira [Setlist_Import](13-command-line-tools.md#setlist_import-un-setlist-de-otra-app).
 
 ### Elegir una canción desde el ordenador
 

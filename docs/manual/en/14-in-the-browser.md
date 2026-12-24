@@ -46,8 +46,9 @@ The **File** menu opens one, under **Open** and **From the pedal**:
 - **Open a CSV file…** opens a configuration file, from the configurator or the command line tools.
 - **Open the demo** opens the demo configuration, which uses every feature.
 - **Start from your rig…** opens one of the templates that come with the tools, made for a device or a program: a Quad Cortex, a BigSky, Ableton Live and the rest of [the templates](11-devices.md). Up to three more devices, each on its channel, add their footswitches or looper to it in banks of their own, as [Your rig](11-devices.md#your-rig-several-devices-at-once) explains, and a list then says what to set on each device. It opens with no file name, so **Save as CSV** names it after the configuration.
+- **Start empty** begins a configuration with nothing on its buttons.
 
-With nothing open, the page offers the same four, each with a line on what it is for; none of them can be pressed while the pedal is being read or written.
+With nothing open, the page offers the same five, each with a line on what it is for; none of them can be pressed while the pedal is being read or written.
 
 A change made while the pedal is being written stays marked **Unsaved changes**, and is counted in **N changes not on the pedal**, since it is not on the pedal. Leaving the page with changes not saved, or while the pedal is being written or updated, asks first.
 
