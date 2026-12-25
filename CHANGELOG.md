@@ -2,7 +2,7 @@
 
 Firmware versions are shown on the display at boot and reported by the tools.
 
-- **A command turned off at power on can be saved.** In the desktop configurator, unticking **On** in the **At power on** list or on a bank switch, in a file that had no command turned off there, as the demo and the templates, made saving fail with `Invalid value 'Y' for dtype 'float64'`; undo and writing to the pedal stopped at the same point.
+- **A command turned off outside the buttons can be saved.** In the desktop configurator, unticking **On** in the **At power on** list, on a bank switch or in what entering a bank sends, in a file that had no command turned off there, as the demo and the templates, made saving fail with `Invalid value 'Y' for dtype 'float64'`; undo and writing to the pedal stopped at the same point.
 
 - **A tighter button editor on a phone.** In the browser at a phone's width, each field of a command took a line or more, so a button with four commands was a long scroll (#258). Every command but the one being edited is now folded to a line saying what it does, `Sends 127 on CC 50 (channel 1) while held, and 0 on release`, in the colour of what it sends; a tap opens it and folds the one open before, without moving it from under the finger. An open one has its short fields side by side, each name over its control, and so do the button's label and light. The lists on entering a bank, at power on and of the bank switches fold the same way. A wide window shows every command open, as before
 

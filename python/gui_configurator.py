@@ -1993,52 +1993,21 @@ class MidiCommanderGUI(ctk.CTk):
                 df.insert(df.columns.get_loc("Instant_Press") + 1, "Reload_When_Lit", "")
             else:
                 df["Reload_When_Lit"] = df["Reload_When_Lit"].fillna("")
-            missing = [
-                f"{slot}_{field}"
-                for slot in SLOTS
-                for field in CMD_FIELDS
-                if f"{slot}_{field}" not in df.columns
-            ]
-            if missing:
-                df = pd.concat(
-                    [df, pd.DataFrame(float("nan"), index=df.index, columns=missing)],
-                    axis=1,
-                )
-            self.df_buttons = df.copy()
+            self.df_buttons = with_command_columns(df)
 
             # Long press command sets: optional section, one row per button
             if LONG_PRESS_SECTION in data:
                 self.df_long = data[LONG_PRESS_SECTION].astype(object).reset_index(drop=True)
             else:
                 self.df_long = empty_long_press_settings()
-            missing = [
-                f"{slot}_{field}"
-                for slot in SLOTS
-                for field in CMD_FIELDS
-                if f"{slot}_{field}" not in self.df_long.columns
-            ]
-            if missing:
-                self.df_long = pd.concat(
-                    [self.df_long, pd.DataFrame(float("nan"), index=self.df_long.index, columns=missing)],
-                    axis=1,
-                ).copy()
+            self.df_long = with_command_columns(self.df_long)
 
             # Double press command sets: optional section, same shape
             if DOUBLE_PRESS_SECTION in data:
                 self.df_double = data[DOUBLE_PRESS_SECTION].astype(object).reset_index(drop=True)
             else:
                 self.df_double = empty_double_press_settings()
-            missing = [
-                f"{slot}_{field}"
-                for slot in SLOTS
-                for field in CMD_FIELDS
-                if f"{slot}_{field}" not in self.df_double.columns
-            ]
-            if missing:
-                self.df_double = pd.concat(
-                    [self.df_double, pd.DataFrame(float("nan"), index=self.df_double.index, columns=missing)],
-                    axis=1,
-                ).copy()
+            self.df_double = with_command_columns(self.df_double)
 
             self.df_exp = (
                 data[EXPRESSION_SECTION].astype(object).reset_index(drop=True)
@@ -2100,18 +2069,7 @@ class MidiCommanderGUI(ctk.CTk):
             )
             self.populate_sysex()
 
-            missing = [
-                f"{slot}_{field}"
-                for slot in SLOTS
-                for field in CMD_FIELDS
-                if f"{slot}_{field}" not in self.df_enter.columns
-            ]
-            if missing:
-                self.df_enter = pd.concat(
-                    [self.df_enter,
-                     pd.DataFrame(float("nan"), index=self.df_enter.index, columns=missing)],
-                    axis=1,
-                ).copy()
+            self.df_enter = with_command_columns(self.df_enter)
 
             self.df_buttons = self._pad_buttons(self.df_buttons, with_extras=True)
             self.df_long = self._pad_buttons(self.df_long, with_extras=False, long_label=True)

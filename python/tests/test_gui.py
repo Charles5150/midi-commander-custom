@@ -760,12 +760,13 @@ class GuiTest(unittest.TestCase):
         app.load_csv(CSVS[0])               # back as it was, for the other tests
 
     def test_command_turned_off_where_a_file_has_none(self):
-        # At power on and on the bank switches, in a file with no column for it
+        # At power on, on the bank switches and on entering a bank, in a file with no column for it
         from unittest import mock
         import gui_configurator as g
         app = self.app
         off = "A_Off"
-        for frame, editors in (("df_power_on", "power_on_editors"), ("df_bank_switch", "bank_switch_editors")):
+        for frame, editors in (("df_power_on", "power_on_editors"), ("df_bank_switch", "bank_switch_editors"),
+                               ("df_enter", "enter_editors")):
             with self.subTest(frame):
                 app.load_csv(CSVS[0])
                 app.update()
