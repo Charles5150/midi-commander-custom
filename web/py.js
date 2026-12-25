@@ -7,7 +7,7 @@ const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.7/full/";
 
 // Everything webBridge.py imports; tests/test_web_bridge.py keeps this complete
 const FILES = [
-  "webBridge.py", "bankClipboard.py", "bankReorder.py", "blankConfig.py", "bulkEdit.py", "binaryUnpacker.py", "buttonWords.py", "channelPorts.py", "cheatSheet.py", "cmdBinaryPacker.py", "configCsv.py", "configDiff.py", "configPacker.py",
+  "webBridge.py", "bankClipboard.py", "bankReorder.py", "bankSelect.py", "blankConfig.py", "bulkEdit.py", "binaryUnpacker.py", "buttonWords.py", "channelPorts.py", "cheatSheet.py", "cmdBinaryPacker.py", "configCsv.py", "configDiff.py", "configPacker.py",
   "configSchema.py", "deviceDictionary.py", "devices.json", "displayText.py", "firmwareNeeds.py", "flashLayout.py", "rigWizard.py", "settingsBinaryPacker.py", "setlistImport.py", "songFile.py",
 ];
 
@@ -108,6 +108,16 @@ export class Tools {
   // what to do, or [] when it knows it all
   firmwareNeeds(sections, version) {
     return JSON.parse(this._call(this.bridge.firmware_needs, JSON.stringify(sections), version));
+  }
+
+  // A PC with a bank above 127 that sends only its low part: what to say beside
+  // the command, or "", and the same for the whole configuration, as the lines above
+  bankNote(fields) {
+    return this._call(this.bridge.bank_note, JSON.stringify(fields));
+  }
+
+  bankWarning(sections) {
+    return JSON.parse(this._call(this.bridge.bank_warning, JSON.stringify(sections)));
   }
 
   // The configuration as the pedal holds it once written, kept to compare with later

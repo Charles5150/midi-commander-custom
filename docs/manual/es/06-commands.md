@@ -61,6 +61,8 @@ Elige un patch. `Channel` es el canal MIDI, 1–16, y `Number` el programa, 0–
 
 Para equipos con más de 128 patches, `BankSelect` antepone un Bank Select al Program Change, 0–16383: sale como CC#32, el byte bajo, antes del PC. Con `BankSelectHighByte` a `Y` sale también CC#0, el byte alto, así que el valor es 128 veces el byte alto más el bajo. La [plantilla del FM3](11-devices.md#plantilla-para-fractal-audio-fm3) lo usa para llegar a los bancos B a D del FM3.
 
+Por encima de 127, el byte bajo solo es otro banco: con `BankSelectHighByte` desactivado, 300 sale como 44. Los configuradores lo dicen junto al comando, `only 44 is sent: tick Send bank MSB for 300`, y los enumeran todos antes de escribir en la pedalera, igual que [CSV_to_Flash](13-command-line-tools.md). Es un aviso, no un error: se escribe igualmente, por si el equipo usa solo la parte baja.
+
 Si dejas `BankSelect` vacío no se envía ningún Bank Select; un `0` explícito sí envía uno.
 
 <details><summary>Por dentro</summary>

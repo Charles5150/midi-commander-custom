@@ -76,6 +76,15 @@ class ConcertTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "not a MainStage concert"):
             concert_patches(self.tmp.name)
 
+    def test_a_damaged_concert(self):
+        path = os.path.join(self.concert, "Concert.patch", "data.plist")
+        for damaged in (b"bplist00\x00", b'<?xml version="1.0"?><plist><dict>', b""):
+            with self.subTest(damaged), open(path, "wb") as f:
+                f.write(damaged)
+                f.flush()
+                with self.assertRaisesRegex(ValueError, "data.plist is damaged"):
+                    concert_patches(self.concert)
+
     def test_names_put_in_kept_and_cut(self):
         old = pd.DataFrame([["1", "OLD"], ["9", "KEPT"]], columns=["Program", "Name"])
         df = with_names(old, {0: "Zebra Intro", 1: "Canción"})

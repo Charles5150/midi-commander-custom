@@ -287,5 +287,56 @@ class GlobalSettingsTest(unittest.TestCase):
         self.assertIn("Exp2_CC must be 1-127", str(e.exception))
 
 
+class NotAConfigurationTest(unittest.TestCase):
+    """Another CSV, or a song, where a whole configuration goes."""
+
+    @classmethod
+    def setUpClass(cls):
+        import lib.songFile as songs
+        cls.folder = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.folder.cleanup)
+        cls.files = {"other": "Date,Amount\n1/1/2026,20\n", "song": songs.save_song(demo(), 12), "setlist": "Song A\n"}
+        for name, text in cls.files.items():
+            with open(cls.path(name), "w", encoding="utf-8") as f:
+                f.write(text)
+
+    @classmethod
+    def path(cls, name):
+        return os.path.join(cls.folder.name, name + ".csv")
+
+    def tool(self, *args):
+        import subprocess
+        r = subprocess.run([sys.executable, *args], cwd=os.path.dirname(HERE), capture_output=True, text=True, timeout=120)
+        self.assertNotIn("Traceback", r.stderr)
+        return r.returncode, r.stdout + r.stderr
+
+    def test_said_as_what_it_is(self):
+        from lib.configCsv import read_whole_config
+        with self.assertRaisesRegex(ValueError, "not a Midi Commander configuration: it has no Global_Settings, Bank_Naming"):
+            read_whole_config(self.path("other"))
+        with self.assertRaisesRegex(ValueError, "this is a song"):
+            read_whole_config(self.path("song"))
+        self.assertIn("Global_Settings", read_whole_config(DEMO_CSV))
+
+    def test_the_tools_say_it(self):
+        out = os.path.join(self.folder.name, "out")
+        for args in (("Diff_Config.py", self.path("other"), DEMO_CSV), ("Song.py", "save", self.path("other"), "1", "-o", out),
+                     ("Cheat_Sheet.py", self.path("other"), "-o", out), ("CSV_to_Flash.py", self.path("other"), "--yes"),
+                     ("Setlist_Import.py", self.path("setlist"), "--csv", self.path("other"), "-o", out),
+                     ("Song_MIDI.py", "--csv", self.path("other"))):
+            with self.subTest(args[0]):
+                code, said = self.tool(*args)
+                self.assertEqual(code, 2, said)
+                self.assertIn("not a Midi Commander configuration", said)
+                self.assertFalse(os.path.exists(out))
+
+    def test_files_that_cannot_be_read_or_written(self):
+        nowhere = os.path.join(self.folder.name, "no", "x")
+        for args in (("Diff_Config.py", nowhere, DEMO_CSV), ("Cheat_Sheet.py", DEMO_CSV, "-o", nowhere),
+                     ("Song_MIDI.py", self.path("setlist"), "-o", nowhere), ("Song_MIDI.py", "--csv", DEMO_CSV, "--list", "7")):
+            with self.subTest(args):
+                self.assertEqual(self.tool(*args)[0], 2)
+
+
 if __name__ == "__main__":
     unittest.main()
