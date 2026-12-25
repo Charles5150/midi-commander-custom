@@ -11,6 +11,7 @@ import { shareLink, linkedCsv } from "./share.js";
 import { History, IndexedStore, KEEP, fileName } from "./history.js";
 import { Undo } from "./undo.js";
 import * as setlist from "./setlist.js";
+import { int, col, cell, writeCell, findRow, sectionLater, takeIn, rowLater as makeRowLater, rowsLater } from "./sections.js";
 
 const history = new History(new IndexedStore());
 
@@ -148,6 +149,28 @@ function keepingFocus(draw) {
   if (target) target.focus();
 }
 
+// The lists that scroll on their own, left where they were once drawn again,
+// or with what is chosen in them in the middle when that would be out of sight
+const SCROLLERS = [".bank-list", ".pages"];
+
+function keepingScroll(draw) {
+  const were = SCROLLERS.map((s) => { const el = $(s); return el && [el.scrollLeft, el.scrollTop]; });
+  draw();
+  SCROLLERS.forEach((s, i) => {
+    const el = $(s);
+    if (!el) return;
+    if (were[i]) [el.scrollLeft, el.scrollTop] = were[i];
+    const chosen = el.querySelector(".active");
+    if (!chosen) return;
+    const box = el.getBoundingClientRect(), at = chosen.getBoundingClientRect();
+    if (at.left < box.left || at.right > box.right) el.scrollLeft += (at.left + at.right - box.left - box.right) / 2;
+    if (at.top < box.top || at.bottom > box.bottom) el.scrollTop += (at.top + at.bottom - box.top - box.bottom) / 2;
+  });
+}
+
+// The list of banks turns into a row on a narrow page, as on turning a phone
+matchMedia("(max-width: 760px)").addEventListener("change", () => keepingScroll(() => {}));
+
 // A name for a field's control where no label holds it
 function named(ctl, name) {
   const el = ctl.matches("input, select") ? ctl : ctl.querySelector(":scope > input, :scope > select");
@@ -184,71 +207,22 @@ function confirmDialog(title, body, ok = "Continue", check = null) {
 
 // --- The configuration ----------------------------------------------------------
 const section = (name) => state.config && state.config[name];
-const int = (v) => { const n = parseInt(String(v).trim(), 10); return Number.isNaN(n) ? null : n; };
 const yes = (v) => /^y/i.test(String(v || "").trim());
 
-function col(sec, name) {
-  let i = sec.columns.indexOf(name);
-  if (i < 0) {
-    sec.columns.push(name);
-    sec.rows.forEach((r) => r.push(""));
-    i = sec.columns.length - 1;
-  }
-  return i;
-}
-
-function cell(sec, row, name) {
-  const i = sec.columns.indexOf(name);
-  return i < 0 || !row ? "" : row[i] ?? "";
-}
-
 function setCell(sec, row, name, value) {
-  const i = col(sec, name);
-  if ((row[i] ?? "") !== value) {
-    if (row.attach) row.attach();
-    row[i] = value;
-    changed();
-  }
+  if (writeCell(sec, row, name, value)) changed();
 }
 
 function commandColumns() {
   return state.schema.slots.flatMap((s) => state.schema.cmdFields.map((f) => `${s}_${f}`));
 }
 
-// The row of a section whose key columns hold keys, made when missing
-function rowOf(name, keys, make = true) {
-  let sec = section(name);
-  if (!sec) {
-    if (!make) return null;
-    sec = state.config[name] = { columns: [...Object.keys(keys), ...commandColumns()], rows: [] };
-  }
-  const idx = Object.keys(keys).map((k) => sec.columns.indexOf(k));
-  const same = (a, b) => (int(a) !== null && int(b) !== null ? int(a) === int(b) : String(a).trim().toUpperCase() === String(b).trim().toUpperCase());
-  let row = sec.rows.find((r) => idx.every((i, n) => i >= 0 && same(r[i], Object.values(keys)[n])));
-  if (!row && make) {
-    row = sec.columns.map(() => "");
-    Object.entries(keys).forEach(([k, v]) => { row[col(sec, k)] = String(v); });
-    sec.rows.push(row);
-  }
-  return row ? { sec, row } : null;
-}
+// {sec, row} of the row of a section whose key columns hold keys, or null
+const rowOf = (name, keys) => findRow(section(name), keys);
 
-// The row of an optional list, as rowOf, but put in the configuration only
-// once something is written in it: looking at a button adds nothing
-function rowLater(name, keys) {
-  const found = rowOf(name, keys, false);
-  if (found) return found;
-  const sec = section(name) || { columns: [...Object.keys(keys), ...commandColumns()], rows: [] };
-  const row = sec.columns.map(() => "");
-  Object.entries(keys).forEach(([k, v]) => { row[col(sec, k)] = String(v); });
-  row.attach = () => {
-    delete row.attach;
-    if (!state.config[name]) state.config[name] = sec;
-    while (row.length < sec.columns.length) row.push("");
-    sec.rows.push(row);
-  };
-  return { sec, row };
-}
+// The same, with a row to write in when there is none (sections.js): looking
+// at a button adds nothing
+const rowLater = (name, keys) => makeRowLater(state.config, name, keys, commandColumns());
 
 function globalValue(label) {
   const sec = section("Global_Settings");
@@ -275,6 +249,7 @@ function noteChange() {
 
 function changed() {
   if (!noting) noting = setTimeout(() => { noteChange(); renderToolbar(); });
+  takeIn(state.config);
   state.dirty = true;
   state.edits++;
   afterChange();
@@ -362,7 +337,7 @@ function buttonSays() {
   const empty = { Short: "Pressed, it does nothing yet.", Long: "Held, it does nothing yet: a list when held is optional.", Double: "Pressed twice, it does nothing yet: a list for two presses is optional." };
   document.querySelectorAll(".editor .says[data-press]").forEach((p) => {
     const press = p.dataset.press;
-    const r = rowOf(PRESS_SECTIONS[press], { Bank_Number: state.bank, Button_Identifier: state.button }, false);
+    const r = rowOf(PRESS_SECTIONS[press], { Bank_Number: state.bank, Button_Identifier: state.button });
     let text = "";
     if (r) {
       try {
@@ -896,7 +871,7 @@ function drawToolbar() {
 }
 
 function render() {
-  keepingFocus(draw);
+  keepingScroll(() => keepingFocus(draw));
 }
 
 function draw() {
@@ -957,20 +932,20 @@ function toolsFailed() {
 
 // --- Banks -------------------------------------------------------------------
 function bankName(b) {
-  const r = rowOf("Bank_Naming", { Bank_Number: b }, false);
+  const r = rowOf("Bank_Naming", { Bank_Number: b });
   return r ? cell(r.sec, r.row, "Bank_Name_Large").trim() : "";
 }
 
 // A bank's note for the Stage view: in the CSV only, never on the pedal, one
 // line there, with \n for a line break and \\ for a backslash
 function bankNote(b) {
-  const r = rowOf("Bank_Naming", { Bank_Number: b }, false);
+  const r = rowOf("Bank_Naming", { Bank_Number: b });
   const text = r ? cell(r.sec, r.row, "Notes") : "";
   return text.replace(/\\(n|\\)/g, (_, c) => (c === "n" ? "\n" : "\\"));
 }
 
 function setBankNote(b, text) {
-  const r = rowOf("Bank_Naming", { Bank_Number: b });
+  const r = rowLater("Bank_Naming", { Bank_Number: b });
   const stored = text.replace(/\r\n?/g, "\n").trimEnd().replace(/\\/g, "\\\\").replace(/\n/g, "\\n");
   if (stored || cell(r.sec, r.row, "Notes")) setCell(r.sec, r.row, "Notes", stored);
 }
@@ -983,7 +958,7 @@ function renderBanks(main) {
     onclick: () => { state.bank = b; render(); },
   }, h("span", { class: "num" }, b), bankName(b) || "—")));
 
-  const naming = rowOf("Bank_Naming", { Bank_Number: state.bank });
+  const naming = rowLater("Bank_Naming", { Bank_Number: state.bank });
   const head = h("div", { class: "bank-head" },
     h("h2", {}, `Bank ${state.bank}`),
     labelled("Name", fieldControl({ kind: "text", max: 4, display: true }, () => cell(naming.sec, naming.row, "Bank_Name_Large"),
@@ -997,8 +972,8 @@ function renderBanks(main) {
   // The eight buttons as on the pedal: 1-4 on top, A-D underneath
   const btnSec = section("Button_Settings");
   const pedal = h("div", { class: "pedal-grid" }, buttonIds.map((id) => {
-    const r = rowOf("Button_Settings", { Bank_Number: state.bank, Button_Identifier: id }, false);
-    const has = (name) => { const x = rowOf(name, { Bank_Number: state.bank, Button_Identifier: id }, false); return Boolean(x && firstType(x.sec, x.row)); };
+    const r = rowOf("Button_Settings", { Bank_Number: state.bank, Button_Identifier: id });
+    const has = (name) => { const x = rowOf(name, { Bank_Number: state.bank, Button_Identifier: id }); return Boolean(x && firstType(x.sec, x.row)); };
     const more = [has("LongPress_Settings") ? "held" : "", has("DoublePress_Settings") ? "twice" : ""].filter(Boolean);
     return h("button", {
       class: `pedal-button kind-${kindOf(firstType(btnSec, r && r.row))}${id === state.button ? " active" : ""}`,
@@ -1014,7 +989,7 @@ function renderBanks(main) {
   // The editor in three parts read top to bottom (#208): what a press does,
   // once or twice; what a hold does; and how the button shows on the pedal
   const fieldOf = Object.fromEntries(buttonFields.map((f) => [f.col, f]));
-  const own = rowOf("Button_Settings", { Bank_Number: state.bank, Button_Identifier: state.button });
+  const own = rowLater("Button_Settings", { Bank_Number: state.bank, Button_Identifier: state.button });
   const ownField = (name) => {
     const f = fieldOf[name];
     const ctl = fieldControl(f, () => cell(own.sec, own.row, f.col), (v) => { setCell(own.sec, own.row, f.col, v); if (f.col === "Label") { $(".pedal-button.active .label").textContent = v || " "; $(".editor-label").textContent = v; } });
@@ -1024,7 +999,7 @@ function renderBanks(main) {
   const part = (title, hint, ...body) => h("section", { class: "part" }, h("h4", {}, title), hint ? h("p", { class: "hint" }, hint) : null, ...body);
 
   const twice = state.press === "Double";
-  const pressed = (twice ? rowLater : rowOf)(twice ? "DoublePress_Settings" : "Button_Settings", { Bank_Number: state.bank, Button_Identifier: state.button });
+  const pressed = twice ? rowLater("DoublePress_Settings", { Bank_Number: state.bank, Button_Identifier: state.button }) : own;
   const onceTwice = h("div", { class: "subtabs", "aria-label": "Pressed once or twice" }, [["Short", "Once"], ["Double", "Twice"]].map(([id, label]) => h("button", {
     class: state.press === id ? "active" : "", "aria-pressed": state.press === id ? "true" : "false", onclick: () => { state.press = id; render(); },
   }, label)));
@@ -1049,14 +1024,14 @@ function renderBanks(main) {
       h("div", { class: "fields" }, ownField("Label"), ownField("On_Label"), ownField("On_Label_Source"), longLabel, ownField("Light_Mode"), ownField("Group")),
       h("div", { class: "fields" }, ownField("Tempo_Flash"), ownField("Reload_When_Lit"), ownField("Reset_On_Bank"))));
 
-  const enter = rowOf("BankEnter_Settings", { Bank_Number: state.bank });
+  const enter = rowLater("BankEnter_Settings", { Bank_Number: state.bank });
   const enterCard = h("details", { class: "card" }, h("summary", {}, "On entering this bank"),
     h("p", { class: "hint" }, "Sent every time the bank is entered; after a Leave, on leaving it. ",
       h("button", { onclick: copyEnterToBanks, title: "This list made the same in a range of banks" }, "Copy to banks…")),
     commandList(`Enter ${state.bank}`, enter.sec, enter.row, enterCommandTypes, { button: false }));
 
   const expCard = h("details", { class: "card" }, h("summary", {}, "Expression pedals in this bank"));
-  const exp = rowOf("BankExpression_Settings", { Bank_Number: state.bank }, false);
+  const exp = rowOf("BankExpression_Settings", { Bank_Number: state.bank });
   if (exp) {
     expCard.append(h("p", { class: "hint" }, "Empty: as set in the Expression tab. CC: a number, Off, Speed, Tempo, Wheel or Arrows. With Tempo, Min and Max are BPM."),
       h("div", { class: "fields" }, state.schema.sectionColumns.BankExpression_Settings.map((f) =>
@@ -1096,7 +1071,7 @@ function renderGlobal(main) {
 
 // The list the pedal sends once at power on (firmware 1.47)
 function powerOnCard() {
-  const r = rowOf("PowerOn_Settings", { List: "Power_On" });
+  const r = rowLater("PowerOn_Settings", { List: "Power_On" });
   return h("section", { class: "card" },
     h("h3", {}, "Power on list"),
     h("p", { class: "hint" }, "Sent once when the pedal starts, after the wait set in Power, followed by what Send again at power on asks for: a patch to load, a tuner to turn off, the gear set up before the first song. Bank commands are skipped, and a Wait holds back only the rest of this list. Not in safe mode. Needs firmware 1.47."),
@@ -1105,7 +1080,7 @@ function powerOnCard() {
 
 // The output each channel goes to; only the channels not on both are rows
 function channelPortsCard() {
-  const sec = section("Channel_Ports") || (state.config.Channel_Ports = { columns: [...state.schema.channelPortColumns], rows: [] });
+  const sec = sectionLater(state.config, "Channel_Ports", state.schema.channelPortColumns);
   const rowFor = (ch) => sec.rows.find((row) => int(cell(sec, row, "Channel")) === ch);
   const set = (ch, v) => {
     const row = rowFor(ch);
@@ -1511,7 +1486,7 @@ async function checkSweepView(box, index, n) {
 function renderBankSwitch(main) {
   main.append(h("p", { class: "hint" }, "Page and Page+MIDI step through banks as pages in bank or setlist order. Bank+MIDI, Page+MIDI and MIDI only run these switch commands. All modes ignore Bank commands in these lists. With MIDI only, a label on the short press puts the switch on the screen, five cells to a row, and Momentary when held sends the short list as the switch goes down and lets it go on release: a toggle held goes back as it was (firmware 1.42; not with a long press list)."));
   for (const [sw, press] of [["Down", "Short"], ["Down", "Long"], ["Up", "Short"], ["Up", "Long"]]) {
-    const r = rowOf("BankSwitch_Settings", { Switch: sw, Press: press });
+    const r = rowLater("BankSwitch_Settings", { Switch: sw, Press: press });
     const label = press === "Short"
       ? h("div", { class: "fields" }, labelled("Label", fieldControl({ kind: "text", max: 4, display: true },
         () => cell(r.sec, r.row, "Label"), (v) => setCell(r.sec, r.row, "Label", v))),
@@ -1524,28 +1499,17 @@ function renderBankSwitch(main) {
 }
 
 // --- Simple tables ---------------------------------------------------------------
-function table(sec, keyCol, keyLabel, fields) {
+function table(sec, rows, keyCol, keyLabel, fields) {
   return h("table", { class: "grid" },
     h("thead", {}, h("tr", {}, h("th", {}, keyLabel), fields.map((f) => h("th", {}, f.label)))),
-    h("tbody", {}, sec.rows.map((row) => h("tr", {}, h("td", { class: "key" }, cell(sec, row, keyCol)),
+    h("tbody", {}, rows.map((row) => h("tr", {}, h("td", { class: "key" }, cell(sec, row, keyCol)),
       fields.map((f) => h("td", {}, named(fieldControl(f, () => cell(sec, row, f.col), (v) => setCell(sec, row, f.col, v)), `${f.label}, ${keyLabel} ${cell(sec, row, keyCol)}`)))))));
 }
 
-function ensureRows(name, keyCol, count, extra = {}) {
-  let sec = section(name);
-  if (!sec) sec = state.config[name] = { columns: [keyCol, ...Object.keys(extra)], rows: [] };
-  for (let i = sec.rows.length; i < count; i++) {
-    const row = sec.columns.map(() => "");
-    row[col(sec, keyCol)] = String(i + (keyCol === "Position" ? 1 : 0));
-    sec.rows.push(row);
-  }
-  return sec;
-}
-
 function renderSysex(main) {
-  const sec = ensureRows("SysEx_Strings", "Index", 16, { Bytes: "" });
+  const { sec, rows } = rowsLater(state.config, "SysEx_Strings", "Index", 16, ["Bytes"]);
   main.append(h("div", { class: "sysex" }, h("p", { class: "hint" }, "Up to 23 bytes each, in hex without F0 and F7, for example 41 10 42 12. VV is where a value goes, and CS, last, a Roland checksum. A SysEx command sends one by its number."),
-    table(sec, "Index", "#", state.schema.sectionColumns.SysEx_Strings)));
+    table(sec, rows, "Index", "#", state.schema.sectionColumns.SysEx_Strings)));
 }
 
 // The setlists of the Setlist section, {1..4: {name, banks}}: banks by
@@ -1593,7 +1557,7 @@ function renderSetlist(main) {
   const off = h("p", { class: "hint" }, "Off: Bank Up and Bank Down go through every bank by its number, whatever is in the setlists.");
   off.hidden = follow.checked;
   follow.addEventListener("change", () => {
-    const r = rowOf("Global_Settings", { Label: "Setlist_Mode" });
+    const r = rowLater("Global_Settings", { Label: "Setlist_Mode" });
     setCell(r.sec, r.row, "Value", follow.checked ? "Y" : "N");
     off.hidden = follow.checked;
   });
@@ -1702,7 +1666,7 @@ function dragSong(grip, from, trs, last, drop) {
 }
 
 function renderCombos(main) {
-  const sec = section("Combo_Settings") || (state.config.Combo_Settings = { columns: [...state.schema.comboColumns], rows: [] });
+  const sec = sectionLater(state.config, "Combo_Settings", state.schema.comboColumns);
   const fields = state.schema.sectionColumns.Combo_Settings;
   main.append(h("p", { class: "hint" }, "Two switches pressed together run another button's list. Switches: two of 1-4, A-D, e.g. 3+4. In bank: a number or All."),
     sec.rows.length ? h("div", { class: "table-scroll" }, h("table", { class: "grid" },
@@ -1719,7 +1683,7 @@ function renderCombos(main) {
 // One card per entry: what it matches, then what it becomes. The fields shown
 // follow the types, so a change of type draws the card again.
 function renderMidiMap(main) {
-  const sec = section("MidiMap_Settings") || (state.config.MidiMap_Settings = { columns: [...state.schema.midiMapColumns], rows: [] });
+  const sec = sectionLater(state.config, "MidiMap_Settings", state.schema.midiMapColumns);
   const fields = state.schema.sectionColumns.MidiMap_Settings;
   const shown = (f, row) => !f.when || Object.entries(f.when).every(([c, vals]) => vals.includes(cell(sec, row, c)));
   const control = (f, row) => {
@@ -1751,7 +1715,7 @@ function renderMidiMap(main) {
 
 // Every program 0-127 with a box for its name; only the named ones are rows
 function renderPresetNames(main) {
-  const sec = section("Preset_Names") || (state.config.Preset_Names = { columns: [...state.schema.presetNameColumns], rows: [] });
+  const sec = sectionLater(state.config, "Preset_Names", state.schema.presetNameColumns);
   const rowFor = (p) => sec.rows.find((row) => int(cell(sec, row, "Program")) === p);
   const set = (p, v) => {
     const row = rowFor(p);
@@ -2480,6 +2444,7 @@ async function writeToPedal(preset) {
     if (notKept) warning = (warning ? warning + "; and " : "") + `what the slot held could not be kept (${notKept})`;
     toast(warning ? `Written to slot ${slot + 1}, but ${warning}` : `Written to slot ${slot + 1}; the pedal restarts`, warning ? "error" : undefined);
   } catch (e) {
+    if (erased) { state.onPedal = null; recount(); }
     toast(erased ? `Writing failed: ${e.message}. The slot is incomplete: write it again.` : `Writing failed: ${e.message}. Nothing was changed.`, "error");
   } finally {
     setBusy(null);
@@ -2700,7 +2665,7 @@ function setlistPlace(bank, last) {
 }
 
 function bankTitle(b) {
-  const r = rowOf("Bank_Naming", { Bank_Number: b }, false);
+  const r = rowOf("Bank_Naming", { Bank_Number: b });
   const info = r ? cell(r.sec, r.row, "Bank_Info_Small").trim() : "";
   return [bankName(b) || `Bank ${b}`, info].filter(Boolean).join(", ");
 }
@@ -2764,7 +2729,7 @@ function renderStage(main) {
         if (key !== shown) {
           shown = key;
           name.textContent = s.bankName || `Bank ${s.bank}`;
-          const r = ours && rowOf("Bank_Naming", { Bank_Number: s.bank }, false);
+          const r = ours && rowOf("Bank_Naming", { Bank_Number: s.bank });
           info.textContent = r ? cell(r.sec, r.row, "Bank_Info_Small").trim() : "";
           note.textContent = ours ? bankNote(s.bank) : "";
           preview.textContent = s.preview !== null ? `▲▼ ${ours ? bankTitle(s.preview) : `Bank ${s.preview}`}` : "";

@@ -191,19 +191,47 @@ def line(entry: Entry, previous=None, port_width: int = 22) -> str:
 
 
 class Monitor:
-    """Every MIDI input the computer has, stamping what arrives until close()."""
+    """Every MIDI input the computer has, stamping what arrives until close().
+
+    Without names it listens to them all, and refresh() follows the ones that
+    come and go: a pedal that restarts is a new port of the same name, and the
+    one open before hears nothing more.
+    """
 
     def __init__(self, names=None, clock=time.monotonic):
         self.clock = clock
         self.start = clock()
         self.queue = collections.deque()
         self.ports = []
-        for name in mido.get_input_names() if names is None else names:
+        self.all = names is None
+        self.known = set()      # the inputs there were, opened or not
+        self._open(mido.get_input_names() if names is None else names)
+
+    def _open(self, names):
+        for name in names:
+            self.known.add(name)
             try:
                 self.ports.append(mido.open_input(name, callback=self._taker(name)))
             except Exception:
                 # Held by another program on systems that do not share ports
                 continue
+
+    def refresh(self) -> bool:
+        """Close the inputs that are gone and open the new ones. True when
+        there were any."""
+        if not self.all:
+            return False
+        try:
+            now = mido.get_input_names()
+        except Exception:
+            return False        # the system is not saying: ask again later
+        gone, new = self.known - set(now), [n for n in now if n not in self.known]
+        for p in [p for p in self.ports if p.name in gone]:
+            self.ports.remove(p)
+            close_input(p)
+        self.known -= gone
+        self._open(new)
+        return bool(gone or new)
 
     def _taker(self, name):
         def take(msg):

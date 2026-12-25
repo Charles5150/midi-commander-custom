@@ -190,6 +190,41 @@ class GuiTest(unittest.TestCase):
         self.assertIn("TRS", w["verdict"].cget("text"))
         self.assertEqual(w["min"].get(), "217")         # left as it was
 
+    def test_the_monitor_follows_the_inputs(self):
+        import time
+        from unittest import mock
+        import gui_configurator as g
+        app = self.app
+        there = ["Keys", "Pedal"]
+
+        def open_input(name, callback=None):
+            port = mock.Mock(spec=["close", "closed"])
+            port.name = name
+            return port
+
+        def wait(text):
+            end = time.monotonic() + 5
+            while app.lbl_monitor.cget("text") != text and time.monotonic() < end:
+                app.update()
+                time.sleep(0.01)
+            self.assertEqual(app.lbl_monitor.cget("text"), text)
+        with mock.patch.object(g.midi_monitor.mido, "get_input_names", lambda: list(there)), \
+                mock.patch.object(g.midi_monitor.mido, "open_input", open_input):
+            app._monitor_toggle()
+            wait("listening to 2 inputs")
+            app.monitor_port.set("Pedal")
+            app._monitor_filter_changed()
+            there.remove("Pedal")
+            wait("listening to 1 input")
+            self.assertEqual(app.monitor_port.get(), "Pedal")
+            self.assertIn("Pedal", app.monitor_port.cget("values"))
+            there += ["Pedal", "Pads"]
+            wait("listening to 3 inputs")
+            self.assertEqual(app.monitor_port.cget("values"), [g.MONITOR_ALL_PORTS, "Keys", "Pedal", "Pads"])
+            app._monitor_toggle()
+        app.monitor_port.set(g.MONITOR_ALL_PORTS)
+        app._monitor_filter_changed()
+
     def test_the_self_test(self):
         # The live poll's rounds, against a make believe pedal on 1.40
         import types
@@ -414,6 +449,53 @@ class GuiTest(unittest.TestCase):
         app.load_csv(CSVS[0])               # back as it was, for the other tests
         self.assertFalse(app.undo.can_undo)
 
+    def test_looking_at_a_button_changes_nothing(self):
+        # A CC with an Off of 128, which shows as empty, and PCs with no Force
+        app = self.app
+        app.load_csv(next(c for c in CSVS if c.endswith("HX_Stomp.csv")))
+        app.update()
+        text = app._config_text()
+        rows = app.df_buttons
+        self.assertTrue((rows["A_OffValue_(CC)"].map(str) == "128").any())
+        for bank in ("0", "1"):
+            app.bank_selector.set(bank)
+            app.on_bank_change(bank)
+            app.enter_bank_selector.set(bank)
+            app._on_enter_bank_change(bank)
+            for button in "1234ABCD":
+                app.button_widgets[button].invoke()
+                app._note_change()
+        self.assertEqual(app._config_text(), text)
+        self.assertFalse(app.undo.can_undo)
+        self.assertEqual(app.lbl_state.cget("text"), "")
+
+        # What is undone can still be redone after looking at another button
+        large = app.bank_widgets[0][0]
+        large.delete(0, "end")
+        large.insert(0, "REDO")
+        app._note_change()
+        app.undo_change()
+        app.button_widgets["1"].invoke()
+        app.button_widgets["2"].invoke()
+        app.redo_change()
+        self.assertEqual(app.bank_widgets[0][0].get(), "REDO")
+
+        # And a value typed over and typed back is as it was written
+        row = next(i for i in rows.index if str(rows.at[i, "A_OffValue_(CC)"]) == "128")
+        app.load_csv(next(c for c in CSVS if c.endswith("HX_Stomp.csv")))
+        bank, button = (str(app.df_buttons.at[row, c]).strip() for c in ("Bank_Number", "Button_Identifier"))
+        app.bank_selector.set(bank)
+        app.on_bank_change(bank)
+        app.button_widgets[button].invoke()
+        off = app.slot_editors[0].widgets["off"]
+        off.insert(0, "5")
+        app._note_change()
+        self.assertEqual(app.df_buttons.at[row, "A_OffValue_(CC)"], "5")
+        off.delete(0, "end")
+        app._note_change()
+        self.assertEqual(app._config_text(), text)
+        app.load_csv(CSVS[0])
+
     def test_changes_not_on_the_pedal(self):
         # #207: after a slot is read or written, the header counts what is not on it
         from types import SimpleNamespace
@@ -458,6 +540,56 @@ class GuiTest(unittest.TestCase):
         self.assertEqual(app.lbl_pedal.winfo_manager(), "")
         app.slot_selector.set("Active")
         app.load_csv(CSVS[0])               # back as it was, for the other tests
+
+    def test_what_the_pedal_holds_is_forgotten_once_erased(self):
+        from types import SimpleNamespace
+        from unittest import mock
+        import gui_configurator as g
+        app = self.app
+        erased = "Erasing Flash Settings\nErase Complete\n"
+
+        def tool(code, said):
+            return mock.patch.object(app, "_run_tool", return_value=SimpleNamespace(
+                returncode=code, stdout=said, stderr=""))
+
+        def flash(code, said):
+            app.load_csv(CSVS[0])
+            app._pedal_holds("Active")
+            with tool(code, said), mock.patch.object(app, "_changes_on_pedal", return_value=""), \
+                    mock.patch.object(g.messagebox, "askyesno", return_value=True), \
+                    mock.patch.object(g, "HERE", self.folder), \
+                    mock.patch.object(g.messagebox, "showerror") as error:
+                app.flash_device()
+            error.assert_called_once()
+
+        def restore(code, said):
+            app._pedal_holds("Active")
+            with tool(code, said), mock.patch.object(g.messagebox, "askyesno", return_value=True), \
+                    mock.patch.object(g.filedialog, "askdirectory", return_value=self.folder), \
+                    mock.patch.object(g.messagebox, "showerror"), \
+                    mock.patch.object(g.messagebox, "showwarning") as warning, \
+                    mock.patch.object(g.messagebox, "showinfo") as info:
+                app.restore_slots()
+            return warning, info
+
+        with tempfile.TemporaryDirectory() as self.folder:
+            open(os.path.join(self.folder, "slot1.csv"), "w").close()
+            flash(1, "No matching MIDI device found: none\n")
+            self.assertIsNotNone(app.on_pedal)          # nothing was touched
+            flash(3, erased + "Device stopped responding: none\n")
+            self.assertIsNone(app.on_pedal)
+            self.assertIsNone(app.not_on_pedal)
+
+            restore(1, "No matching MIDI device found: none\n")
+            self.assertIsNotNone(app.on_pedal)
+            _, info = restore(0, erased + "Restored 1 configuration(s)\n")
+            self.assertIsNone(app.on_pedal)
+            self.assertEqual(info.call_args.args[1], "Restored 1 configuration(s)")
+            # What an older firmware left out is said, and once
+            old = "  WARNING: double press needs firmware 0.26 or later; writing everything else\n"
+            warning, info = restore(0, old + erased + old + erased + "Restored 2 configuration(s)\n")
+            info.assert_not_called()
+            self.assertEqual(warning.call_args.args[1].count("needs firmware 0.26"), 1)
 
     def test_a_pedal_in_zones(self):
         app = self.app
@@ -545,6 +677,19 @@ class GuiTest(unittest.TestCase):
         editor._remode("Timer", "Reset")
         self.assertNotIn("timermin", editor.widgets)
         app.load_csv(CSVS[0])               # back as it was, for the other tests
+
+    def test_the_power_on_list_follows_a_moved_bank(self):
+        app = self.app
+        app.load_csv(CSVS[0])
+        for column, value in (("A_CommandType", "Macro"), ("A_Number_(PC/CC/Note)", "1"),
+                              ("A_OnValue_(CC/PB)", "12"), ("A_KeyMode_(Key)", "Short")):
+            app.df_power_on.at[0, column] = value
+        app._fill_power_on()
+        app.move_bank(12, 3)
+        self.assertEqual(str(app.df_power_on.at[0, "A_OnValue_(CC/PB)"]), "3")
+        # Its editors show it too, and do not write the old bank back
+        app._collect()
+        self.assertEqual(str(app.df_power_on.at[0, "A_OnValue_(CC/PB)"]), "3")
 
     def test_a_power_on_list(self):
         app = self.app
@@ -819,6 +964,27 @@ class GuiTest(unittest.TestCase):
         app.apply_button_changes(silent=True)
         self.assertNotEqual(str(app.df_buttons.at[row, "A_Off"]), "Y")
         app.load_csv(CSVS[0])               # back as it was, for the other tests
+
+    def test_command_turned_off_where_a_file_has_none(self):
+        # At power on, on the bank switches and on entering a bank, in a file with no column for it
+        from unittest import mock
+        import gui_configurator as g
+        app = self.app
+        off = "A_Off"
+        for frame, editors in (("df_power_on", "power_on_editors"), ("df_bank_switch", "bank_switch_editors"),
+                               ("df_enter", "enter_editors")):
+            with self.subTest(frame):
+                app.load_csv(CSVS[0])
+                app.update()
+                self.assertNotIn("Y", list(getattr(app, frame)[off]))
+                getattr(app, editors)[0].on_box.toggle()
+                with tempfile.TemporaryDirectory() as folder, mock.patch.object(g.messagebox, "showinfo"), \
+                        mock.patch.object(g.messagebox, "showerror") as error:
+                    path = os.path.join(folder, "off.csv")
+                    self.assertTrue(app.save_csv(path), error.call_args)
+                    app.load_csv(path)
+                    self.assertIn("Y", list(getattr(app, frame)[off]))
+        app.load_csv(CSVS[0])
 
     def test_several_setlists(self):
         from lib.configPacker import setlists

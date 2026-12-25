@@ -28,8 +28,8 @@ from lib.bankClipboard import _bank, _button, _replace
 from lib.bankReorder import _put, remap_commands
 from lib.configCsv import PAD
 from lib.configPacker import (
-    BANK_ENTER_SECTION, BANK_EXPRESSION_SECTION, COMBO_COLUMNS, COMBO_SECTION, DOUBLE_PRESS_SECTION,
-    EXPRESSION_SECTION, LONG_PRESS_SECTION, PRESET_NAME_COLUMNS, PRESET_NAMES_SECTION, SYSEX_SECTION,
+    BANK_ENTER_SECTION, BANK_EXPRESSION_SECTION, BANK_SWITCH_SECTION, COMBO_COLUMNS, COMBO_SECTION,
+    DOUBLE_PRESS_SECTION, EXPRESSION_SECTION, LONG_PRESS_SECTION, POWER_ON_SECTION, PRESET_NAME_COLUMNS, PRESET_NAMES_SECTION, SYSEX_SECTION,
     pack_config, pack_flash_image,
 )
 from lib.flashLayout import COMBO_COUNT, NUM_BANKS, SYSEX_STRING_COUNT
@@ -46,6 +46,8 @@ BANK_SECTIONS = [NAMING, BUTTONS, LONG_PRESS_SECTION, DOUBLE_PRESS_SECTION, BANK
                  BANK_EXPRESSION_SECTION]
 # The ones holding command lists
 COMMAND_SECTIONS = [BUTTONS, LONG_PRESS_SECTION, DOUBLE_PRESS_SECTION, BANK_ENTER_SECTION]
+# The command lists no bank owns, which a song must leave working
+SHARED_SECTIONS = [BANK_SWITCH_SECTION, POWER_ON_SECTION]
 SONG_SECTIONS = BANK_SECTIONS + [COMBO_SECTION, SYSEX_SECTION, PRESET_NAMES_SECTION]
 MARK = "# Song"
 NUM = "Number_(PC/CC/Note)"
@@ -272,7 +274,7 @@ def _used_strings(sections, skip_bank):
     """(used, only there): the SysEx strings the configuration uses but in
     skip_bank, and those only skip_bank uses."""
     used, there = set(), set()
-    for name in COMMAND_SECTIONS + ["BankSwitch_Settings"]:
+    for name in COMMAND_SECTIONS + SHARED_SECTIONS:
         df = sections.get(name)
         if df is None:
             continue
@@ -338,7 +340,7 @@ def _unused_bank(sections, bank) -> bool:
 def _named_banks(sections) -> set:
     """The banks the configuration names by number anywhere."""
     named = set()
-    for name in COMMAND_SECTIONS + ["BankSwitch_Settings"]:
+    for name in COMMAND_SECTIONS + SHARED_SECTIONS:
         df = sections.get(name)
         if df is None:
             continue
