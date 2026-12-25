@@ -101,7 +101,7 @@ La pantalla de la pedalera, sus LEDs y sus diez interruptores, como están en la
 - Una línea bajo la pantalla dice el banco, el slot en marcha, y **asleep** o **safe mode** cuando la pedalera lo está.
 - **Hardware self-test** prueba los interruptores, los LEDs y los jacks de expresión antes de un concierto, sin enviar nada: mira [El autotest del hardware](03-the-configurator.md#el-autotest-del-hardware). Firmware 1.40 o posterior.
 - **Expression pedals** tiene un deslizador por pedal, del talón a la punta: al moverlo, el pedal se queda ahí, por encima de lo que haya en su jack, hasta pulsar **Let go**. Firmware 0.70 o posterior.
-- **What the pedal sends** lista lo que llega de la pedalera por USB. **clock** muestra también el clock MIDI, y **Clear** vacía la lista.
+- **What the pedal sends** lista lo que llega de la pedalera por USB, también MMC y SysEx, pero no sus respuestas a la propia página. **clock** muestra también el clock MIDI, y **Clear** vacía la lista.
 
 <img src="../../images/web_live.png" width="600" alt="Live pedal con la pedalera simulada, los pedales de expresión y lo que envía">
 
