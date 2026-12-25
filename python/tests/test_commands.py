@@ -15,6 +15,7 @@ import lib.binaryUnpacker as unpacker  # noqa: E402
 import lib.cmdBinaryPacker as cbp  # noqa: E402
 from lib.configCsv import read_config_csv  # noqa: E402
 import lib.configPacker as packer  # noqa: E402
+from lib.configSchema import KEY_NAMES  # noqa: E402
 import lib.flashLayout as layout  # noqa: E402
 
 
@@ -123,6 +124,29 @@ class PcIncTest(unittest.TestCase):
             return r["Label"], r["A_CommandType"], r["A_KeyMode_(Key)"]
         self.assertEqual(btn("C"), ("PREV", "PCInc", "Down"))
         self.assertEqual(btn("D"), ("NEXT", "PCInc", "Up"))
+
+class KeyTest(unittest.TestCase):
+    def read_back(self, **fields):
+        packed = cbp.pack_row({f"A_{f}": v for f, v in fields.items()})
+        cmd = unpacker.unpack_command(bytes(packed[:4]))
+        self.assertEqual(cbp.pack_row({f"A_{f}": v for f, v in cmd.items()}), packed)
+        return cmd["OnValue_(CC/PB)"]
+
+    def test_modifiers_with_no_key(self):
+        # Shift held down, for a click or the key of another command: it came
+        # back from the pedal as Shift+0, and was written so the next time
+        for mode in ("Normal", "Down", "Up"):
+            self.assertEqual(self.read_back(**{"CommandType": "Key", "Number_(PC/CC/Note)": "2",
+                                               "KeyMode_(Key)": mode}), "")
+
+    def test_every_key_reads_back(self):
+        for key in KEY_NAMES:
+            self.assertEqual(self.read_back(**{"CommandType": "Key", "OnValue_(CC/PB)": key}), key)
+
+    def test_media_with_no_key(self):
+        self.assertEqual(self.read_back(CommandType="Media"), "")
+        self.assertEqual(self.read_back(**{"CommandType": "Media", "OnValue_(CC/PB)": "mute"}), "mute")
+
 
 class WaitTest(unittest.TestCase):
     """Wait command: a pause before the rest of the button's commands."""

@@ -33,6 +33,14 @@ def set_global(sections, label, value):
 
 
 class CheatSheetTest(unittest.TestCase):
+    def test_a_modifier_on_its_own(self):
+        sections = template("HX_Stomp")
+        df = sections["Button_Settings"] = sections["Button_Settings"].astype(object)
+        for field, value in {"CommandType": "Key", "Number_(PC/CC/Note)": "3", "OnValue_(CC/PB)": "",
+                             "KeyMode_(Key)": "Down"}.items():
+            df.loc[df.index[0], f"A_{field}"] = value
+        self.assertIn("Key Ctrl+Shift down", cheat_sheet(sections))
+
     def every_configuration_makes_one(self, paths):
         for path in paths:
             with self.subTest(os.path.basename(path)):

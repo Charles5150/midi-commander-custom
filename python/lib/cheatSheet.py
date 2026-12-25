@@ -93,7 +93,7 @@ class _Sheet:
             return f"Bank {mode}"
         if kind == "Key":
             bits = int(number) if number.isdigit() else 0
-            keys = [n for n, b in MODIFIERS if bits & b] + [on]
+            keys = [n for n, b in MODIFIERS if bits & b] + ([on] if on else [])
             held = " (held)" if _yes(cmd.get("Toggle_(CC/PB/Note)")) else ""
             return f"Key {'+'.join(keys)}" + ("" if mode in ("", "Normal") else f" {mode.lower()}") + held
         if kind == "Media":
