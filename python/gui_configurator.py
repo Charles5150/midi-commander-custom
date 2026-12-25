@@ -36,7 +36,7 @@ from lib.cmdBinaryPacker import (  # noqa: E402
 )
 from lib.cheatSheet import cheat_sheet  # noqa: E402
 from lib.blankConfig import blank_sections  # noqa: E402
-from lib.configCsv import read_config_csv, write_config_csv  # noqa: E402
+from lib.configCsv import read_config_csv, read_whole_config, write_config_csv  # noqa: E402
 from lib.configDiff import config_sections, diff  # noqa: E402
 from lib.displayText import display_text  # noqa: E402
 from lib.flashLayout import GLOBAL_DEFAULTS, NUM_BANKS, BUTTON_IDS, PRESET_NAME_COUNT, PRESET_NAME_LEN  # noqa: E402
@@ -91,6 +91,7 @@ from lib.midiDevice import (  # noqa: E402
 )
 from lib import bankClipboard as bank_clipboard  # noqa: E402
 from lib import bankReorder as bank_reorder  # noqa: E402
+from lib import bankSelect as bank_select  # noqa: E402
 from lib import bulkEdit as bulk_edit  # noqa: E402
 from lib import deviceDictionary as device_dict  # noqa: E402
 from lib import midiLearn as midi_learn  # noqa: E402
@@ -391,6 +392,13 @@ def clean(val) -> str:
     return s
 
 
+def clean_name(val) -> str:
+    """A name's cell -> string, as written: clean() makes "2.0" the number 2,
+    and a name set to the right with spaces keeps them."""
+    text = clean(val)
+    return str(val).rstrip() if text else ""
+
+
 def to_int(val, default=0) -> int:
     try:
         return int(float(clean(val)))
@@ -449,8 +457,7 @@ class TextEntry(ctk.CTkEntry):
         vcmd = (master.register(lambda t: len(t) <= max_len), "%P")
         super().__init__(master, width=width, validate="key", validatecommand=vcmd)
         self.max_len, self.display = max_len, display
-        value = clean(value)
-        value = (display_text(value) if display else value)[:max_len]
+        value = (display_text(clean_name(value)) if display else clean(value))[:max_len]
         if value:
             self.insert(0, value)
         if display:
@@ -850,6 +857,10 @@ class SlotEditor:
             self.widgets["toggle"].configure(command=self._show_name)
         self._show_name()
 
+    def _show_bank_note(self, *_):
+        said = bank_select.note(self.values())
+        self.bank_note.configure(text=f"({said})" if said else "")
+
     # Small builders --------------------------------------------------------
     def _label(self, text):
         ctk.CTkLabel(self.params, text=text).pack(side="left", padx=(8, 2))
@@ -949,6 +960,13 @@ class SlotEditor:
             self._int("bank", "BankSel", "BankSelect_(PC)", 0, 16383, width=65)
             self._check("bank_msb", "Send bank MSB", "BankSelectHighByte_(PC)")
             self._check("force", "Force", "KeyMode_(Key)")
+            # What goes out of a bank above 127 with no MSB (#283)
+            self.bank_note = ctk.CTkLabel(self.params, text="", text_color=WARN)
+            self.bank_note.pack(side="left", padx=(8, 0))
+            self.widgets["bank"].bind("<KeyRelease>", self._show_bank_note, add="+")
+            for key in ("bank_msb", "force"):
+                self.widgets[key].configure(command=self._show_bank_note)
+            self._show_bank_note()
         elif cmd_type == "CC":
             self._channel()
             self._int("number", "CC#", "Number_(PC/CC/Note)", 0, 127)
@@ -1906,9 +1924,9 @@ class MidiCommanderGUI(ctk.CTk):
             if not path:
                 return
         try:
-            data = read_config_csv(path)
+            data = read_whole_config(path)
         except Exception as e:  # noqa: BLE001
-            messagebox.showerror("Error", f"Failed to load CSV: {e}")
+            messagebox.showerror("Error", f"Failed to load {os.path.basename(path)}: {e}")
             return
 
         self._load(data)
@@ -2177,13 +2195,13 @@ class MidiCommanderGUI(ctk.CTk):
         df = self.df_preset_names
         if df is None or "Program" not in df.columns:
             return {}
-        return {clean(r.get("Program")): clean(r.get("Name")) for _, r in df.iterrows() if clean(r.get("Name"))}
+        return {clean(r.get("Program")): clean_name(r.get("Name")) for _, r in df.iterrows() if clean(r.get("Name"))}
 
     def _bank_titles(self) -> dict:
         df = self.df_banks
         if df is None or "Bank_Number" not in df.columns:
             return {}
-        return {clean(r.get("Bank_Number")): (clean(r.get("Bank_Name_Large")), clean(r.get("Bank_Info_Small")))
+        return {clean(r.get("Bank_Number")): (clean_name(r.get("Bank_Name_Large")), clean_name(r.get("Bank_Info_Small")))
                 for _, r in df.iterrows()}
 
     # --- Header, tabs and menus --------------------------------------------------
@@ -2603,7 +2621,8 @@ class MidiCommanderGUI(ctk.CTk):
         numbered(kind.get())
         ctk.CTkLabel(
             win, font=FONT_SMALL, text_color=MUTED, justify="left", wraplength=440,
-            text="To move a device to another channel: Any type, its channel, and the new channel. An "
+            text="To move a device to another channel: Any type, its channel, and the new channel. Its "
+                 "output by channel moves too when nothing else uses either channel. An "
                  "empty channel in a command is channel 1. Undo takes it all back.",
         ).pack(padx=16, pady=(4, 0), anchor="w")
 
@@ -2617,7 +2636,7 @@ class MidiCommanderGUI(ctk.CTk):
 
         def replace():
             try:
-                done, changed = bulk_edit.replace_commands(
+                done, changed, outputs = bulk_edit.replace_everywhere(
                     sections, "Any" if kind.get() == "Any type" else kind.get(),
                     None if channel.get() == "Any channel" else int(channel.get()), opt(number.get()),
                     None if new_channel.get() == "Keep channel" else int(new_channel.get()), opt(new_number.get()))
@@ -2630,7 +2649,7 @@ class MidiCommanderGUI(ctk.CTk):
             win.destroy()
             self._apply_bulk(done)
             self.bulk_said = f"{changed} command{'s' if changed != 1 else ''} changed"
-            messagebox.showinfo("Replace Commands", self.bulk_said + ".")
+            messagebox.showinfo("Replace Commands", self.bulk_said + "." + (f"\n\n{outputs}." if outputs else ""))
 
         self._dialog_buttons(win, "Replace", replace)
         win.kind, win.channel, win.number, win.new_channel, win.new_number, win.ok = (
@@ -2671,11 +2690,11 @@ class MidiCommanderGUI(ctk.CTk):
             r = rows.get(str(b))
             row = {
                 "Bank_Number": str(b),
-                "Bank_Name_Large": clean(r["Bank_Name_Large"]) if r is not None else "",
-                "Bank_Info_Small": clean(r["Bank_Info_Small"]) if r is not None else "",
+                "Bank_Name_Large": clean_name(r["Bank_Name_Large"]) if r is not None else "",
+                "Bank_Info_Small": clean_name(r["Bank_Info_Small"]) if r is not None else "",
             }
             if notes:
-                row["Notes"] = clean(r["Notes"]) if r is not None else ""
+                row["Notes"] = clean_name(r["Notes"]) if r is not None else ""
             out.append(row)
         return pd.DataFrame(out)
 
@@ -2910,7 +2929,7 @@ class MidiCommanderGUI(ctk.CTk):
             if btn_id not in BUTTON_IDS:
                 continue
             pos = BUTTON_IDS.index(btn_id)
-            label = clean(row_data.get("Label"))
+            label = clean_name(row_data.get("Label"))
             b = PedalTile(self.button_matrix, btn_id, label, tile_summary(row_data), kind_of(row_data.get("A_CommandType")),
                           command=lambda rid=idx, bid=btn_id: self.load_button_commands(rid, bid))
             b.grid(row=pos // 4, column=pos % 4, padx=(0, 8), pady=(0, 8))
@@ -3179,7 +3198,7 @@ class MidiCommanderGUI(ctk.CTk):
         Rebuilding the Banks tab takes seconds, and a move changes values only.
         """
         def put(w, value):
-            value = clean(value)
+            value = clean_name(value) if isinstance(w, TextEntry) else clean(value)
             if isinstance(w, ctk.CTkOptionMenu):
                 values = w.cget("values")
                 w.set(value if value in values else values[0])
@@ -3202,7 +3221,7 @@ class MidiCommanderGUI(ctk.CTk):
                     value = "Default"
                 put(w, value)
         for idx, w in self.global_widgets.items():
-            if clean(self.df_global.at[idx, "Label"]) == "Global_Bank":
+            if clean(self.df_global.at[idx, "Label"]) in ("Global_Bank", "Clock_Off_Banks"):
                 put(w, self.df_global.at[idx, "Value"])
 
         # The bank names in the choices moved with the banks
@@ -3364,7 +3383,7 @@ class MidiCommanderGUI(ctk.CTk):
             ctk.CTkFrame(self.cmd_editor, height=1, fg_color=CARD_EDGE).pack(fill="x", padx=10, pady=(10, 8))
             ctk.CTkLabel(self.cmd_editor, text=title, font=BOLD).pack(anchor="w", padx=10, pady=(0, 6))
 
-        shown = clean(current.get("Label"))
+        shown = clean_name(current.get("Label"))
         heading = ctk.CTkFrame(self.cmd_editor, fg_color="transparent")
         heading.pack(anchor="w", padx=10, pady=(6, 4))
         self._editor_heading = heading
@@ -4593,7 +4612,7 @@ class MidiCommanderGUI(ctk.CTk):
         names = {}
         if self.df_banks is not None:
             for _, r in self.df_banks.iterrows():
-                names[clean(r.get("Bank_Number"))] = clean(r.get("Bank_Name_Large"))
+                names[clean(r.get("Bank_Number"))] = clean_name(r.get("Bank_Name_Large"))
         return [NO_COMMAND] + [f"{b} {names.get(str(b), '')}".strip() for b in range(NUM_BANKS)]
 
     def populate_setlist(self):
@@ -4910,7 +4929,7 @@ class MidiCommanderGUI(ctk.CTk):
         self.preset_name_widgets = {}
         names = {}
         if self.df_preset_names is not None:
-            names = {clean(r.get("Program")): clean(r.get("Name")) for _, r in self.df_preset_names.iterrows()}
+            names = {clean(r.get("Program")): clean_name(r.get("Name")) for _, r in self.df_preset_names.iterrows()}
         columns = 4
         rows = (PRESET_NAME_COUNT + columns - 1) // columns
         for p in range(PRESET_NAME_COUNT):
@@ -5522,6 +5541,9 @@ class MidiCommanderGUI(ctk.CTk):
             return
 
         changes = self._changes_on_pedal(tmp)
+        cut = bank_select.warning(read_config_csv(tmp))
+        if cut:
+            changes = "\n".join(cut).replace("\n- ", "\n\u2022 ") + "\n\n" + changes
         with open(tmp, encoding="utf-8") as f:
             sent = f.read()      # what goes to the pedal
         if self.current_csv_path:

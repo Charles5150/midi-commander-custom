@@ -220,7 +220,9 @@ class ObsBridge:
             self.set_scene_list(data.get("scenes", []))
             return self._scene_midi()
         if kind == "SceneNameChanged":
-            self.scenes = [data.get("sceneName") if s == data.get("oldSceneName") else s for s in self.scenes]
+            old, new = data.get("oldSceneName"), data.get("sceneName")
+            self.scenes = [new if s == old else s for s in self.scenes]
+            self.chosen = [new if s == old else s for s in self.chosen]
             if self.current == data.get("oldSceneName"):
                 self.current = data.get("sceneName")
                 return self._scene_midi() + self._show_scene()

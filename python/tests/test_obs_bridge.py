@@ -65,6 +65,13 @@ class BridgeTest(unittest.TestCase):
         midi = b.event("CurrentProgramSceneChanged", {"sceneName": "Cam"})
         self.assertEqual(lit(midi), {1: 0, 2: 127, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0})
 
+    def test_a_scene_chosen_by_name_is_renamed(self):
+        b, _ = self.connected(scenes=["BRB", "Cam"])
+        b.event("SceneNameChanged", {"oldSceneName": "Cam", "sceneName": "Camera"})
+        self.assertEqual(b.from_pedal([CH, 31, 127])[0], [("SetCurrentProgramScene", {"sceneName": "Camera"})])
+        midi = b.event("CurrentProgramSceneChanged", {"sceneName": "Camera"})
+        self.assertEqual(lit(midi)[2], 127)
+
     def test_obs_switching_scene_lights_its_button(self):
         b, _ = self.connected()
         midi = b.event("CurrentProgramSceneChanged", {"sceneName": "BRB"})
