@@ -30,7 +30,7 @@ The shortcuts are given as on macOS; on Windows and Linux Ctrl takes the place o
 
 **Edit**
 
-- **Undo** (Cmd+Z) takes back the last change, and **Redo** (Cmd+Shift+Z; Ctrl+Z and Ctrl+Y on Windows and Linux) puts it back: a field, a command, a pasted or moved bank, a loaded song. The configurator looks for changes every second or so, so what is typed in that time is one step. The bank, the button and the tab on show stay where they were. It goes back up to 100 changes; opening another file starts again, and saving does not, so undoing past a save brings **Unsaved changes** back.
+- **Undo** (Cmd+Z) takes back the last change, and **Redo** (Cmd+Shift+Z; Ctrl+Z and Ctrl+Y on Windows and Linux) puts it back: a field, a command, a pasted or moved bank, a loaded song. Opening a button or a tab to look at it is no change. The configurator looks for changes every second or so, so what is typed in that time is one step. The bank, the button and the tab on show stay where they were. It goes back up to 100 changes; opening another file starts again, and saving does not, so undoing past a save brings **Unsaved changes** back.
 - **Replace Commands…** changes every command of a type, channel and number to another, or moves a channel, everywhere in the configuration; see [Many banks at once](04-banks.md#many-banks-at-once).
 
 **Pedal**, and the header
