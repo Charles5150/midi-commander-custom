@@ -2380,6 +2380,13 @@ class MidiCommanderGUI(ctk.CTk):
             self.on_pedal = None
         self._recount(self._config_text())
 
+    def _pedal_erased(self, said):
+        """After a tool that writes slots failed, or wrote others' contents:
+        from the erase on, what the slot last read or written holds is not known."""
+        if "Erasing Flash Settings" in said:
+            self.on_pedal = None
+            self._recount(self._config_text())
+
     def _recount(self, text):
         """The changes on screen since the slot was read or written, in the header."""
         self._counted_text = text
@@ -5299,11 +5306,17 @@ class MidiCommanderGUI(ctk.CTk):
         except Exception as e:  # noqa: BLE001
             messagebox.showerror("Error", f"Failed to run restore script: {e}")
             return
+        self._pedal_erased(p.stdout)
         if p.returncode != 0:
             detail = (p.stdout + "\n" + p.stderr).strip()
             messagebox.showerror("Restore Error", detail[-1500:] or f"Exit code {p.returncode}")
             return
-        messagebox.showinfo("Restore Complete", p.stdout.strip().splitlines()[-1])
+        lines = [l.strip() for l in p.stdout.strip().splitlines()]
+        left_out = list(dict.fromkeys(l for l in lines if l.startswith("WARNING: ")))
+        if left_out:        # an older firmware than the backup's: not all of it went in
+            messagebox.showwarning("Restore Complete", "\n\n".join([lines[-1]] + left_out))
+        else:
+            messagebox.showinfo("Restore Complete", lines[-1])
 
     def previous_versions(self):
         """What the slots held before the last writes, as kept by each write:
@@ -5586,6 +5599,7 @@ class MidiCommanderGUI(ctk.CTk):
             )
             return
 
+        self._pedal_erased(p.stdout)
         with open(os.path.join(HERE, "flash_error.log"), "w", encoding="utf-8") as f:
             f.write(f"Output:\n{p.stdout}\n\nError:\n{p.stderr}")
 
