@@ -36,7 +36,7 @@ from lib.cmdBinaryPacker import (  # noqa: E402
 )
 from lib.cheatSheet import cheat_sheet  # noqa: E402
 from lib.blankConfig import blank_sections  # noqa: E402
-from lib.configCsv import read_config_csv, write_config_csv  # noqa: E402
+from lib.configCsv import read_config_csv, read_whole_config, write_config_csv  # noqa: E402
 from lib.configDiff import config_sections, diff  # noqa: E402
 from lib.displayText import display_text  # noqa: E402
 from lib.flashLayout import GLOBAL_DEFAULTS, NUM_BANKS, BUTTON_IDS, PRESET_NAME_COUNT, PRESET_NAME_LEN  # noqa: E402
@@ -1906,9 +1906,9 @@ class MidiCommanderGUI(ctk.CTk):
             if not path:
                 return
         try:
-            data = read_config_csv(path)
+            data = read_whole_config(path)
         except Exception as e:  # noqa: BLE001
-            messagebox.showerror("Error", f"Failed to load CSV: {e}")
+            messagebox.showerror("Error", f"Failed to load {os.path.basename(path)}: {e}")
             return
 
         self._load(data)
@@ -3202,7 +3202,7 @@ class MidiCommanderGUI(ctk.CTk):
                     value = "Default"
                 put(w, value)
         for idx, w in self.global_widgets.items():
-            if clean(self.df_global.at[idx, "Label"]) == "Global_Bank":
+            if clean(self.df_global.at[idx, "Label"]) in ("Global_Bank", "Clock_Off_Banks"):
                 put(w, self.df_global.at[idx, "Value"])
 
         # The bank names in the choices moved with the banks

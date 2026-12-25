@@ -624,11 +624,36 @@ class GuiTest(unittest.TestCase):
                               ("A_OnValue_(CC/PB)", "12"), ("A_KeyMode_(Key)", "Short")):
             app.df_power_on.at[0, column] = value
         app._fill_power_on()
+        off = app.df_global.index[app.df_global["Label"] == "Clock_Off_Banks"][0]
+        app.global_widgets[off].delete(0, "end")
+        app.global_widgets[off].insert(0, "12")
         app.move_bank(12, 3)
+        self.assertEqual(str(app.df_global.at[off, "Value"]), "3")
+        self.assertEqual(app.global_widgets[off].get(), "3")
         self.assertEqual(str(app.df_power_on.at[0, "A_OnValue_(CC/PB)"]), "3")
         # Its editors show it too, and do not write the old bank back
         app._collect()
         self.assertEqual(str(app.df_power_on.at[0, "A_OnValue_(CC/PB)"]), "3")
+
+    def test_a_file_that_is_no_configuration_is_refused(self):
+        from unittest import mock
+        import gui_configurator as g
+        from lib.songFile import save_song
+        app = self.app
+        app.load_csv(CSVS[1])
+        app.update()
+        text, name, path = app._config_text(), app.loaded_name, app.current_csv_path
+        with tempfile.TemporaryDirectory() as folder:
+            for file, content in (("other.csv", "Date,Amount\n1/1/2026,20\n"),
+                                  ("a.song.csv", save_song(read_config_csv(CSVS[0]), 12))):
+                with open(os.path.join(folder, file), "w", encoding="utf-8") as f:
+                    f.write(content)
+                with self.subTest(file), mock.patch.object(g, "messagebox") as box:
+                    app.load_csv(os.path.join(folder, file))
+                    self.assertIn("this is", box.showerror.call_args[0][1])
+                    # Or Save would write what is open over that file
+                    self.assertEqual((app._config_text(), app.loaded_name, app.current_csv_path), (text, name, path))
+        app.load_csv(CSVS[0])               # back as it was, for the other tests
 
     def test_a_power_on_list(self):
         app = self.app

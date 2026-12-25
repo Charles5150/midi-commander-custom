@@ -209,6 +209,23 @@ def test_what_names_the_channel_is_of_a_type_too(demo):
     assert cells(out, ("A", CH), ("B", CH)) == ["5", "5"]
 
 
+def test_a_listen_follows_the_cc_of_its_list(demo):
+    sections = with_list(
+        demo,
+        {"CommandType": "CC", CH: "7", NUM: "20", ON: "127"},
+        {"CommandType": "Listen", NUM: "20", ON: "1", MODE: "Steady"},
+        {"CommandType": "Listen", NUM: "20", ON: "2", MODE: "Slow"},
+        {"CommandType": "Listen", NUM: "30", ON: "1"})
+    out, n = replace_commands(sections, "CC", 7, 20, new_number=21)
+    assert n == 3
+    assert cells(out, *((s, NUM) for s in "ABCD")) == ["21", "21", "21", "30"]
+    pack_sections(out)
+    # On another channel, or with only the channel changed, it stays
+    assert replace_commands(sections, "CC", 8, 20, new_number=21)[1] == 0
+    out, n = replace_commands(sections, "CC", 7, 20, new_channel=3)
+    assert n == 1 and cells(out, ("B", NUM)) == ["20"]
+
+
 @pytest.mark.parametrize("args, message", [
     (("Any", None, None, 3, None), "say what to look for"),
     (("CC", 1, 7, None, None), "say what to change"),
