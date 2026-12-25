@@ -7,15 +7,20 @@ as the device names it ("HX Stomp: FS4"). Then the setlist in its order with
 each song's tempo, the expression pedals, the bank switches and the
 combinations.
 
+The banks' notes, those of the Stage view, are in the page too, hidden until
+its Bank notes box is ticked: with long lyrics they add pages (#284).
+
 The configuration is packed and read back first, as diff does, so the page
 shows what the pedal would hold. Plain HTML with its own style, light, for
 paper: Cheat_Sheet.py writes it to a file, the configurators open it in the
 browser, whose Print makes the PDF.
 """
 
+import re
 from html import escape
 
 import lib.deviceDictionary as devices
+from lib.cmdBinaryPacker import cell_text
 from lib.configDiff import command_text, config_sections
 from lib.configPacker import setlists
 from lib.configSchema import CMD_FIELDS, MODIFIERS, NO_COMMAND, SLOTS
@@ -46,10 +51,14 @@ h3 { font-size: 11pt; margin: 0 0 4px; }
 .sw p i { color: #555; font-style: normal; }
 .sw.empty { border-style: dashed; color: #aaa; }
 .note { font-size: 8.5pt; margin: 3px 0 0; }
+.pick { float: right; padding: 4px 12px; }
+.notes { display: none; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 9.5pt; margin: 0 0 5px; }
+.with-notes .notes { display: block; }
+body:not(.with-notes) .only-notes { display: none; }
 table { border-collapse: collapse; width: 100%; font-size: 9pt; }
 th, td { text-align: left; padding: 2px 6px; border-bottom: 1px solid #ddd; vertical-align: top; }
 th { font-weight: 600; }
-@media print { body { margin: 0; } .print { display: none; } }
+@media print { body { margin: 0; } .print, .pick { display: none; } }
 """
 
 
@@ -57,9 +66,26 @@ def _yes(text) -> bool:
     return str(text or "").upper().startswith("Y")
 
 
+def bank_notes(sections: dict) -> dict:
+    """{bank number: its note}, line breaks and all, from the Notes column that
+    only the CSV has: \\n for a line break and \\\\ for a backslash, as the
+    Stage view writes them."""
+    df = sections.get("Bank_Naming")
+    if df is None or "Notes" not in df.columns:
+        return {}
+    notes = {}
+    for _, row in df.iterrows():
+        text = "" if row["Notes"] != row["Notes"] else str(row["Notes"] or "")
+        text = re.sub(r"\\([n\\])", lambda m: "\n" if m[1] == "n" else "\\", text).rstrip().lstrip("\n")
+        if text:
+            notes[cell_text(row["Bank_Number"])] = text
+    return notes
+
+
 class _Sheet:
-    def __init__(self, sections: dict, chosen=None):
+    def __init__(self, sections: dict, chosen=None, notes=False):
         self.s = config_sections(sections)
+        self.notes, self.with_notes = bank_notes(sections), notes
         self.devices = devices.guess(devices.config_commands(sections), chosen)
         self.settings = {r["Label"]: r.get("Value", "") for r in self.s.get("Global_Settings", [])}
         self.names = {r["Bank_Number"]: (r.get("Bank_Name_Large", ""), r.get("Bank_Info_Small", ""))
@@ -185,8 +211,15 @@ class _Sheet:
 
     def bank(self, bank: str) -> str:
         name, info = self.names.get(bank, ("", ""))
-        out = [f'<section class="bank"><h3>Bank {bank} {escape(name)} <small>{escape(info)}</small></h3>',
-               '<div class="grid">']
+        note = self.notes.get(bank, "")
+        used = self.used(bank)
+        out = [f'<section class="bank{"" if used else " only-notes"}">'
+               f'<h3>Bank {bank} {escape(name)} <small>{escape(info)}</small></h3>']
+        if note:
+            out.append(f'<p class="notes">{escape(note)}</p>')
+        if not used:
+            return "\n".join(out + ["</section>"])
+        out.append('<div class="grid">')
         out += [self.switch(bank, b) for row in ROWS for b in row]
         out.append("</div>")
         for text in self.commands(self.enter.get(bank)):
@@ -292,18 +325,24 @@ class _Sheet:
         if self.devices:
             facts.append(", ".join(f"{d} on channel {ch}" for ch, d in sorted(self.devices.items())))
         banks = [str(b) for b in range(len(self.names))]
-        body = [f'<button class="print" onclick="print()">Print</button><h1>{escape(name)}</h1>',
+        pick, shown = "", ""
+        if self.notes:
+            checked, shown = (" checked", ' class="with-notes"') if self.with_notes else ("", "")
+            pick = (f'<label class="pick"><input type="checkbox" autocomplete="off"{checked} '
+                    """onchange="document.body.classList.toggle('with-notes', this.checked)"> Bank notes</label>""")
+        body = [f'<button class="print" onclick="print()">Print</button>{pick}<h1>{escape(name)}</h1>',
                 f'<p class="sub">{escape("; ".join(facts))}</p>',
                 self.setlist(), self.pedals(), self.others(), "<h2>Banks</h2>"]
-        body += [self.bank(b) for b in banks if self.used(b)]
+        body += [self.bank(b) for b in banks if self.used(b) or b in self.notes]
         return ("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">"
                 "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
-                f"<title>{escape(name)} cheat sheet</title><style>{STYLE}</style></head>\n<body>\n"
+                f"<title>{escape(name)} cheat sheet</title><style>{STYLE}</style></head>\n<body{shown}>\n"
                 + "\n".join(b for b in body if b) + "\n</body></html>\n")
 
 
-def cheat_sheet(sections: dict, chosen=None) -> str:
+def cheat_sheet(sections: dict, chosen=None, notes=False) -> str:
     """The page for a configuration's sections, as read_config_csv gives them;
     chosen: {channel: device} picked in a configurator, as guess takes it.
+    notes: the banks' notes shown from the start, not only once ticked in the page.
     Raises ValueError for one the pedal would not take."""
-    return _Sheet(sections, chosen).page()
+    return _Sheet(sections, chosen, notes).page()
