@@ -335,16 +335,20 @@ function buttonSays() {
   if (!state.tools || !state.config) return;
   const context = wordsContext();
   const empty = { Short: "Pressed, it does nothing yet.", Long: "Held, it does nothing yet: a list when held is optional.", Double: "Pressed twice, it does nothing yet: a list for two presses is optional." };
+  // A global button is the same button of another bank, whatever is written in it
+  const own = rowOf("Button_Settings", { Bank_Number: state.bank, Button_Identifier: state.button });
+  const shared = own && yes(cell(own.sec, own.row, "Global")) ? int(globalValue("Global_Bank")) : null;
+  const bank = shared ?? state.bank;
   document.querySelectorAll(".editor .says[data-press]").forEach((p) => {
     const press = p.dataset.press;
-    const r = rowOf(PRESS_SECTIONS[press], { Bank_Number: state.bank, Button_Identifier: state.button });
+    const r = rowOf(PRESS_SECTIONS[press], { Bank_Number: bank, Button_Identifier: state.button });
     let text = "";
     if (r) {
       try {
         text = state.tools.buttonWords(rowCells(r.sec, r.row), press, context);
       } catch (e) { /* a half-typed command says nothing yet */ }
     }
-    p.textContent = text || empty[press];
+    p.textContent = (bank === state.bank ? "" : `Global: it is button ${state.button} of bank ${bank}. `) + (text || empty[press]);
     p.classList.toggle("empty", !text);
   });
 }

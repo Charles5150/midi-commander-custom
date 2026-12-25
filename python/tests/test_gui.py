@@ -90,6 +90,20 @@ class GuiTest(unittest.TestCase):
         self.assertIn("while held, and 0 on release", app.says_label.cget("text"))
         self.assertEqual(g.kind_of("PC"), "pc")
 
+    def test_a_global_button_says_what_it_follows(self):
+        app = self.app
+        app.load_csv(CSVS[0])
+        app.tabview.set("Buttons")
+        app.bank_selector.set("13")
+        app.on_bank_change("13")
+        app.button_widgets["D"].invoke()
+        app.update()
+        self.assertEqual(app.says_label.cget("text"), "Global: it is button D of bank 30. Pressed, it taps the tempo.")
+        self.assertIn("bank 30. Held, it records a run of presses.", app.held_says_label.cget("text"))
+        app.button_global.deselect()
+        app._say_button()
+        self.assertEqual(app.says_label.cget("text"), "Pressed, it does nothing yet.")
+
     def test_the_editor_in_three_parts(self):
         # When pressed, When held, Light and label, one under the other (#208):
         # both lists on show, each with its sentence
