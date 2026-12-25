@@ -904,6 +904,27 @@ class GuiTest(unittest.TestCase):
         self.assertNotEqual(str(app.df_buttons.at[row, "A_Off"]), "Y")
         app.load_csv(CSVS[0])               # back as it was, for the other tests
 
+    def test_command_turned_off_where_a_file_has_none(self):
+        # At power on, on the bank switches and on entering a bank, in a file with no column for it
+        from unittest import mock
+        import gui_configurator as g
+        app = self.app
+        off = "A_Off"
+        for frame, editors in (("df_power_on", "power_on_editors"), ("df_bank_switch", "bank_switch_editors"),
+                               ("df_enter", "enter_editors")):
+            with self.subTest(frame):
+                app.load_csv(CSVS[0])
+                app.update()
+                self.assertNotIn("Y", list(getattr(app, frame)[off]))
+                getattr(app, editors)[0].on_box.toggle()
+                with tempfile.TemporaryDirectory() as folder, mock.patch.object(g.messagebox, "showinfo"), \
+                        mock.patch.object(g.messagebox, "showerror") as error:
+                    path = os.path.join(folder, "off.csv")
+                    self.assertTrue(app.save_csv(path), error.call_args)
+                    app.load_csv(path)
+                    self.assertIn("Y", list(getattr(app, frame)[off]))
+        app.load_csv(CSVS[0])
+
     def test_several_setlists(self):
         from lib.configPacker import setlists
         app = self.app
