@@ -777,6 +777,44 @@ class GuiTest(unittest.TestCase):
                                                     4: ("", [])})
         app.load_csv(CSVS[0])               # back as it was, for the other tests
 
+    def test_the_songs_of_a_setlist_moved(self):
+        app = self.app
+        app.load_csv(CSVS[0])
+        app._pick_setlist("Setlist 2")
+        app._note_change()
+
+        def songs():
+            app.apply_setlist_changes()
+            return app.setlist_lists[2][1]
+
+        def live(i):
+            return [k for k, b in app.setlist_moves[i].items() if b.cget("state") == "normal"]
+
+        self.assertEqual(songs(), [12, 13, 17, 21])
+        self.assertEqual((live(0), live(3), live(4)),
+                         (["down", "insert", "remove"], ["up", "insert", "remove"], []))
+        app.setlist_moves[0]["down"].invoke()
+        self.assertEqual(songs(), [13, 12, 17, 21])
+        app.setlist_moves[3]["up"].invoke()
+        self.assertEqual(songs(), [13, 12, 21, 17])
+        app.setlist_moves[1]["remove"].invoke()
+        self.assertEqual(songs(), [13, 21, 17])
+        # Room for a song: the ones after it stay while it is empty
+        app.setlist_moves[1]["insert"].invoke()
+        self.assertEqual([w.value().split()[0] for w in app.setlist_widgets[:5]], ["13", "(none)", "21", "17", "(none)"])
+        self.assertEqual(songs(), [13, 21, 17])
+        app.setlist_widgets[1].set(app.setlist_widgets[1].cget("values")[3])     # bank 2
+        app._setlist_picked()
+        self.assertEqual(songs(), [13, 2, 21, 17])
+        app._note_change()
+        # Each of them was one step
+        for before in ([13, 21, 17], [13, 12, 21, 17], [13, 12, 17, 21], [12, 13, 17, 21]):
+            app.undo_change()
+            self.assertEqual(app.setlist_shown, 2)
+            self.assertEqual(songs(), before)
+        app._pick_setlist("Setlist 1")
+        app.load_csv(CSVS[0])               # back as it was, for the other tests
+
     def test_a_command_from_a_community_device(self):
         import lib.deviceDictionary as dd
         self.app.load_csv(os.path.join(ROOT, "templates", "HX_Stomp.csv"))

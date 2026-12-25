@@ -43,7 +43,9 @@ For a gig you rarely want banks 12, 13, 14 in number order: you want tonight's s
 
 ![Bank Up with and without a setlist](../images/setlist-en.svg)
 
-In the configurator, put the banks in order in the **Setlist** tab, one drop-down per position, and tick **Follow the setlist** in the **Global** tab (in the browser, above the list too). The list ends at its first empty row.
+In the configurator, put the banks in order in the **Setlist** tab, one drop-down per position, and tick **Follow the setlist** in the **Global** tab (in the browser, above the list too).
+
+To change the order, each position has four buttons: **↑** and **↓** move its song, **+** makes room for one above it, where you then pick the bank, and **×** takes it out and brings the rest up. In the browser you can also drag a song by its position number, with the mouse or a finger; Escape leaves it where it was. Each move is one step to undo. An empty row between two songs is skipped.
 
 - Bank Up / Down, their long press and relative `Bank` commands follow the list, and wrap round at both ends. A long press jumps `Bank_Jump_Step` entries of the list.
 - From a bank that is not in the list, Up enters it at its first entry and Down at its last.

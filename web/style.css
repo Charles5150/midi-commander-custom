@@ -356,7 +356,22 @@ table.grid input:not([type="checkbox"]) { width: 100%; min-width: 60px; }
 .setlist-head .subtabs { margin: 0; }
 .setlist-head .field { margin: 0; }
 table.setlist td.song { font-weight: 500; padding-left: 14px; }
+table.setlist td.key { white-space: nowrap; }
 table.setlist tr.empty td.key { opacity: .5; }
+/* The position is what a song is dragged by, with a mouse or a finger */
+table.setlist tr:not(.empty) td.key { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+table.setlist tr:not(.empty) td.key::before { content: ""; display: inline-block; width: 8px; height: 14px; margin-right: 8px; vertical-align: -2px;
+  background: radial-gradient(circle, var(--line-strong) 1.2px, transparent 1.6px) 0 0 / 4px 5px; }
+table.setlist tr.empty td.key { padding-left: 24px; }
+table.setlist tr.dragged { opacity: .45; }
+table.setlist tr.dragged td.key { cursor: grabbing; }
+table.setlist tr.drop-above td { box-shadow: 0 -2px 0 var(--accent); }
+table.setlist tr.drop-below td { box-shadow: 0 2px 0 var(--accent); }
+table.setlist td.moves { white-space: nowrap; }
+table.setlist td.moves button { min-width: 32px; padding: 4px 6px; margin-right: 2px; background: none; border-color: transparent; color: var(--muted); }
+table.setlist td.moves button:hover:not(:disabled) { border-color: var(--line-strong); color: var(--text); }
+table.setlist td.moves button:disabled { opacity: .25; }
+table.setlist tr.after td.moves button { visibility: hidden; }
 .sysex table.grid input { font-family: var(--mono); font-size: 13px; min-width: min(560px, 70vw); letter-spacing: .02em; }
 
 /* A card whose heading carries its own button: the button to the right, quiet */

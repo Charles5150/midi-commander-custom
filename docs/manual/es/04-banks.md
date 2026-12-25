@@ -43,7 +43,9 @@ En un bolo casi nunca quieres los bancos 12, 13 y 14 en orden de número: quiere
 
 ![Bank Up con y sin setlist](../images/setlist-es.svg)
 
-En el configurador, pon los bancos en orden en la pestaña **Setlist**, un desplegable por puesto, y marca **Follow the setlist** en la pestaña **Global** (en el navegador, también encima de la lista). La lista termina en su primera fila vacía.
+En el configurador, pon los bancos en orden en la pestaña **Setlist**, un desplegable por puesto, y marca **Follow the setlist** en la pestaña **Global** (en el navegador, también encima de la lista).
+
+Para cambiar el orden, cada puesto tiene cuatro botones: **↑** y **↓** mueven su canción, **+** hace sitio para otra encima, donde eliges después el banco, y **×** la quita y sube las demás. En el navegador también puedes arrastrar una canción por el número de su puesto, con el ratón o con el dedo; Escape la deja donde estaba. Cada movimiento es un paso que se puede deshacer. Una fila vacía entre dos canciones se salta.
 
 - Bank Up / Down, su pulsación larga y los comandos `Bank` relativos siguen la lista, y dan la vuelta por los dos extremos. Una pulsación larga salta `Bank_Jump_Step` puestos de la lista.
 - Desde un banco que no está en la lista, Up entra por su primer puesto y Down por el último.

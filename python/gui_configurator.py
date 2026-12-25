@@ -98,6 +98,7 @@ from lib import pedalCheck as pedal_check  # noqa: E402
 from lib import selfTest as self_test  # noqa: E402
 from lib import rigWizard as rig_wizard  # noqa: E402
 from lib import songFile as song_file  # noqa: E402
+from lib import setlistEdit as setlist_edit  # noqa: E402
 from lib import setlistImport as setlist_import  # noqa: E402
 from lib import midiMonitor as midi_monitor  # noqa: E402
 from lib import appFonts  # noqa: E402
@@ -4436,7 +4437,8 @@ class MidiCommanderGUI(ctk.CTk):
             "The order Bank Up and Bank Down follow when Follow the setlist is on in the Global tab.",
             "Relative Bank commands follow it too; GoTo still jumps to an exact bank. From a bank "
             "that is not in the list, Up enters at the first entry and Down at the last. Up to 32 "
-            "entries; the list ends at the first empty row. Up to four setlists, one for each show: "
+            "entries; an empty row between two songs is skipped. The arrows move a song, + makes "
+            "room for one above it and × takes it out. Up to four setlists, one for each show: "
             "the pedal follows the first until a Bank command with the action Setlist picks another, "
             "and shows its name as it does.",
         ).pack(anchor="w", padx=10, pady=(10, 6))
@@ -4586,27 +4588,68 @@ class MidiCommanderGUI(ctk.CTk):
         return [NO_COMMAND] + [f"{b} {names.get(str(b), '')}".strip() for b in range(NUM_BANKS)]
 
     def populate_setlist(self):
-        for w in self.setlist_frame.winfo_children():
-            w.destroy()
-        self.setlist_widgets = []
-        self.setlist_info = []
         try:
             self.setlist_lists = setlists(self.df_setlist)
         except ValueError:
             self.setlist_lists = setlists(None)
+        if not self.setlist_widgets:
+            self._build_setlist()       # once: another configuration goes into the same rows
+        self._show_setlist()
+
+    def _build_setlist(self):
         choices = self._bank_choices()
+        self.setlist_info = []
+        self.setlist_moves = []         # each position's buttons, by what they do
         for i in range(SETLIST_MAX):
             line = ctk.CTkFrame(self.setlist_frame, fg_color="transparent")
             line.pack(fill="x", pady=2)
             ctk.CTkLabel(line, text=f"{i + 1:>2}", width=28, font=BOLD).pack(side="left")
-            w = Option(line, choices, NO_COMMAND, width=200, command=lambda _v, n=i: self._setlist_song(n))
+            w = Option(line, choices, NO_COMMAND, width=200, command=lambda _v: self._setlist_picked())
             w.pack(side="left", padx=6)
             self.setlist_widgets.append(w)
+            moves = {}
+            for what, text in (("up", "↑"), ("down", "↓"), ("insert", "+"), ("remove", "×")):
+                moves[what] = ctk.CTkButton(line, text=text, width=30, fg_color=FIELD, hover_color=FIELD_HOVER,
+                                            command=lambda what=what, n=i: self.move_song(n, what))
+                moves[what].pack(side="left", padx=1)
+            self.setlist_moves.append(moves)
             # The song beside its bank: the bank's info line
             info = ctk.CTkLabel(line, text="", text_color=MUTED, anchor="w")
-            info.pack(side="left", padx=6)
+            info.pack(side="left", padx=10)
             self.setlist_info.append(info)
-        self._show_setlist()
+
+    def _setlist_picked(self):
+        for i in range(SETLIST_MAX):
+            self._setlist_song(i)
+        self._show_moves()
+
+    def move_song(self, i, what):
+        """The song at position i one up or down, out, or an empty position
+        made for one above it: one step to undo (lib/setlistEdit.py)."""
+        rows = [w.value() for w in self.setlist_widgets]
+        if not setlist_edit.can(rows, i, NO_COMMAND)[what]:
+            return
+        self._note_change()             # what was changed a moment ago is a step of its own
+        if what == "insert":
+            rows = setlist_edit.insert(rows, i, NO_COMMAND)
+        elif what == "remove":
+            rows = setlist_edit.remove(rows, i, NO_COMMAND)
+        else:
+            rows = setlist_edit.move(rows, i, i - 1 if what == "up" else i + 1)
+        for w, value in zip(self.setlist_widgets, rows):
+            if w.get() != value:
+                w.set(value)
+        self._setlist_picked()
+        self._note_change()
+
+    def _show_moves(self):
+        """The buttons of each position that can do something there, live."""
+        rows = [w.value() for w in self.setlist_widgets]
+        for i, moves in enumerate(self.setlist_moves):
+            for what, on in setlist_edit.can(rows, i, NO_COMMAND).items():
+                state = "normal" if on else "disabled"
+                if moves[what].cget("state") != state:
+                    moves[what].configure(state=state)
 
     def _setlist_song(self, i):
         """Position i's info line, from the bank it holds; empty positions dimmed."""
@@ -4626,6 +4669,7 @@ class MidiCommanderGUI(ctk.CTk):
             w.configure(values=choices)
             w.set(choices[banks[i] + 1] if i < len(banks) else NO_COMMAND)
             self._setlist_song(i)
+        self._show_moves()
 
     def _keep_setlist(self):
         """The rows and the name, into the setlist picked."""
@@ -4633,7 +4677,7 @@ class MidiCommanderGUI(ctk.CTk):
         for w in self.setlist_widgets:
             v = w.value()
             if v == NO_COMMAND:
-                break
+                continue                # an empty row is skipped, the songs after it stay
             try:
                 banks.append(int(v.split()[0]))
             except (ValueError, IndexError):

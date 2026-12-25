@@ -10,6 +10,7 @@ import { Simulator } from "./sim.js";
 import { shareLink, linkedCsv } from "./share.js";
 import { History, IndexedStore, KEEP, fileName } from "./history.js";
 import { Undo } from "./undo.js";
+import * as setlist from "./setlist.js";
 
 const history = new History(new IndexedStore());
 
@@ -1515,7 +1516,6 @@ function writeSetlists(lists) {
 function renderSetlist(main) {
   const lists = setlistsOf(section("Setlist"));
   const n = state.setlist || 1, list = lists[n];
-  const spec = state.schema.sectionColumns.Setlist[0];
   const picks = h("div", { class: "subtabs" }, Object.keys(lists).map((k) => h("button", {
     class: String(n) === k ? "active" : "", "aria-pressed": String(n) === k ? "true" : "false",
     onclick: () => { state.setlist = Number(k); render(); },
@@ -1536,18 +1536,102 @@ function renderSetlist(main) {
     h("div", { class: "setlist-head" }, picks, h("label", { class: "field" }, "Name ", name),
       h("button", { onclick: () => importSetlist(n, list.name), title: "A setlist exported from BandHelper, OnSong or AbleSet, or a text file with a song a line" }, "Import setlist"),
       h("button", { onclick: () => songMidi(n), title: "The MIDI each song sends from BandHelper or OnSong when it is loaded: the pedal goes to its bank and shows its title" }, "Song MIDI")),
-    h("table", { class: "grid setlist" },
-      h("thead", {}, h("tr", {}, h("th", {}, "Position"), h("th", {}, spec.label), h("th", {}, "Song"))),
-      h("tbody", {}, list.banks.map((b, i) => {
-        // The bank's name and info line beside its number, as the running order reads
-        const song = h("td", { class: "song" }, b === "" ? "" : bankTitle(Number(b)));
-        return h("tr", { class: b === "" ? "empty" : "" }, h("td", { class: "key" }, String(i + 1)),
-          h("td", {}, named(fieldControl(spec, () => list.banks[i], (v) => {
-            list.banks[i] = v; writeSetlists(lists);
-            song.textContent = v === "" ? "" : bankTitle(Number(v));
-            song.parentElement.classList.toggle("empty", v === "");
-          }), `${spec.label}, setlist ${n} position ${i + 1}`)), song);
-      }))));
+    setlistTable(n, lists));
+}
+
+// The positions of setlist n: the bank of each, and its song moved, taken out
+// or given room above (#256). The rows stay and what they hold changes, so the
+// focus is never lost.
+function setlistTable(n, lists) {
+  const list = lists[n];
+  const spec = state.schema.sectionColumns.Setlist[0];
+  const button = (text, label, what) => h("button", { title: label, onclick: what }, text);
+  const trs = [];
+  const rows = list.banks.map((_, i) => {
+    const row = {
+      pick: named(fieldControl(spec, () => list.banks[i], (v) => { list.banks[i] = v; writeSetlists(lists); show(); }),
+        `${spec.label}, setlist ${n} position ${i + 1}`),
+      song: h("td", { class: "song" }),
+      grip: h("td", { class: "key" }, String(i + 1)),
+      up: button("↑", "Move up", () => put(setlist.move(list.banks, i, i - 1), i - 1, "up")),
+      down: button("↓", "Move down", () => put(setlist.move(list.banks, i, i + 1), i + 1, "down")),
+      insert: button("+", "Insert a song here", () => put(setlist.insert(list.banks, i), i, "pick")),
+      remove: button("×", "Remove", () => put(setlist.remove(list.banks, i), i, "remove")),
+    };
+    row.tr = h("tr", {}, row.grip, h("td", {}, row.pick), row.song,
+      h("td", { class: "moves" }, row.up, row.down, row.insert, row.remove));
+    dragSong(row.grip, i, trs, () => setlist.last(list.banks), (to) => put(setlist.move(list.banks, i, to), to, "pick"));
+    return row;
+  });
+  trs.push(...rows.map((r) => r.tr));
+
+  function show() {
+    rows.forEach((row, i) => {
+      const b = list.banks[i], may = setlist.can(list.banks, i);
+      const title = b === "" ? "" : bankTitle(Number(b));
+      row.pick.value = b;
+      row.song.textContent = title;       // the bank's name and info line, as the running order reads
+      row.tr.classList.toggle("empty", b === "");
+      row.grip.title = b === "" ? "" : "Drag to move the song";
+      for (const [k, says] of [["up", "Move up"], ["down", "Move down"], ["insert", "Insert a song before"], ["remove", "Remove"]]) {
+        row[k].disabled = !may[k];
+        row[k].setAttribute("aria-label", `${says}, position ${i + 1}${title ? `, ${title}` : ""}`);
+      }
+      row.tr.classList.toggle("after", !may.remove);
+    });
+  }
+
+  // The new order, and the focus on the song that moved, to go on moving it
+  function put(banks, i, focus) {
+    noteChange();                         // what was changed just before is a step of its own
+    list.banks = banks;
+    writeSetlists(lists);
+    show();
+    const row = rows[i];
+    [row[focus], row.up, row.down, row.pick].find((el) => !el.disabled).focus();
+  }
+
+  show();
+  return h("table", { class: "grid setlist" },
+    h("thead", {}, h("tr", {}, h("th", {}, "Position"), h("th", {}, spec.label), h("th", {}, "Song"), h("th", {}))),
+    h("tbody", {}, trs));
+}
+
+// A song dragged by its position, with a mouse or a finger: a line shows where
+// it would go, the page scrolls at its edges and Escape leaves it where it was
+function dragSong(grip, from, trs, last, drop) {
+  let to = null, y = 0;
+  const mark = () => trs.forEach((tr, i) => {
+    tr.classList.toggle("dragged", to !== null && i === from);
+    tr.classList.toggle("drop-above", to !== null && i === to && to < from);
+    tr.classList.toggle("drop-below", to !== null && i === to && to > from);
+  });
+  const aim = () => {
+    const under = trs.findIndex((tr) => y < tr.getBoundingClientRect().bottom);
+    to = Math.min(under < 0 ? trs.length - 1 : under, last());
+    mark();
+  };
+  const scroll = (before) => (now) => {
+    if (to === null || !grip.isConnected) return;
+    const way = y < 60 ? -1 : y > window.innerHeight - 60 ? 1 : 0;
+    if (way) { window.scrollBy(0, way * Math.min(40, (now - before) / 2)); aim(); }
+    requestAnimationFrame(scroll(now));
+  };
+  const escape = (e) => { if (e.key === "Escape") { e.preventDefault(); end(); } };
+  const end = () => { to = null; mark(); document.removeEventListener("keydown", escape); };
+  grip.addEventListener("pointerdown", (e) => {
+    if (e.button || to !== null || trs[from].classList.contains("empty")) return;
+    e.preventDefault();
+    grip.setPointerCapture(e.pointerId);
+    document.addEventListener("keydown", escape);
+    y = e.clientY;
+    to = from;
+    mark();
+    requestAnimationFrame(scroll(performance.now()));
+  });
+  grip.addEventListener("pointermove", (e) => { if (to !== null) { y = e.clientY; aim(); } });
+  grip.addEventListener("pointerup", () => { const at = to; end(); if (at !== null && at !== from) drop(at); });
+  grip.addEventListener("lostpointercapture", end);     // let go some other way: nothing moves
 }
 
 function renderCombos(main) {
