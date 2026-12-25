@@ -552,6 +552,10 @@ class ButtonCommandTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.pack("Button", **{"Number_(PC/CC/Note)": "1", "KeyMode_(Key)": "Flip"})
 
+    def test_this_bank_written_out(self):
+        self.assertEqual(self.pack("Button", **{"Number_(PC/CC/Note)": "1", "OnValue_(CC/PB)": "This bank"}),
+                         self.pack("Button", **{"Number_(PC/CC/Note)": "1", "OnValue_(CC/PB)": ""}))
+
     def test_moving_a_bank_follows_it(self):
         from lib import bankReorder
 

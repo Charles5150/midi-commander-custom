@@ -230,11 +230,12 @@ export class Pedal {
   }
 
   _receive(data) {
-    if (data[0] !== 0xf0) {
+    // A SysEx in our own number is an answer to the page; any other, an MMC or
+    // a stored string, is what a button sent
+    if (data[0] !== 0xf0 || data[1] !== MANUF_ID) {
       if (this.onMessage) this.onMessage(data);
       return;
     }
-    if (data[1] !== MANUF_ID) return;
     const msg = data.slice(1, data[data.length - 1] === 0xf7 ? -1 : undefined);
     for (let i = 0; i < this.waiters.length; i++) {
       const w = this.waiters[i];

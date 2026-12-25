@@ -18,10 +18,12 @@ import pandas as pd
 
 from lib.bankClipboard import _bank, _button, _replace, _snapshot
 from lib.bankReorder import copy_button, paste_button
+from lib.cmdBinaryPacker import IF_PROGRAM_NAMES, channel_list_text, parse_channel_list
 
 ENTER_SECTION = "BankEnter_Settings"
 PRESS_SECTIONS = ("Button_Settings", "LongPress_Settings", "DoublePress_Settings")
 TYPE, CHANNEL, NUMBER = "CommandType", "Channel_(PC/CC/Note/PB)", "Number_(PC/CC/Note)"
+VALUE, MODE = "OnValue_(CC/PB)", "KeyMode_(Key)"
 # What can be looked for: the commands that go out on a channel
 KINDS = ["Any", "PC", "CC", "Note", "PB", "Pressure", "CCInc", "PCInc"]
 NUMBERED = {"PC", "CC", "Note", "CCInc"}
@@ -157,16 +159,56 @@ def _matches(kind, cmd_type, cmd_channel, cmd_number, channel, number):
     return False
 
 
+def _acts_on(df, idx, p):
+    """(kind, column of its number) for a command that follows or steers what
+    goes out on a channel, or None: an If on the program last sent on one, and
+    an Exp that points a pedal at a CC on a channel of its own."""
+    if any(p + c not in df.columns for c in (CHANNEL, MODE, VALUE, NUMBER)):
+        return None
+    cmd_type, mode = _cell(df.at[idx, p + TYPE]), _cell(df.at[idx, p + MODE]).upper()
+    if cmd_type == "If" and mode in [n.upper() for n in IF_PROGRAM_NAMES]:
+        return "PC", p + VALUE
+    if cmd_type == "Exp" and mode in ("", "CC") and _int(df.at[idx, p + CHANNEL]) is not None:
+        return "CC", p + NUMBER
+    return None
+
+
+def _chan_list(df, idx, p, below, kind, channel, number, new_channel):
+    """A Chan's list of channels with `channel` changed to the new one, when the
+    command right below it, which goes out on them, is one looked for."""
+    if new_channel is None or below is None or p + CHANNEL not in df.columns:
+        return 0
+    try:
+        mask = parse_channel_list(_cell(df.at[idx, p + CHANNEL]))
+    except ValueError:
+        return 0                # packing says what is wrong with it
+    if not mask or (channel is not None and not mask & 1 << channel - 1):
+        return 0
+    cmd_type = _cell(df.at[idx, below + TYPE])
+    cmd_number = _int(df.at[idx, below + NUMBER]) if below + NUMBER in df.columns else None
+    if cmd_type not in KINDS or not _matches(kind, cmd_type, None, cmd_number, None, number):
+        return 0
+    kept = mask & ~(1 << channel - 1) if channel is not None else 0
+    df.at[idx, p + CHANNEL] = channel_list_text(kept | 1 << new_channel - 1)
+    return 1
+
+
 def _commands(df, kind, channel, number, new_channel, new_number):
-    """(df, changed) for one section's command lists."""
+    """How many commands of one section's lists were changed, in df itself."""
     prefixes = [c[: -len(TYPE)] for c in df.columns if c.endswith("_" + TYPE)]
     count = 0
     for idx in df.index:
-        for p in prefixes:
+        for p, below in zip(prefixes, prefixes[1:] + [None]):
             cmd_type = _cell(df.at[idx, p + TYPE])
-            if cmd_type not in KINDS:
-                continue
             ch_col, num_col = p + CHANNEL, p + NUMBER
+            if cmd_type == "Chan":
+                count += _chan_list(df, idx, p, below, kind, channel, number, new_channel)
+                continue
+            if cmd_type not in KINDS:
+                acts = _acts_on(df, idx, p)
+                if acts is None:
+                    continue
+                cmd_type, num_col = acts
             cmd_channel = _int(df.at[idx, ch_col]) if ch_col in df.columns else None
             cmd_channel = cmd_channel or 1          # an empty channel is channel 1
             cmd_number = _int(df.at[idx, num_col]) if num_col in df.columns else None
@@ -230,6 +272,10 @@ def replace_commands(sections, kind="Any", channel=None, number=None, new_channe
     """(sections, changed): every command of `kind` ("Any" for every type that
     goes out on a channel) on `channel` with `number` given the new channel,
     the new number or both; None looks at any channel or number, and keeps it.
+
+    With them go the commands that name such a channel: an If on the program
+    last sent on it, an Exp that points a pedal at a CC on it and a Chan that
+    sends the command below on it.
 
     Looked through: the command lists of every bank and button press, the
     commands on entering a bank, the global buttons, the power on list and the

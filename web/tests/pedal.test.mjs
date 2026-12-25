@@ -28,6 +28,16 @@ const current = (active, valid) => {
   return (s) => { if (s !== 0x7f) target = s; return [target, active, valid]; };
 };
 
+test("a SysEx the pedal sends goes to the monitor, its answers do not", () => {
+  const pedal = new Pedal(new EventTarget(), new EventTarget(), null);
+  const seen = [];
+  pedal.onMessage = (m) => seen.push(m);
+  const mmc = [0xf0, 0x7f, 0x7f, 0x06, 0x02, 0xf7];
+  for (const m of [[0xb0, 1, 2], mmc, [0xf0, 0x7d, 59, 49, 0xf7]]) pedal._receive(m);
+  assert.deepEqual(seen, [[0xb0, 1, 2], mmc]);
+  assert.deepEqual(pedal.queue, [[0x7d, 59, 49]]);
+});
+
 test("a slot is asked for by number and taken as the pedal answers it", async () => {
   const pedal = fakePedal(current(1, 0b0111));
   assert.deepEqual(await pedal.useSlot(2), { target: 2, active: 1, valid: [0, 1, 2] });

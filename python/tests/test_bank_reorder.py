@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 
 import lib.bankReorder as br  # noqa: E402
 from lib.configCsv import read_config_csv  # noqa: E402
-from lib.configPacker import pack_config  # noqa: E402
+from lib.configPacker import empty_power_on_settings, pack_config  # noqa: E402
 
 DEMO_CSV = os.path.join(os.path.dirname(HERE), "demo-all-features.csv")
 
@@ -26,6 +26,7 @@ SECTIONS = {
     "double": "DoublePress_Settings",
     "enter": "BankEnter_Settings",
     "bank_switch": "BankSwitch_Settings",
+    "power_on": "PowerOn_Settings",
     "setlist": "Setlist",
     "bank_exp": "BankExpression_Settings",
     "combos": "Combo_Settings",
@@ -85,6 +86,16 @@ class MoveBankTest(unittest.TestCase):
         self.assertEqual(br._cell(names.loc["13", "Bank_Name_Large"]), "S02")
         self.assertEqual(cell(moved["buttons"], 3, "D", "Label"), "PG 2")
         self.assertEqual(list(moved["banks"]["Bank_Number"]), [str(b) for b in range(32)])
+
+    def test_the_power_on_list_follows(self):
+        power = empty_power_on_settings().astype(object)
+        for slot, kind, mode in (("A", "Macro", "Short"), ("B", "If", "Bank is"), ("C", "CC", "")):
+            power.at[0, f"{slot}_CommandType"] = kind
+            power.at[0, f"{slot}_KeyMode_(Key)"] = mode
+            power.at[0, f"{slot}_OnValue_(CC/PB)"] = "12"
+        moved = br.move_bank({"power_on": power}, 12, 3)["power_on"]
+        self.assertEqual([moved.at[0, f"{s}_OnValue_(CC/PB)"] for s in "ABC"], ["3", "3", "12"])
+        self.assertEqual(power.at[0, "A_OnValue_(CC/PB)"], "12")
 
     def test_bank_commands_follow(self):
         moved = self.moved(12, 3)

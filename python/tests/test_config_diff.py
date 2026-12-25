@@ -14,10 +14,13 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
 
 import Diff_Config  # noqa: E402
+import lib.cmdBinaryPacker as cbp  # noqa: E402
 from lib import webBridge as wb  # noqa: E402
+from lib.binaryUnpacker import unpack_command  # noqa: E402
 from lib.configCsv import read_config_csv  # noqa: E402
 from lib.configDiff import command_text, config_sections, diff  # noqa: E402
 from lib.configPacker import pack_config, pack_flash_image  # noqa: E402
+from lib.configSchema import CMD_FIELDS, COMMAND_SPECS  # noqa: E402
 
 DEMO = os.path.join(ROOT, "demo-all-features.csv")
 
@@ -40,7 +43,63 @@ def row(df, **match):
     return df.index[mask][0]
 
 
+def field_values(spec):
+    """A few values of a command's field: every choice, or the ends of a number."""
+    if spec["kind"] == "int":
+        return [str(v) for v in sorted({spec["lo"], (spec["lo"] + spec["hi"]) // 2, spec["hi"]})]
+    if spec["kind"] == "check":
+        return ["Y", spec.get("off", "N")]
+    return [str(o[1]) if isinstance(o, (list, tuple)) else str(o) for o in spec.get("options", [])]
+
+
+class EveryFieldTest(unittest.TestCase):
+    """Two commands the pedal holds differently read differently: a change of
+    any field of any command in any of its modes is seen."""
+
+    def said(self, kind, fields):
+        cmd = {**{f: "" for f in CMD_FIELDS}, **fields, "CommandType": kind}
+        try:
+            raw = bytes(cbp.pack_row({f"A_{f}": v for f, v in cmd.items()}))[:4]
+        except ValueError:
+            return None, None       # a combination no pedal takes
+        back = {f: "" if v != v else str(v) for f, v in unpack_command(raw).items()}
+        return raw, command_text(back)
+
+    def test_no_change_goes_unseen(self):
+        for kind, spec in COMMAND_SPECS.items():
+            mode = next((f for f in spec["fields"] if f["col"] == "KeyMode_(Key)" and f["kind"] == "choice"), None)
+            for m in field_values(mode) if mode else [None]:
+                shown = [f for f in spec["fields"] if f is not mode
+                         and all(c != "KeyMode_(Key)" or m in v for c, v in f.get("when", {}).items())]
+                start = {f["col"]: (f.get("start") or f.get("default") or (field_values(f) or [""])[0]) for f in shown}
+                if mode:
+                    start["KeyMode_(Key)"] = m
+                texts = {}
+                for f in shown:
+                    for v in field_values(f):
+                        # A Top of 0 is no top at all, the same as 127
+                        if kind == "Value" and f["label"] in ("Top", "To") and v == "0":
+                            continue
+                        raw, text = self.said(kind, {**start, f["col"]: v})
+                        if raw is not None:
+                            self.assertEqual(texts.setdefault(text, raw), raw, (kind, m, f["label"], v, text))
+
+
 class DiffTest(unittest.TestCase):
+    def test_the_time_of_a_wait(self):
+        def edit(ms):
+            def do(s):
+                b = s["Button_Settings"]
+                i = row(b, Bank_Number="5", Button_Identifier="2")
+                b.loc[i, "A_CommandType"], b.loc[i, "A_Duration_(Note/PB)"] = "Wait", ms
+            return do
+        old, new = demo(), demo()
+        edit("100")(old)
+        edit("250")(new)
+        lines = diff(config_sections(old), config_sections(new))
+        self.assertEqual(len(lines), 1)
+        self.assertIn("button 2: A Wait: ms: 100 -> 250", lines[0])
+
     def test_the_same_configuration_changes_nothing(self):
         self.assertEqual(diff(config_sections(demo()), config_sections(demo())), [])
 

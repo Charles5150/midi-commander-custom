@@ -5,6 +5,7 @@
 // what is written to it is still there on the next visit.
 
 import { fresh } from "./build.js";
+import { MANUF_ID } from "./pedal.js";
 
 export const SIM_PORT_NAME = "MIDI Commander (simulated)";
 const STORE_KEY = "mc-sim-flash";
@@ -310,7 +311,8 @@ export class Simulator {
   }
 
   _deliver(msg) {
-    if (this.onOutput && msg[0] !== 0xf0) this.onOutput("USB", msg);
+    // All it sends but its answers to the page, as Pedal.onMessage
+    if (this.onOutput && !(msg[0] === 0xf0 && msg[1] === MANUF_ID)) this.onOutput("USB", msg);
     if (this.access.input.state !== "connected") return;
     const ev = new Event("midimessage");
     ev.data = Uint8Array.from(msg);
