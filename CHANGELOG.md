@@ -40,6 +40,8 @@ Firmware versions are shown on the display at boot and reported by the tools.
 
 - **A command turned off outside the buttons can be saved.** In the desktop configurator, unticking **On** in the **At power on** list, on a bank switch or in what entering a bank sends, in a file that had no command turned off there, as the demo and the templates, made saving fail with `Invalid value 'Y' for dtype 'float64'`; undo and writing to the pedal stopped at the same point.
 
+- **A bank cut short is said.** A `PC` with **BankSel** above 127 and **Send bank MSB** off sends only the low part, bank 300 as 44, and nothing said so. Both editors now say it beside the command, and writing to the pedal, `CSV_to_Flash.py` included, lists the ones there are first. What is sent does not change. (#283)
+
 - **A device moved to another channel keeps its output.** **Replace commands…** moved every command of a channel, but **Output by channel** stayed on the old one, so an amp set to DIN alone went out on both, or not where it was plugged in. The output now moves too when no command stays on the old channel and the new one was free. Otherwise nothing is changed there, and the result says where each channel goes. (#282)
 
 - **A pedal whose version has a suffix is read whole on the computer.** With a build that calls itself `1.45-cfw.1`, the desktop configurator and the command line tools took the firmware for an old one: reading left out the double presses, the MIDI map, the long press labels and more, writing dropped them, and the virtual pedal said it needed 0.27. The browser already read it right.

@@ -171,6 +171,37 @@ class GuiTest(unittest.TestCase):
                          f"\u2022 Timer needs 1.66: Global\n{ADVICE}\n\n"
                          "Slot 2 holds no configuration: writing puts all of it there.")
 
+    def test_a_bank_cut_for_want_of_its_msb(self):
+        # #283: beside the command as it is typed, and before a write
+        from unittest import mock
+        import gui_configurator as g
+        app = self.app
+        win = g.ctk.CTkToplevel(app)
+        ed = g.SlotEditor(win, "A", {"CommandType": "PC", "BankSelect_(PC)": "300"})
+        text = lambda: ed.bank_note.cget("text")
+        self.assertEqual(text(), "(only 44 is sent: tick Send bank MSB for 300)")
+        ed.widgets["force"].toggle()
+        self.assertIn("Force goes without", text())
+        ed.widgets["force"].toggle()
+        ed.widgets["bank_msb"].toggle()
+        self.assertEqual(text(), "")
+        win.destroy()
+
+        app.load_csv(CSVS[0])
+        row = app.df_buttons.index[0]
+        app.df_buttons = app.df_buttons.astype(object)
+        for col, value in (("A_CommandType", "PC"), ("A_BankSelect_(PC)", "300"), ("A_BankSelectHighByte_(PC)", "N"),
+                           ("A_KeyMode_(Key)", ""), ("A_Off", "")):
+            app.df_buttons.at[row, col] = value
+        with mock.patch.object(app, "_collect"), mock.patch.object(app, "_changes_on_pedal", return_value="CHANGES"), \
+                mock.patch.object(app, "_run_tool") as run, \
+                mock.patch.object(g.messagebox, "askyesno", return_value=False) as ask:
+            app.flash_device()
+        run.assert_not_called()
+        self.assertIn("300 goes out as 44", ask.call_args.args[1])
+        self.assertIn("\n\nCHANGES", ask.call_args.args[1])
+        app.load_csv(CSVS[0])               # back as it was, for the other tests
+
     def test_a_calibration_sweep_is_checked(self):
         # Readings as the live view would bring them in, without a pedal
         app = self.app

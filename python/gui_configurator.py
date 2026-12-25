@@ -91,6 +91,7 @@ from lib.midiDevice import (  # noqa: E402
 )
 from lib import bankClipboard as bank_clipboard  # noqa: E402
 from lib import bankReorder as bank_reorder  # noqa: E402
+from lib import bankSelect as bank_select  # noqa: E402
 from lib import bulkEdit as bulk_edit  # noqa: E402
 from lib import deviceDictionary as device_dict  # noqa: E402
 from lib import midiLearn as midi_learn  # noqa: E402
@@ -850,6 +851,10 @@ class SlotEditor:
             self.widgets["toggle"].configure(command=self._show_name)
         self._show_name()
 
+    def _show_bank_note(self, *_):
+        said = bank_select.note(self.values())
+        self.bank_note.configure(text=f"({said})" if said else "")
+
     # Small builders --------------------------------------------------------
     def _label(self, text):
         ctk.CTkLabel(self.params, text=text).pack(side="left", padx=(8, 2))
@@ -949,6 +954,13 @@ class SlotEditor:
             self._int("bank", "BankSel", "BankSelect_(PC)", 0, 16383, width=65)
             self._check("bank_msb", "Send bank MSB", "BankSelectHighByte_(PC)")
             self._check("force", "Force", "KeyMode_(Key)")
+            # What goes out of a bank above 127 with no MSB (#283)
+            self.bank_note = ctk.CTkLabel(self.params, text="", text_color=WARN)
+            self.bank_note.pack(side="left", padx=(8, 0))
+            self.widgets["bank"].bind("<KeyRelease>", self._show_bank_note, add="+")
+            for key in ("bank_msb", "force"):
+                self.widgets[key].configure(command=self._show_bank_note)
+            self._show_bank_note()
         elif cmd_type == "CC":
             self._channel()
             self._int("number", "CC#", "Number_(PC/CC/Note)", 0, 127)
@@ -5522,6 +5534,9 @@ class MidiCommanderGUI(ctk.CTk):
             return
 
         changes = self._changes_on_pedal(tmp)
+        cut = bank_select.warning(read_config_csv(tmp))
+        if cut:
+            changes = "\n".join(cut).replace("\n- ", "\n\u2022 ") + "\n\n" + changes
         with open(tmp, encoding="utf-8") as f:
             sent = f.read()      # what goes to the pedal
         if self.current_csv_path:

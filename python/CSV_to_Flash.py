@@ -4,6 +4,7 @@
 import argparse
 import sys
 
+from lib.bankSelect import warning as cut_banks
 from lib.configCsv import read_whole_config
 from lib.configDiff import config_sections
 from lib.firmwareNeeds import warning
@@ -31,6 +32,9 @@ def main(args: argparse.Namespace) -> int:
 
     content_size = len(flash_contents)
     print(f"Flash content is {content_size} bytes = {content_size / 1024} kB")
+
+    for line in cut_banks(sections):
+        print(line)
 
     if not args.yes:
         ans = input("Continue? (y/N) ").lower().strip()

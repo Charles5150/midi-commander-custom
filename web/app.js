@@ -752,7 +752,11 @@ function commandRow(sec, row, slot, types, redraw, fold = null) {
   }, `Command ${slot}: fill from a device`) : null;
 
   const nameHint = h("span", { class: "hint device-name" });
-  const showName = () => { nameHint.textContent = deviceText(type, get); };
+  const cutHint = h("span", { class: "hint cut" });
+  const showName = () => {
+    nameHint.textContent = deviceText(type, get);
+    cutHint.textContent = type === "PC" ? state.tools.bankNote(Object.fromEntries(cmdFields.map((f) => [f, get(f)]))) : "";
+  };
   const params = h("div", { class: "params" });
   for (const f of spec.fields) {
     if (!visible(f)) continue;
@@ -776,7 +780,7 @@ function commandRow(sec, row, slot, types, redraw, fold = null) {
   }
   if (hint) params.append(h("span", { class: "hint" }, hint));
   showName();
-  params.append(nameHint);
+  params.append(nameHint, cutHint);
   // On: unticked, the command stays in the list and the CSV but is not sent
   const off = type !== noCommand && /^y/i.test(get("Off").trim());
   const onBox = type === noCommand ? null : h("input", { type: "checkbox", class: "on", title: "Untick to keep this command without sending it", "aria-label": `Command ${slot}: on` });
@@ -2383,6 +2387,11 @@ async function writeToPedal(preset) {
     h("ul", {}, old.slice(1, -1).map((l) => h("li", {}, l.replace(/^- /, "")))),
     h("p", {}, old[old.length - 1]),
     h("button", { onclick: (e) => { e.target.closest("dialog").close(); state.tab = "firmware"; render(); } }, "Go to Firmware")) : null;
+  const cut = state.tools.bankWarning(state.config);
+  const cutBox = cut.length ? h("div", { class: "wizard-warn too-old" },
+    h("p", {}, cut[0]),
+    h("ul", {}, cut.slice(1, -1).map((l) => h("li", {}, l.replace(/^- /, "")))),
+    h("p", {}, cut[cut.length - 1])) : null;
   // One look at a time, and over before the write: each selects a slot. A
   // look is the whole slot read and compared, so a newer one stops it
   let looking = Promise.resolve();
@@ -2415,7 +2424,7 @@ async function writeToPedal(preset) {
   pick.sel.addEventListener("change", showNow);
   showNow();
   const ok = await confirmDialog(`Write “${configName()}” to the pedal`,
-    [pick.el, tooOld, note, changes, h("p", {}, `${packed.image.length} bytes. The pedal restarts when it is written.`)].filter(Boolean), tooOld ? "Write anyway" : "Write");
+    [pick.el, tooOld, cutBox, note, changes, h("p", {}, `${packed.image.length} bytes. The pedal restarts when it is written.`)].filter(Boolean), tooOld ? "Write anyway" : "Write");
   if (!ok) { lookId++; return; }
   lookId++;     // a look still reading stops: the write goes on at once
   const slot = Number(pick.sel.value);
