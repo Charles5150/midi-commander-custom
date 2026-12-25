@@ -159,7 +159,7 @@ Pone un texto en la línea de arriba de la pedalera, o con `--hex` imprime los b
 Se une a la sesión de Ableton Link de la red y envía a la pedalera reloj MIDI al tempo de la sesión, 24 pulsos de reloj por tiempo, hasta Ctrl+C. Activa `Clock_Follow` en la pedalera; mira [Desde una sesión de Ableton Link](07-tempo.md#desde-una-sesión-de-ableton-link).
 
 - **Compases.** El primer pulso sale en una semicorchea, tras un Song Position que pone el compás de la pedalera donde está el de la sesión: `--quantum`, 4 por defecto, es la longitud del compás, y debe ser la de la sesión.
-- **Play y stop.** Con el Start Stop Sync activado en las apps, el play de la sesión envía un Start en su siguiente compás, donde arrancan las apps de Link, y su stop envía un Stop en el acto; al unirse a una sesión que ya suena envía un Continue. `--no-transport` envía solo el reloj. Al salir, si la pedalera estaba sonando, recibe un Stop.
+- **Play y stop.** Con el Start Stop Sync activado en las apps, el play de la sesión envía un Start en su siguiente compás, donde arrancan las apps de Link, y su stop envía un Stop en el acto, aunque la línea de tiempo salte a la vez, como cuando se une otra app; al unirse a una sesión que ya suena envía un Continue. `--no-transport` envía solo el reloj. Al salir, si la pedalera estaba sonando, recibe un Stop.
 - **Adónde.** Al puerto propio de la pedalera por defecto; `--port` toma parte del nombre de otra salida, de `--list`, como un puerto virtual para un DAW.
 - **Cómo de estable.** `--stats 10` dice cada 10 segundos cuánto se han desviado los pulsos de donde los pone el tempo. En un Mac fue de 0,5 a 1 ms de media, de vez en cuando 2 a 4 ms; la pedalera mide el tempo sobre dos tiempos, así que eso no lo mueve.
 
