@@ -40,6 +40,8 @@ Firmware versions are shown on the display at boot and reported by the tools.
 
 - **A command turned off outside the buttons can be saved.** In the desktop configurator, unticking **On** in the **At power on** list, on a bank switch or in what entering a bank sends, in a file that had no command turned off there, as the demo and the templates, made saving fail with `Invalid value 'Y' for dtype 'float64'`; undo and writing to the pedal stopped at the same point.
 
+- **A scene renamed in OBS keeps its button.** With the scenes picked by name, `OBS_Bridge.py --scenes`, renaming one in OBS left its button dark and asking for the old name until the bridge was started again; it now follows, as the inputs did. A damaged MainStage concert is said to be so by `MainStage_Names.py`, where it stopped with a Python error. Tools only.
+
 - **Names stay as they were written.** Opening a configuration in the desktop configurator took a name that looks like a number for one: a bank, a button, a preset or a configuration called `2.0` became `2`, and saving or writing the pedal kept it so. A bank's name set to the right with spaces before it, as the pedal, the CSV and the browser keep it, went back to the left. Both are now left alone, and what a write changes also says when only those spaces do. Tools only.
 
 - **The banks' notes on the cheat sheet.** The notes of the **Stage** view, key, capo, cues or lyrics, can be printed too: tick **Bank notes** at the top of the page, there when the configuration has any. A bank with only a note is printed with it. `Cheat_Sheet.py --notes` shows them from the start. (#284)
