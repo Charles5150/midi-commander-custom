@@ -10,6 +10,7 @@ is left as it is.
 import os
 import plistlib
 from collections import namedtuple
+from xml.parsers.expat import ExpatError
 
 import pandas as pd
 
@@ -20,8 +21,12 @@ Patch = namedtuple("Patch", "name program bank set")
 
 
 def _load(folder: str) -> dict:
-    with open(os.path.join(folder, "data.plist"), "rb") as f:
-        return plistlib.load(f)
+    path = os.path.join(folder, "data.plist")
+    with open(path, "rb") as f:
+        try:
+            return plistlib.load(f)
+        except (ValueError, ExpatError) as e:   # a binary one and an XML one
+            raise ValueError(f"{path} is damaged: {e}") from None
 
 
 def _engine(data: dict) -> dict:

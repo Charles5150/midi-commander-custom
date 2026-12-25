@@ -63,6 +63,8 @@ It catches the wrong slot or an old file before a gig, and shows what a configur
 
 Writes the configuration as a page to print, `my-config.html` beside the CSV unless `-o` names another: the four-character labels say little to the band or the tech. One block per bank in use, its switches laid out as on the pedal, 1–4 above and A–D below, each with its label, its long press label, and what its short, long and double presses send in words; a command a known device answers to goes by the device's own name, as `HX Stomp: Snapshot 1`. Below a bank, what entering it sends and where its pedals point. Before the banks, the setlist in its order with each song's tempo, from a **Tap Set** in its bank's enter list, the expression pedals, the power on list, the bank switches and the combinations. `--open` opens it in the browser, whose **Print** makes paper or a PDF of it. The device on a channel is found from the commands, as the configurators do; `--device CHANNEL=NAME` names one they cannot find, any name in their **Device** menu, and can be given more than once. It is packed first, as the pedal holds it, and a configuration with a mistake makes no page and ends with 2. Both configurators make the same page: **Print a Cheat Sheet…** in the [File menu](03-the-configurator.md#the-header-and-the-menu-bar) and **Print a cheat sheet** [in the browser](14-in-the-browser.md#saving-and-writing).
 
+The banks' notes of the browser's [Stage view](14-in-the-browser.md), key, capo, cues or lyrics, are printed too when **Bank notes**, at the top of the page, is ticked: under each bank's name, with their line breaks, and a bank with nothing but a note as well. The box is there when the configuration has a note, and starts unticked, as long lyrics add pages. `--notes` ticks it from the start.
+
 With a [`Global_Channel`](06-commands.md#one-channel-or-several) set, everything is shown on it, as it goes out. A command under a `Chan` shows the channels and the output the `Chan` picks, as `CC Ch 1 2 3` or `(DIN only)`.
 
 ## Song: a bank as a file
@@ -130,7 +132,7 @@ Rebuilds `python/lib/openmidi.json`, the devices under **More devices** in the c
 - `slot1.csv` to `slot4.csv`, each an ordinary configuration that can be opened in the configurator or flashed on its own;
 - `backup.txt`, with the date, the firmware and the name in each slot.
 
-With no folder given, it makes one named after the date and time.
+With no folder given, it makes one named after the date and time. In a folder that already holds a backup, the files of the slots saved are replaced, and that of a slot that is empty now is renamed, `slot3-earlier.csv`, so restoring does not write it.
 
 **restore** puts a backup folder back:
 

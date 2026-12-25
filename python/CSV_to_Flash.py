@@ -4,7 +4,8 @@
 import argparse
 import sys
 
-from lib.configCsv import read_config_csv
+from lib.bankSelect import warning as cut_banks
+from lib.configCsv import read_whole_config
 from lib.configDiff import config_sections
 from lib.firmwareNeeds import warning
 from lib.midiDevice import (
@@ -19,7 +20,7 @@ from lib.slotIO import FlashWriteError, SlotError, pack_sections, select_slot, w
 
 def main(args: argparse.Namespace) -> int:
     try:
-        sections = read_config_csv(args.csv_file)
+        sections = read_whole_config(args.csv_file)
         config, flash_contents = pack_sections(sections)
     except ValueError as e:
         # 2: the configuration itself is wrong, whatever the pedal
@@ -31,6 +32,9 @@ def main(args: argparse.Namespace) -> int:
 
     content_size = len(flash_contents)
     print(f"Flash content is {content_size} bytes = {content_size / 1024} kB")
+
+    for line in cut_banks(sections):
+        print(line)
 
     if not args.yes:
         ans = input("Continue? (y/N) ").lower().strip()

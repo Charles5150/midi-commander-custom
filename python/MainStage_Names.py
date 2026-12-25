@@ -16,7 +16,7 @@ Exit status: 0 when done, 2 when the concert or the CSV cannot be read.
 import argparse
 import sys
 
-from lib.configCsv import read_config_csv, write_sections
+from lib.configCsv import read_whole_config, write_sections
 from lib.mainstageConcert import concert_patches, preset_names, shown, with_names
 
 
@@ -38,13 +38,17 @@ def main(args: argparse.Namespace) -> int:
     if not args.csv:
         return 0
     try:
-        sections = read_config_csv(args.csv)
-    except OSError as e:
+        sections = read_whole_config(args.csv)
+    except (OSError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
     sections["Preset_Names"] = with_names(sections.get("Preset_Names"), names, args.replace)
     out = args.output or args.csv
-    write_sections(out, sections, f"Preset names from {args.concert}")
+    try:
+        write_sections(out, sections, f"Preset names from {args.concert}")
+    except OSError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
     print(f"{len(names)} names written to {out}")
     return 0
 
