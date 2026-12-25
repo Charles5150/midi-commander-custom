@@ -46,6 +46,24 @@ def test_copy_to_banks(demo):
     pack_sections(out)
 
 
+def test_copying_a_global_button_keeps_the_one_it_follows(demo):
+    # Bank 30 holds the global buttons: the copy went over its TAP, and every
+    # button that follows it did nothing
+    out, banks = copy_to_banks(demo, 13, "D", 28, 31)
+    assert banks == [28, 29, 31]
+    assert row(out, "Button_Settings", 30, "D")["Label"] == "TAP"
+    assert row(out, "Button_Settings", 31, "D")["Global"] == "Y"
+    with pytest.raises(ValueError, match="bank 30 holds the one it follows"):
+        copy_to_banks(demo, 13, "D", 30, 30)
+    # One of its own goes there as anywhere
+    assert copy_to_banks(demo, 13, "A", 30, 30)[1] == [30]
+    # And with no bank set aside there is none to keep
+    loose = {**demo, "Global_Settings": demo["Global_Settings"].copy()}
+    g = loose["Global_Settings"]
+    g.loc[g["Label"] == "Global_Bank", "Value"] = "Off"
+    assert copy_to_banks(loose, 13, "D", 30, 30)[1] == [30]
+
+
 def test_copy_counting_up(demo):
     out, banks = copy_to_banks(demo, 3, "3", 8, 4, count_up=True)
     assert banks == [4, 5, 6, 7, 8]

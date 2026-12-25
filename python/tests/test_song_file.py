@@ -101,6 +101,13 @@ class SongTest(unittest.TestCase):
         loaded, _ = sf.load_song(template("Ableton_Live"), song(self.demo, 12), 5)
         self.assertEqual(row(loaded, "Button_Settings", 5, "1")["J_OnValue_(CC/PB)"], "5")
 
+    def test_into_the_global_buttons_bank(self):
+        # The buttons marked Global in the other banks become the song's
+        _, notes = sf.load_song(self.demo, song(self.demo, 13), 30)
+        self.assertTrue(any(n.startswith("bank 30 is the global buttons bank: button D ") for n in notes), notes)
+        _, notes = sf.load_song(self.demo, song(self.demo, 13), 14)
+        self.assertFalse(any("global buttons bank" in n for n in notes), notes)
+
     def test_a_sysex_string_finds_room(self):
         # String 0 holds other bytes here, in use by bank 8: the song's goes to a free one
         sysex = self.demo["SysEx_Strings"]
