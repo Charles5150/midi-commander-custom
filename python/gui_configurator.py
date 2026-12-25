@@ -3202,7 +3202,7 @@ class MidiCommanderGUI(ctk.CTk):
                     value = "Default"
                 put(w, value)
         for idx, w in self.global_widgets.items():
-            if clean(self.df_global.at[idx, "Label"]) == "Global_Bank":
+            if clean(self.df_global.at[idx, "Label"]) in ("Global_Bank", "Clock_Off_Banks"):
                 put(w, self.df_global.at[idx, "Value"])
 
         # The bank names in the choices moved with the banks
