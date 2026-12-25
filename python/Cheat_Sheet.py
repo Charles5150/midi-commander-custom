@@ -15,7 +15,7 @@ import sys
 import webbrowser
 
 from lib.cheatSheet import cheat_sheet
-from lib.configCsv import read_config_csv
+from lib.configCsv import read_whole_config
 
 
 def device(text: str):
@@ -27,13 +27,17 @@ def device(text: str):
 
 def main(args: argparse.Namespace) -> int:
     try:
-        page = cheat_sheet(read_config_csv(args.config), dict(args.device or []))
+        page = cheat_sheet(read_whole_config(args.config), dict(args.device or []))
     except (OSError, ValueError, KeyError) as e:
         print(f"ERROR: {e}")
         return 2
     out = args.output or os.path.splitext(args.config)[0] + ".html"
-    with open(out, "w", encoding="utf-8") as f:
-        f.write(page)
+    try:
+        with open(out, "w", encoding="utf-8") as f:
+            f.write(page)
+    except OSError as e:
+        print(f"ERROR: {e}")
+        return 2
     print(f"Written {out}: open it in a browser and print it.")
     if args.open:
         webbrowser.open("file://" + os.path.abspath(out))

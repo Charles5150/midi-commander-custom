@@ -132,6 +132,23 @@ SECTION_ARGS = [
 ]
 
 
+def check_whole(sections: dict) -> dict:
+    """The sections themselves, if they are a whole configuration's. Raises
+    ValueError, saying what the file is not, for a song or any other CSV."""
+    missing = [name for name, _ in SECTION_ARGS[:3] if name not in sections]
+    if missing == ["Global_Settings"] and len(sections["Bank_Naming"]) == 1:     # as songFile.song_bank tells one
+        raise ValueError("this is a song, one bank of a configuration, not a whole one: load it into a bank")
+    if missing:
+        raise ValueError("this is not a Midi Commander configuration: it has no "
+                         f"{', '.join(missing)} section{'s' if len(missing) > 1 else ''}")
+    return sections
+
+
+def read_whole_config(path: str) -> dict:
+    """read_config_csv for a file that must be a whole configuration."""
+    return check_whole(read_config_csv(path))
+
+
 def write_sections(path: str, sections: dict, note: str) -> None:
     """write_config_csv for sections as read_config_csv gives them."""
     write_config_csv(path, note=note, **{arg: sections.get(name) for name, arg in SECTION_ARGS})

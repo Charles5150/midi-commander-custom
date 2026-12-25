@@ -19,7 +19,7 @@ import os
 import re
 import sys
 
-from lib.configCsv import read_config_csv
+from lib.configCsv import read_whole_config
 from lib.midiDevice import (
     SYSEX_CMD_RESET,
     CONFIG_SLOTS,
@@ -112,7 +112,7 @@ def restore(args: argparse.Namespace) -> int:
     packed = {}
     for slot, path in files.items():
         try:
-            sections = read_config_csv(path)
+            sections = read_whole_config(path)
             packed[slot] = pack_sections(sections)
         except Exception as e:  # noqa: BLE001
             print(f"ERROR: {path}: {e}")
