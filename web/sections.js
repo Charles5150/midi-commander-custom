@@ -91,3 +91,9 @@ export function rowsLater(config, name, keyCol, count, columns) {
   }
   return { sec, rows: [...sec.rows, ...more] };
 }
+
+// Whether a bank's name, as the configuration has it, is the one the pedal
+// says: it holds four characters, with no accents. `display` is Tools.shown
+export function isNamed(name, onPedal, display) {
+  return display(name, 4).trim().toUpperCase() === onPedal.trim().toUpperCase();
+}

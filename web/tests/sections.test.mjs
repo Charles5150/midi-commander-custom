@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cell, writeCell, findRow, sectionLater, takeIn, rowLater, rowsLater } from "../sections.js";
+import { cell, writeCell, findRow, sectionLater, takeIn, rowLater, rowsLater, isNamed } from "../sections.js";
 
 const config = () => ({ Bank_Naming: { columns: ["Bank_Number", "Name"], rows: [["0", "HOME"]] } });
 
@@ -41,4 +41,14 @@ test("numbered rows go in together, in order", () => {
   writeCell(sec, rows[2], "Bytes", "7E");
   writeCell(sec, rows[3], "Bytes", "7F");
   assert.deepEqual(c.SysEx_Strings.rows, [["0", "41"], ["1", ""], ["2", "7E"], ["3", "7F"]]);
+});
+
+test("a bank's name is the pedal's, cut to four characters and with no accents there", () => {
+  // As lib/displayText.py makes it: Stage lost the notes and the setlist of such a bank
+  const display = (t, n) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").slice(0, n);
+  for (const [name, onPedal] of [["Ñu", "Nu"], ["Canción", "Canc"], ["home", "HOME"], ["", ""], ["AB CD", "AB C"]]) {
+    assert.ok(isNamed(name, onPedal, display), name);
+  }
+  assert.ok(!isNamed("HOME", "LOOP", display));
+  assert.ok(!isNamed("", "HOME", display));
 });
