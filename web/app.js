@@ -11,6 +11,7 @@ import { shareLink, linkedCsv } from "./share.js";
 import { History, IndexedStore, KEEP, fileName } from "./history.js";
 import { Undo } from "./undo.js";
 import * as setlist from "./setlist.js";
+import { footswitch, letGo } from "./footswitch.js";
 import { int, col, cell, writeCell, findRow, sectionLater, takeIn, rowLater as makeRowLater, rowsLater, isNamed } from "./sections.js";
 
 const history = new History(new IndexedStore());
@@ -2464,10 +2465,9 @@ async function writeToPedal(preset) {
 
 // --- Live pedal ------------------------------------------------------------------
 let live = null;
-const held = new Set();     // what lets go each switch held down on the screen
 
 function stopLive() {
-  held.forEach((up) => up());     // drawn again or left, the view sees no finger lift
+  letGo();     // drawn again or left, the view sees no finger lift
   if (live) { live.stop = true; live = null; }
 }
 
@@ -2490,17 +2490,7 @@ function renderLive(main) {
   const switchEl = (sw) => {
     const led = h("span", { class: "led", "data-sw": sw });
     const btn = h("button", { class: "footswitch", "aria-label": sw === "UP" ? "Bank up" : sw === "DOWN" ? "Bank down" : `Switch ${sw}` }, sw === "UP" ? "BANK ▲" : sw === "DOWN" ? "BANK ▼" : sw);
-    const down = (e) => { e.preventDefault(); if (btn.classList.contains("down")) return; btn.classList.add("down"); held.add(up); state.pedal && state.pedal.press(sw, true).catch(() => {}); };
-    const up = () => { if (!btn.classList.contains("down")) return; btn.classList.remove("down"); held.delete(up); state.pedal && state.pedal.press(sw, false).catch(() => {}); };
-    btn.addEventListener("pointerdown", down);
-    btn.addEventListener("pointerup", up);
-    btn.addEventListener("pointerleave", up);
-    btn.addEventListener("pointercancel", up);
-    // From the keyboard, Space or Enter held is the foot held
-    const key = (e) => e.key === " " || e.key === "Enter";
-    btn.addEventListener("keydown", (e) => { if (key(e)) down(e); });
-    btn.addEventListener("keyup", (e) => { if (key(e)) { e.preventDefault(); up(); } });
-    btn.addEventListener("blur", up);
+    footswitch(btn, (down) => state.pedal && state.pedal.press(sw, down).catch(() => {}));
     return h("div", { class: "sw" }, btn, led);
   };
   const info = h("p", { class: "hint live-info" }, "");

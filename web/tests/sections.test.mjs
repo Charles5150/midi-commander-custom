@@ -1,7 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { cell, writeCell, findRow, sectionLater, takeIn, rowLater, rowsLater, isNamed } from "../sections.js";
 
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const config = () => ({ Bank_Naming: { columns: ["Bank_Number", "Name"], rows: [["0", "HOME"]] } });
 
 test("looking for what is not there changes nothing", () => {
@@ -44,9 +48,12 @@ test("numbered rows go in together, in order", () => {
 });
 
 test("a bank's name is the pedal's, cut to four characters and with no accents there", () => {
-  // As lib/displayText.py makes it: Stage lost the notes and the setlist of such a bank
-  const display = (t, n) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").slice(0, n);
-  for (const [name, onPedal] of [["Ñu", "Nu"], ["Canción", "Canc"], ["home", "HOME"], ["", ""], ["AB CD", "AB C"]]) {
+  // Tools.shown's own function: Stage lost the notes and the setlist of such a bank
+  const names = ["Ñu", "Canción", "Søren", "home", "", "AB CD", "HOME"];
+  const script = "import sys, json\nfrom lib.displayText import display_text\nprint(json.dumps({n: display_text(n) for n in json.loads(sys.argv[1])}))";
+  const texts = JSON.parse(execFileSync(process.env.PYTHON || "python3", ["-c", script, JSON.stringify(names)], { cwd: path.join(root, "python") }));
+  const display = (t, n) => texts[t].slice(0, n);
+  for (const [name, onPedal] of [["Ñu", "Nu"], ["Canción", "Canc"], ["Søren", "Sore"], ["home", "HOME"], ["", ""], ["AB CD", "AB C"]]) {
     assert.ok(isNamed(name, onPedal, display), name);
   }
   assert.ok(!isNamed("HOME", "LOOP", display));
