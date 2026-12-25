@@ -44,7 +44,7 @@
       {"name": "Scene H", "type": "CC", "number": 43, "on": 7},
       {"name": "Tap", "type": "CC", "number": 44, "on": 127},
       {"name": "Tuner", "type": "CC", "number": 45, "on": 127, "off": 0, "toggle": true},
-      {"name": "Looper X view", "type": "CC", "number": 48, "on": 0, "off": 127, "toggle": true},
+      {"name": "Looper X view", "type": "CC", "number": 48, "on": 127, "off": 0, "toggle": true},
       {"name": "Looper record / overdub", "type": "CC", "number": 53, "on": 127},
       {"name": "Looper play / stop", "type": "CC", "number": 54, "on": 127},
       {"name": "Looper undo / redo", "type": "CC", "number": 56, "on": 127},

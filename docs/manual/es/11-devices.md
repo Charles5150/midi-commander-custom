@@ -179,7 +179,7 @@ En **Global Settings > MIDI/Tempo**, pon el MIDI Channel en 1 y activa Tx/Rx MID
 
 Bank Up / Down recorren los presets, y una pulsación larga salta diez. Los botones de escena forman un grupo exclusivo, así que el LED y la pantalla muestran la última escena elegida; pisar otra vez la que está encendida la apaga sin enviar nada. Los botones de pulsador actúan como si pisaras los del Quad Cortex, así que conmutan lo que tengan asignado en el modo en que esté, y los pedales de expresión mueven su Expression Pedal 1 y 2. El botón 4 del banco del looper abre la vista del Looper X con una pulsación y la cierra con la siguiente; One Shot, Half Speed y Reverse se encienden mientras están activos, contando desde que se abrió el looper.
 
-El Quad Cortex tiene un mapa MIDI fijo, así que no hay que asignar nada: en **Settings > Device > MIDI**, pon su MIDI Channel en 1, u OMNI. La plantilla envía, según el manual del Quad Cortex (CorOS 4.1.1):
+El Quad Cortex tiene un mapa MIDI fijo, así que no hay que asignar nada: en **Settings > Device > MIDI**, pon su MIDI Channel en 1, u OMNI. La plantilla envía, según el manual del Quad Cortex (CorOS 4.2.0):
 
 | Función | CC | Valores |
 |---|---|---|
@@ -189,7 +189,7 @@ El Quad Cortex tiene un mapa MIDI fijo, así que no hay que asignar nada: en **S
 | Escena | 43 | 0–5, escenas A–F |
 | Tap Tempo | 44 | 127, solo al pisar |
 | Afinador | 45 | 127 abre, 0 cierra |
-| Vista del Looper X | 48 | 0 abre, 127 cierra |
+| Vista del Looper X | 48 | 127 abre, 0 cierra |
 | Looper X One Shot, Half Speed, Reverse | 50, 51, 55 | 127, cada uno un cambio |
 | Looper X Record / Overdub, Play / Stop, Undo / Redo | 53, 54, 56 | 127, solo al pisar |
 

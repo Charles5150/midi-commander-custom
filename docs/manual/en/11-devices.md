@@ -179,7 +179,7 @@ Under **Global Settings > MIDI/Tempo**, set the MIDI Channel to 1 and Tx/Rx MIDI
 
 Bank Up / Down step through the presets, and a long press jumps ten. The scene buttons are an exclusive group, so the LED and the display show the scene last picked; pressing the lit one again darkens it without sending anything. The footswitch buttons act as if you stepped on the Quad Cortex's own, so they switch whatever is assigned to it in the mode it is in, and the expression pedals move its Expression Pedal 1 and 2. Button 4 of the looper bank opens the Looper X view on one press and closes it on the next; One Shot, Half Speed and Reverse light while they are on, counted from when the looper was opened.
 
-The Quad Cortex has a fixed MIDI map, so it needs no assignments: under **Settings > Device > MIDI**, set its MIDI Channel to 1, or OMNI. The template sends, from the Quad Cortex manual (CorOS 4.1.1):
+The Quad Cortex has a fixed MIDI map, so it needs no assignments: under **Settings > Device > MIDI**, set its MIDI Channel to 1, or OMNI. The template sends, from the Quad Cortex manual (CorOS 4.2.0):
 
 | Function | CC | Values |
 |---|---|---|
@@ -189,7 +189,7 @@ The Quad Cortex has a fixed MIDI map, so it needs no assignments: under **Settin
 | Scene | 43 | 0–5, scenes A–F |
 | Tap Tempo | 44 | 127, on the press only |
 | Tuner | 45 | 127 opens, 0 closes |
-| Looper X view | 48 | 0 opens, 127 closes |
+| Looper X view | 48 | 127 opens, 0 closes |
 | Looper X One Shot, Half Speed, Reverse | 50, 51, 55 | 127, each one a switch |
 | Looper X Record / Overdub, Play / Stop, Undo / Redo | 53, 54, 56 | 127, on the press only |
 
