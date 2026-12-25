@@ -659,6 +659,32 @@ test("Channel_Ports: the tools put a Chan above the commands of a channel, so th
   assert.deepEqual(seen.splice(0), ["USB b0 01 00"], "and its off value with it");
 });
 
+test("a Chan reaches past an If, not past an empty command or one turned off (lib/buttonWords.py says it so)", async () => {
+  const between = { If: ["If", "", "Value ="], empty: null, off: ["CC", "Y", ""] };
+  for (const [name, cells] of Object.entries(between)) {
+    const flash = await flashWith(packDemo([
+      "e = d['Button_Settings']",
+      "row = e.index[0]",
+      "cells = [c for c in e.columns if c[1:2] == '_']",
+      "e[cells] = e[cells].astype(object)",
+      "e.loc[row, cells] = float('nan')",
+      "e.loc[row, ['A_CommandType', 'A_Channel_(PC/CC/Note/PB)']] = ['Chan', '2 3']",
+      ...(cells ? [`e.loc[row, ['B_CommandType', 'B_Off', 'B_KeyMode_(Key)', 'B_Channel_(PC/CC/Note/PB)', 'B_Number_(PC/CC/Note)', 'B_OnValue_(CC/PB)']] = ['${cells.join("', '")}', '1', '1', '0']`] : []),
+      "e.loc[row, ['C_CommandType', 'C_Channel_(PC/CC/Note/PB)', 'C_Number_(PC/CC/Note)', 'C_OnValue_(CC/PB)']] = ['CC', '1', '20', '127']",
+    ].join("\n")));
+    const sim = simWithDemo(flash);
+    await Pedal.open(sim.access);
+    sim.run(200);
+    const seen = watch(sim);
+    sim.footswitch(0, 1);
+    sim.run(100);
+    sim.footswitch(0, 0);
+    sim.run(500);
+    assert.deepEqual(seen.filter((l) => l.startsWith("USB")),
+      name === "If" ? ["USB b1 14 7f", "USB b2 14 7f"] : ["USB b0 14 7f"], name);
+  }
+});
+
 test("with Song CC, the computer picks a song by its place in the setlist, past the last one nothing (before 1.38, a bank)", async () => {
   const mode = (m, list) => "g = d['Global_Settings']; g.loc[g['Label'] == 'Bank_Change_Mode', 'Value'] = '" + m + "'"
     + "; g.loc[g['Label'] == 'Setlist_Mode', 'Value'] = '" + list + "'";
