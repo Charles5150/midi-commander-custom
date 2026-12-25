@@ -4584,6 +4584,10 @@ static void feedback_task(void){
 static uint32_t both_banks_since = 0;
 #define BOTH_BANKS_DONE		(0xFFFFFFFFU)
 
+// The pass before the editor opens lets go of the buttons still down: their
+// own releases go to the editor, and what they hold would stay on
+static bool let_go = false;
+
 static bool editor_switches(uint32_t now){
 	bool both = switch_down(SW_E_GPIO_Port, SW_E_Pin) && switch_down(SW_5_GPIO_Port, SW_5_Pin);
 
@@ -4591,10 +4595,12 @@ static bool editor_switches(uint32_t now){
 		if(both_banks_since == 0){
 			both_banks_since = now;
 		} else if(both_banks_since != BOTH_BANKS_DONE && (now - both_banks_since) >= EDITOR_HOLD_MS){
-			both_banks_since = BOTH_BANKS_DONE;	// once per hold
+			bool open = !editor_is_open() && (pGlobalSettings[GLOBAL_SETTINGS_EDIT_LOCK] != 1 || safe_mode) && !locked;
+			let_go = open && !let_go;
+			if(!let_go) both_banks_since = BOTH_BANKS_DONE;	// once per hold
 			if(editor_is_open()){
 				editor_close();
-			} else if((pGlobalSettings[GLOBAL_SETTINGS_EDIT_LOCK] != 1 || safe_mode) && !locked){
+			} else if(open && !let_go){
 				preview_end();
 				preview_held = 0;	// the editor takes the releases now
 				editor_open();
@@ -4607,6 +4613,7 @@ static bool editor_switches(uint32_t now){
 		bank_up_press.state = PRESS_IDLE;
 	} else {
 		both_banks_since = 0;
+		let_go = false;
 	}
 
 	if(!editor_is_open()) return false;
@@ -4837,10 +4844,11 @@ void handle_switches(void){
 			}
 		}
 
-		if(*sw_pins[i].changed & sw_pins[i].pin){
+		bool up = let_go && sw->press_state != PRESS_IDLE;
+		if(up || (*sw_pins[i].changed & sw_pins[i].pin)){
 			clear_changed(sw_pins[i].changed, sw_pins[i].pin);
 
-			if(switch_down(sw_pins[i].port, sw_pins[i].pin)){
+			if(!up && switch_down(sw_pins[i].port, sw_pins[i].pin)){
 				// Switch Down
 				record_switch_down((uint8_t)i, sw->press_state == PRESS_WAIT_SECOND);
 				display_gig_press();	// the labels, for a moment

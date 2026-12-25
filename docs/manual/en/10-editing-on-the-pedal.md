@@ -9,6 +9,7 @@ Everything is easier from the configurator, but the configurator is not always t
 Hold **Bank Down and Bank Up together for two seconds** and the pedal opens the editor on the configuration it is running; the same two switches held again leave it.
 
 - All ten LEDs light while it is open.
+- A button still held when it opens is let go: its note or key is released then (firmware 1.68; before, it stayed on until the button was pressed again).
 - None of the switches sends anything while it is open, nor do the pedals' toe, heel and auto-engage buttons, so nothing can go out by mistake.
 - If a [bank preview](04-banks.md#bank-preview) is showing, opening the editor drops it.
 

@@ -1335,6 +1335,30 @@ test("the on-pedal editor saves and reloads a disabled bank jump", () => {
   assert.equal(sim.flashNow()[0x20000 + 11], 1);
 });
 
+test("the editor opening lets go of a button still held (before 1.68, its note stayed on)", async () => {
+  const flash = await flashWith(packDemo([
+    "b = d['Button_Settings']",
+    "at = (b.Bank_Number.astype(str) == '0') & (b.Button_Identifier.astype(str) == 'A')",
+    "b.loc[at, [c for c in b.columns if c[1:2] == '_']] = float('nan')",
+    "b.loc[at, ['A_CommandType', 'A_Channel_(PC/CC/Note/PB)', 'A_Number_(PC/CC/Note)', 'A_Velocity_(Note)']] = ['Note', '1', '60', '100']",
+  ].join("\n")));
+  const sim = simWithDemo(flash);
+  sim.run(10000);
+  const seen = watch(sim);
+  sim.footswitch(4, true);
+  sim.run(200);
+  assert.deepEqual(seen.filter((m) => m.startsWith("DIN")), ["DIN 90 3c 64"]);
+  holdBoth(sim);
+  assert.ok(textAt(sim, 0, 0, "EDIT COMMANDS"), "the editor is open");
+  assert.deepEqual(seen.filter((m) => m.startsWith("DIN")), ["DIN 90 3c 64", "DIN 80 3c 00"]);
+  sim.footswitch(4, false);                 // the editor's now: nothing more is sent
+  sim.run(300);
+  holdBoth(sim);
+  assert.equal(seen.filter((m) => m.startsWith("DIN")).length, 2);
+  tap(sim, 4);                              // and the button works as before
+  assert.deepEqual(seen.filter((m) => m.startsWith("DIN")).slice(2), ["DIN 90 3c 64", "DIN 80 3c 00"]);
+});
+
 test("the editor's setlist screen moves, takes out and puts in songs (before 1.23, it had none)", async () => {
   const sim = simWithDemo();
   sim.run(10000);                           // the power on banner goes by first
