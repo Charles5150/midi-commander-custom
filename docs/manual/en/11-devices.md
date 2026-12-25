@@ -442,6 +442,7 @@ The Bank Select's values are the other way round from what one would think, 1 fo
 | A B C D, 1 2 3 4 | Presets P01–P08, as CC 1 with the preset's number. They are a group, so the lit one is the preset you are on, and pressing it lit loads it again |
 | Long press | The button's module on or off, CC 44–51 at 127 and 0: FX1, DRV, AMP and IR on A–D, EQ, FX2, DLY and RVB on 1–4 |
 | A and B together | The tuner, CC 58 |
+| Expression pedals | 1 is the Smart Box's expression, CC 11, which the Pocket Master's MIDI list does not have; 2 is the preset volume, CC 7, from 0 to 100 |
 
 Contributed by geppo1988, from his fork's device maps; not tried here, as there is no Sonicake at hand. To put it in a bank of your own configuration, save bank 0 as a [song](04-banks.md#songs-a-bank-in-a-file-of-its-own) and load it there.
 
@@ -538,18 +539,18 @@ Tap tempo and the looper are only for the GX's own switches: no ASSIGN target re
 
 ## Universal Audio UAFX template
 
-**`python/templates/UAFX.csv`** is for the UAFX pedals with two footswitches, the amps (Dream '65, Ruby '63, Lion '68, Woodrow '55, Enigmatic '82, Anti 1992, Knuckles '92, OX Stomp) and Golden, Starlight, Astra, Galaxy '74, Del-Verb and Max, which take MIDI over USB since UAFX 2.0. A UAFX pedal is a USB device, as this pedal is, so a USB MIDI host box goes between them. MIDI is off on the UAFX until its channel is set in the **UAFX Control** app: set it to 1.
+**`python/templates/UAFX.csv`** is for the UAFX pedals with two footswitches, the amps (Dream '65, Ruby '63, Lion '68, Woodrow '55, Enigmatic '82, Anti 1992, Knuckles '92, OX Stomp) and Golden, Starlight, Astra, Galaxy '74, Del-Verb and Max, which take MIDI over USB since UAFX 2.0. A UAFX pedal is a USB device, as this pedal is, so a USB MIDI host box goes between them. MIDI is off on the UAFX until its channels are set in the **UAFX Control** app, one for **MIDI Program Change** and another for **MIDI CC**: set both to 1. A Program Change loads whatever preset the app has in that slot, so give each preset you want its slot there too (**•••** next to the preset, **Assign to PC Slot**).
 
 | Banks | Buttons |
 |---|---|
-| 0–29, `P001`–`P117` | 1 2 3 4 load presets 1–120 of the pedal, Program Changes 0–119, an exclusive group. A and B are the left and right footswitches, D bypasses the pedal |
+| 0–29, `P001`–`P117` | 1 2 3 4 load the presets in the first 120 Program Change slots, Program Changes 0–119, an exclusive group. A and B are the left and right footswitches, D bypasses the pedal |
 
 | Function | CC | Values |
 |---|---|---|
 | Left, right footswitch | 12, 13 | 1 as the button goes down, 0 as it comes up, as a foot on the pedal would |
 | Bypass | 19 | 0 bypasses, lit; 1 turns the pedal on again |
 
-These are the CCs the UAFX pedals share; Universal Audio still calls their CC control a beta, and firmware 2.0.2 fixed how bypass, Program Change and CC go together, so update the pedal first. The knobs have CCs too, but each pedal its own, so the expression pedals send nothing here (`Speed`): point one at a knob's CC in the configurator, or pick the pedal under **More devices** in the **Device** menu for its whole map. Max, Galaxy '74 and Del-Verb have no presets, so on those only A, B and D do anything. Tried on the pedal and the simulated pedal: every button sends what the tables say. Not yet tried with a UAFX pedal.
+These are the CCs the UAFX pedals share; Universal Audio still calls their CC control a beta, and firmware 2.0.2 fixed how bypass, Program Change and CC go together, so update the pedal first. The knobs have CCs too, but each pedal its own, so the expression pedals send nothing here (`Speed`): point one at a knob's CC in the configurator, or pick the pedal under **More devices** in the **Device** menu for its whole map. **Store preset**, in the same menu, is the pedal's STORE switch, held while your foot is down: keep the button down until the preset's LED blinks fast. Max, Galaxy '74 and Del-Verb have no presets, so on those only A, B and D do anything. Tried on the pedal and the simulated pedal: every button sends what the tables say. Not yet tried with a UAFX pedal.
 
 ## Ten momentary switches
 

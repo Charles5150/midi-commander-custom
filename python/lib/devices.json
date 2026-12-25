@@ -572,12 +572,12 @@
       {"name": "ASSIGN pedal 1", "type": "CC", "number": 70, "exp": true},
       {"name": "ASSIGN pedal 2", "type": "CC", "number": 71, "exp": true}
     ]},
-    {"name": "UAFX", "maker": "Universal Audio", "template": "UAFX", "setup": "UAFX 2.0 over USB, through a USB MIDI host: set its MIDI channel in the UAFX Control app", "commands": [
+    {"name": "UAFX", "maker": "Universal Audio", "template": "UAFX", "setup": "UAFX 2.0 over USB, through a USB MIDI host: set its Program Change and CC channels, and each preset's PC slot, in the UAFX Control app", "commands": [
       {"name": "Preset", "type": "PC"},
       {"name": "Footswitch left", "type": "CC", "number": 12, "on": 1, "off": 0},
       {"name": "Footswitch right", "type": "CC", "number": 13, "on": 1, "off": 0},
       {"name": "Bypass", "type": "CC", "number": 19, "on": 0, "off": 1, "toggle": true},
-      {"name": "Store preset", "type": "CC", "number": 16, "on": 1}
+      {"name": "Store preset", "type": "CC", "number": 16, "on": 1, "off": 0}
     ]}
   ]
 }
