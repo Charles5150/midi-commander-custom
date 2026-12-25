@@ -47,7 +47,7 @@ TITLE_HEADERS = ("title", "song", "songtitle", "songname", "name", "titel", "tit
 TEMPO_HEADERS = ("tempo", "bpm")
 # Lines of a text setlist that divide it rather than name a song
 DIVIDER = re.compile(r"^(set\s*\d*|set\s*(list|break)|encore|break|intermission|pause|descanso|bis)\s*:?$", re.I)
-NUMBERED = re.compile(r"^\s*\d{1,3}\s*[.):\-]\s*")
+NUMBERED = re.compile(r"^\s*\d{1,3}\s*[.):\-](?!\d)\s*")      # not 7-11 nor 10:15 Saturday Night
 COUNTED = re.compile(r"^\s*(\d{1,3})\s+(?=\S)")
 LENGTH = re.compile(r"\s*[\(\[]?\b\d{1,2}:\d{2}\b[\)\]]?\s*$")
 BPM_AT_END = re.compile(r"\s*[\(\[,\-]?\s*(\d{2,3}(?:[.,]\d+)?)\s*bpm\b[\)\]]?\s*$", re.I)
@@ -112,11 +112,12 @@ def _from_line(line: str):
     if not line or not any(c.isalnum() for c in line) or DIVIDER.match(line):
         return None
     bpm = None
-    m = BPM_AT_END.search(line)
-    if m:
-        bpm = _bpm(m.group(1))
-        line = line[:m.start()]
-    line = LENGTH.sub("", line)
+    for _ in range(2):      # the tempo and the length, in either order
+        m = BPM_AT_END.search(line)
+        if m:
+            bpm = _bpm(m.group(1))
+            line = line[:m.start()]
+        line = LENGTH.sub("", line).rstrip(" -–—\t") or line      # 5:15 is a song too
     line = NUMBERED.sub("", line, count=1).strip(" -–—\t")
     return Song(line, bpm) if line else None
 
@@ -132,6 +133,24 @@ def _from_html(text: str) -> list:
     return [s for s in (_from_line(html.unescape(re.sub(r"<[^>]+>", "", i))) for i in items) if s]
 
 
+def _uncounted(lines: list) -> list:
+    """The lines without their numbers when they all count up from 1, 1 Heroes,
+    2 Jump, or again from 1 after a line that divides the setlist; else as
+    they are, as in 99 Luftballons."""
+    expected, most, again = 1, 0, False
+    for l in lines:
+        if DIVIDER.match(l.strip()):
+            again = True
+            continue
+        m = COUNTED.match(l)
+        n = int(m.group(1)) if m else None
+        if n != expected and not (n == 1 and again):
+            return lines
+        expected, again = n + 1, False
+        most = max(most, n)
+    return [COUNTED.sub("", l, count=1) if not DIVIDER.match(l.strip()) else l for l in lines] if most > 1 else lines
+
+
 def read_songs(data, filename: str = "") -> list:
     """The songs of a setlist export, in order: [Song(title, bpm or None)]."""
     text = _text_of(data)
@@ -145,12 +164,11 @@ def read_songs(data, filename: str = "") -> list:
     delimiter = max(",;\t", key=first.count)
     is_table = name.endswith((".csv", ".tsv")) or (
         first.count(delimiter) and any(_header(c) in TITLE_HEADERS for c in first.split(delimiter)))
-    if is_table and first.count(delimiter):
+    if is_table and not first.count(delimiter):     # one column: a comma is the title's, quoted or not
+        return _from_table([",".join(r)] for r in csv.reader(io.StringIO(text)))
+    if is_table:
         return _from_table(csv.reader(io.StringIO(text), delimiter=delimiter))
-    counts = [COUNTED.match(l) for l in lines if not DIVIDER.match(l.strip())]
-    if len(counts) > 1 and all(counts) and [int(m.group(1)) for m in counts] == list(range(1, len(counts) + 1)):
-        lines = [COUNTED.sub("", l, count=1) for l in lines]   # 1 Heroes, 2 ..., but not 99 Luftballons
-    return [s for s in (_from_line(l) for l in lines) if s]
+    return [s for s in (_from_line(l) for l in _uncounted(lines)) if s]
 
 
 # --- banks ---------------------------------------------------------------------

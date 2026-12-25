@@ -36,6 +36,27 @@ class ReadTest(unittest.TestCase):
         self.assertEqual(titles(read_songs("1 Heroes\n2 99 Luftballons\n")), ["Heroes", "99 Luftballons"])
         self.assertEqual(titles(read_songs("99 Luftballons\n7 Nation Army\n")), ["99 Luftballons", "7 Nation Army"])
 
+    def test_lines_counted_again_in_each_set(self):
+        self.assertEqual(titles(read_songs("Set 1\n1 Heroes\n2 Jump\nSet 2\n1 Alive\n2 Black\n")),
+                         ["Heroes", "Jump", "Alive", "Black"])
+        self.assertEqual(titles(read_songs("1 Heroes\n2 Jump\nEncore\n3 Alive\n")), ["Heroes", "Jump", "Alive"])
+        # Back to 1 with nothing dividing them, or a single line, is no count
+        self.assertEqual(titles(read_songs("1 Heroes\n2 Jump\n1 Alive\n")), ["1 Heroes", "2 Jump", "1 Alive"])
+        self.assertEqual(titles(read_songs("1 Thing\n")), ["1 Thing"])
+
+    def test_titles_that_start_or_end_as_numbers_and_lengths_do(self):
+        self.assertEqual(titles(read_songs("10:15 Saturday Night\n7-11\n5:15\n01-Heroes\n2.Jump\n3. 10:15 Saturday Night 3:42\n")),
+                         ["10:15 Saturday Night", "7-11", "5:15", "Heroes", "Jump", "10:15 Saturday Night"])
+
+    def test_the_tempo_and_the_length_in_either_order(self):
+        for line in ("Heroes - 120 BPM - 4:05", "Heroes 4:05 120 BPM", "Heroes (120 BPM) (4:05)", "Heroes (4:05) (120 BPM)"):
+            self.assertEqual(read_songs(line), [Song("Heroes", 120)], line)
+
+    def test_a_csv_of_one_column(self):
+        self.assertEqual(titles(read_songs('Title\n"Hello, Goodbye"\nJump\nHello, Dolly\n', "x.csv")),
+                         ["Hello, Goodbye", "Jump", "Hello, Dolly"])
+        self.assertEqual(titles(read_songs('"Heroes"\nJump\n', "x.csv")), ["Heroes", "Jump"])
+
     def test_csv_with_a_header(self):
         text = "Title,Artist,Key,Tempo\nHeroes,David Bowie,D,112\n\"Jump, Jump\",Kris Kross,C,98.6\nSet Break,,,\n"
         self.assertEqual(read_songs(text, "friday.csv"), [Song("Heroes", 112), Song("Jump, Jump", 99)])
