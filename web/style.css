@@ -365,8 +365,8 @@ table.setlist tr:not(.empty) td.key::before { content: ""; display: inline-block
 table.setlist tr.empty td.key { padding-left: 24px; }
 table.setlist tr.dragged { opacity: .45; }
 table.setlist tr.dragged td.key { cursor: grabbing; }
-table.setlist tr.drop-above td { box-shadow: 0 -2px 0 var(--accent); }
-table.setlist tr.drop-below td { box-shadow: 0 2px 0 var(--accent); }
+table.setlist tr.drop-above td { box-shadow: inset 0 2px 0 var(--accent); }
+table.setlist tr.drop-below td { box-shadow: inset 0 -2px 0 var(--accent); }
 table.setlist td.moves { white-space: nowrap; }
 table.setlist td.moves button { min-width: 32px; padding: 4px 6px; margin-right: 2px; background: none; border-color: transparent; color: var(--muted); }
 table.setlist td.moves button:hover:not(:disabled) { border-color: var(--line-strong); color: var(--text); }
