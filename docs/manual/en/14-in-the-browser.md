@@ -101,7 +101,7 @@ The pedal's display, its LEDs and its ten switches, as they are on the pedal, a 
 - A line under the display says the bank, the slot running, and **asleep** or **safe mode** when the pedal is.
 - **Hardware self-test** tries the switches, LEDs and expression jacks before a gig, with nothing sent: see [The hardware self-test](03-the-configurator.md#the-hardware-self-test). Firmware 1.40 or later.
 - **Expression pedals** has a slider for each pedal, from heel to toe: moving one holds the pedal there, over what is in its jack, until **Let go**. Firmware 0.70 or later.
-- **What the pedal sends** lists what comes in from the pedal over USB. **clock** shows the MIDI clock too, and **Clear** empties the list.
+- **What the pedal sends** lists what comes in from the pedal over USB, MMC and SysEx included, but not its answers to the page itself. **clock** shows the MIDI clock too, and **Clear** empties the list.
 
 <img src="../../images/web_live.png" width="600" alt="Live pedal on the simulated pedal, with the expression pedals and what it sends">
 

@@ -110,6 +110,26 @@ test("the demo written over SysEx reads back the same", async () => {
   assert.deepEqual(back.image, demo.image);
 });
 
+test("a SysEx a button sends is listed over USB as on DIN, the pedal's answers are not", async () => {
+  const flash = await flashWith(packDemo([
+    "e = d['Button_Settings']",
+    "row = e.index[0]",
+    "e[[c for c in e.columns if c[1:2] == '_']] = e[[c for c in e.columns if c[1:2] == '_']].astype(object)",
+    "e.loc[row, [c for c in e.columns if c[1:2] == '_']] = float('nan')",
+    "e.loc[row, ['A_CommandType', 'A_KeyMode_(Key)']] = ['MMC', 'Play']",
+  ].join("\n")));
+  const sim = simWithDemo(flash);
+  const pedal = await Pedal.open(sim.access);
+  sim.run(200);
+  const seen = watch(sim);
+  assert.equal(await pedal.version(), firmwareVersion);
+  sim.footswitch(0, 1);
+  sim.run(100);
+  sim.footswitch(0, 0);
+  sim.run(100);
+  assert.deepEqual(seen.filter((l) => l.includes(" f0 ")).sort(), ["DIN f0 7f 7f 06 02 f7", "USB f0 7f 7f 06 02 f7"]);
+});
+
 test("writing restarts the simulated pedal, whose ports go and come back", async () => {
   const sim = simWithDemo();
   const states = [];
@@ -2793,7 +2813,7 @@ test("Bar+Label shows the active label only on movement, across pages and after 
 });
 
 test("a value inside a stored SysEx, with its Roland checksum, from a press, a toggle, a CCInc and a pedal (1.30)", async () => {
-  // On DIN: the simulator keeps USB SysEx for the pedal's own answers
+  // On DIN: over USB it goes out as well, the same
   // The demo's string 3, a Boss style write: 41 00 00 00 00 33 12, address 60 00 06 39, VV, CS
   const katana = (value) => {
     const body = [0x60, 0x00, 0x06, 0x39, value];
