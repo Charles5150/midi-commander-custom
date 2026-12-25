@@ -147,7 +147,7 @@ El texto puede ir en cuatro sitios y quedarse durante tres tiempos distintos:
 - Un texto vacío devuelve el sitio a lo que muestra el banco.
 - Un texto de línea completa tapa el nombre y la información del banco mientras está. Las líneas completas grande y pequeña se sustituyen entre sí.
 - Un texto en el nombre o en la información del banco se ve incluso encima de un texto de línea completa.
-- Un texto que se muestra un momento vuelve después a lo que había antes.
+- Un texto que se muestra un momento vuelve después a lo que había antes. Si llega con un aviso a pantalla completa, **SAVED SCENE** o **CONFIG 2**, espera a que termine (firmware 1.68).
 - El texto también despierta la pantalla si la pedalera estaba dormida.
 - Un texto `bank` enviado justo detrás de un cambio de banco por MIDI es del banco nuevo, y se queda hasta el cambio siguiente. Lo mismo vale para la [etiqueta de un botón](#etiquetas-de-los-botones). Antes del firmware 1.64 el cambio lo borraba.
 

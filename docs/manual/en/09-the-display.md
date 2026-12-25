@@ -147,7 +147,7 @@ The text can go in four places, and stay for three lengths of time:
 - An empty text gives the place back to what the bank shows.
 - A whole line text hides the bank name and info while it is there. The large and small whole lines replace each other.
 - A text in the bank name or info shows even over a whole line text.
-- A text shown for a moment goes back to what was there before.
+- A text shown for a moment goes back to what was there before. One that comes while a full screen notice is up, **SAVED SCENE** or **CONFIG 2**, waits for it to end (firmware 1.68).
 - Text also wakes the display if the pedal was asleep.
 - A `bank` text sent right behind a bank change over MIDI belongs to the new bank, and stays until the next change. The same goes for a [button's label](#button-labels). Before firmware 1.64 the change cleared it.
 

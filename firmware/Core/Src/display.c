@@ -849,7 +849,8 @@ static void scroll_start(uint8_t fresh){
  * never waits for it.
  */
 static uint8_t scroll_step(void){
-	if(scroll_state == SCROLL_IDLE || scroll_fresh) return 0;
+	// One asked for under a moment's text waits for that text to be over
+	if(scroll_state == SCROLL_IDLE || (scroll_fresh && !moment_showing)) return 0;
 	if((int32_t)(HAL_GetTick() - scroll_next) < 0 || ssd1306_Busy()) return 0;
 	if(scroll_state == SCROLL_HOLD_END){
 		scroll_state = SCROLL_IDLE;
@@ -1180,6 +1181,11 @@ static void draw_overlay(void){
 	refresh_pending = 0;
 }
 
+// A notice, not the bank screen, has the screen: no mark on it
+static bool notice_up(void){
+	return overlay_until && !overlay_msg[0] && !moment_showing;
+}
+
 /*
  * bar: an expression pedal's value drawn as a bar after msg, 0xFF for none.
  * wide: msg across the whole top line, for ms.
@@ -1189,8 +1195,9 @@ static void show_readout_for(const char *msg, uint8_t bar, bool wide, uint32_t m
 	if(preview_bank != 0xFF) return;	// nor the bank being chosen
 	if(tuner_on) return;			// nor the tuner
 	if(moment_showing) moment_done();
-	// The bank's name comes back from under a whole line readout
-	if(overlay_until && overlay_wide && !wide) refresh_pending = 1;
+	// The bank's name comes back from under a whole line readout, and the
+	// whole bank screen from under a notice
+	if(notice_up() || (overlay_until && overlay_wide && !wide)) refresh_pending = 1;
 	snprintf(overlay_msg, sizeof(overlay_msg), "%s", msg);
 	overlay_bar = bar;
 	overlay_wide = wide;
@@ -1291,11 +1298,6 @@ static void draw_monitor(void){
 	char msg[sizeof(overlay_msg)];
 	monitor_text(w, msg, sizeof(msg));
 	show_readout_for(msg, 0xFF, true, MONITOR_MS);
-}
-
-// A notice, not the bank screen, has the screen: no mark on it
-static bool notice_up(void){
-	return overlay_until && !overlay_msg[0] && !moment_showing;
 }
 
 void display_show_tempo(void){
@@ -1434,7 +1436,6 @@ void display_show_setlist(uint8_t which, const uint8_t *name){
 // A word in large type and a line under it, for a few seconds after boot
 static void show_notice(const char *big, const char *small){
 	banner_on = 0;
-	drop_bank_text();
 	ssd1306_Fill(Black);
 	ssd1306_SetCursor((uint8_t)((128 - 11 * strlen(big)) / 2), 8);
 	ssd1306_WriteString((char *)big, Font_11x18, White);
@@ -1636,6 +1637,8 @@ void display_task(void){
 		ssd1306_UpdateLines(0, 0);
 		return;
 	}
+	// What comes by itself waits for a notice to be read; a press does not
+	if(notice_up() && (int32_t)(HAL_GetTick() - overlay_until) < 0) return;
 	if(moment_pending){
 		show_moment_text();
 		return;
