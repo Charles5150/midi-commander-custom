@@ -557,7 +557,7 @@ A wah that keeps rocking, a filter that opens over two bars, a volume swell on e
 
 - Recording starts on the next beat and lasts the length; move the pedal meanwhile as you want it to go. What you play is heard as usual while it records.
 - Then the pedal plays it back by itself, round and round, as if your foot did it: through its curve, its target, an `Exp` `Add`'s CCs, its toe and heel switches and its auto-engage. Your foot is ignored meanwhile.
-- The loop keeps the beat: a new tap or the computer's clock speeds it up or slows it down, as it does the LFOs.
+- The loop keeps the beat: a new tap or the computer's clock speeds it up or slows it down, as it does the LFOs. When the computer's clock comes or goes it carries on (before firmware 1.68 it fell silent, for minutes at times).
 - Each press records anew; as a toggle, the press that switches the button off stops the loop instead. A `Panic` stops it too.
 - The display says `EXP1 REC` on the press, `EXP1 LOOP` when it starts playing back, and `EXP1 LIVE` when it stops.
 - It goes on through a bank change, as an LFO does. Entering a bank, or switching the pedal on, never starts one: only a press records.

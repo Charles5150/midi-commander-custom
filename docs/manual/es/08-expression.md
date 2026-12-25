@@ -233,7 +233,7 @@ Los pulsadores de punta y talón le dan al pedal dos puntos; las zonas le dan ha
 
 - Las zonas son partes iguales del recorrido, tal como lo da la **Curve** del pedal: la primera empieza en el talón y la última llega a la punta.
 - El pedal pulsa un botón del **banco actual**, y envía lo que envíe ese botón, igual que los pulsadores de punta y talón. Dales a los botones pulsaciones simples (un Program Change, un CC con un solo valor, una escena): un toggle se encendería y apagaría al entrar y salir.
-- Una zona cuenta cuando el pedal ha entrado un poco en ella, así que un pie apoyado en un borde no pulsa de un lado a otro; y cuando se lee igual dos veces, con unos 25 ms entre una y otra, así que un barrido rápido del talón a la punta pulsa la zona en la que se para, no cada una por la que pasa.
+- Una zona cuenta cuando el pedal ha entrado un poco en ella, así que un pie apoyado en un borde no pulsa de un lado a otro (si llega ahí desde más lejos, pulsa una de las dos; antes del firmware 1.68, ninguna); y cuando se lee igual dos veces, con unos 25 ms entre una y otra, así que un barrido rápido del talón a la punta pulsa la zona en la que se para, no cada una por la que pasa.
 - Donde está el pedal al encender, o después de escribir una configuración, no pulsa nada: una zona se pulsa cuando el pie entra en ella.
 - Una zona en **None** no pulsa nada, para dejar libre una parte del recorrido.
 - Con **Send on entering a bank** (`Send_On_Bank`), al entrar en un banco se pulsa la zona en la que está el pedal, después de los comandos de entrada del banco, así que un banco de delays empieza en el tiempo que tienes bajo el pie.
@@ -245,7 +245,7 @@ En un hilo del foro de Morningstar los músicos piden justo esto, [comandos seg�
 
 <details><summary>Por dentro</summary>
 
-La posición del pedal, de 0 a 127 después de la curva, se corta en zonas iguales: zona = posición × zonas / 128. Un paso a otra zona solo cuenta cuando las posiciones 3 por debajo y 3 por encima dan la misma zona, y cuando dos lecturas seguidas coinciden. Se guarda en el registro de calibración del jack: `Output` 0x20 más el número de zonas, y los bytes 7 a 14, que un pedal usa para sus pulsadores, su rango y el auto-engage, guardan lo que pulsan las zonas 1 a 8: 0–7 para 1–D y 0xFF para ninguna. Un firmware anterior toma ese registro por el de un pedal de CC.
+La posición del pedal, de 0 a 127 después de la curva, se corta en zonas iguales: zona = posición × zonas / 128. Un paso a otra zona solo cuenta cuando ni la posición 3 por debajo ni la 3 por encima siguen en la zona en la que estaba, y cuando dos lecturas seguidas coinciden. Se guarda en el registro de calibración del jack: `Output` 0x20 más el número de zonas, y los bytes 7 a 14, que un pedal usa para sus pulsadores, su rango y el auto-engage, guardan lo que pulsan las zonas 1 a 8: 0–7 para 1–D y 0xFF para ninguna. Un firmware anterior toma ese registro por el de un pedal de CC.
 
 </details>
 

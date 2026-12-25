@@ -233,7 +233,7 @@ The toe and heel switches give a pedal two points; zones give it up to eight. Se
 
 - The zones are equal parts of the travel, as the pedal's **Curve** gives it: the first is from the heel, the last runs to the toe.
 - The pedal taps a button of the **current bank**, sending whatever that button sends, as the toe and heel switches do. Give the buttons plain presses (a Program Change, a CC with one value, a scene): a toggle would switch on and off as you go in and out.
-- A zone counts once the pedal is a little way into it, so a foot resting on an edge does not tap back and forth; and once it reads the same twice, some 25 ms apart, so a quick sweep from heel to toe taps the zone it stops in, not each one it passes.
+- A zone counts once the pedal is a little way into it, so a foot resting on an edge does not tap back and forth (moved there from further away, it taps one of the two; before firmware 1.68, none); and once it reads the same twice, some 25 ms apart, so a quick sweep from heel to toe taps the zone it stops in, not each one it passes.
 - Where the pedal is at power on, or after a configuration is written, taps nothing: a zone is tapped when the foot moves into it.
 - A zone left at **None** taps nothing, for a part of the travel kept free.
 - With **Send on entering a bank** (`Send_On_Bank`), entering a bank taps the zone the pedal is in, after the bank's enter commands, so a bank of delays starts on the time under your foot.
@@ -245,7 +245,7 @@ On a Morningstar forum thread players ask for exactly this, [commands by express
 
 <details><summary>Under the hood</summary>
 
-The pedal's position, 0 to 127 after the curve, is cut into equal zones: zone = position × zones / 128. A move to another zone counts only when the positions 3 below and 3 above give the same zone, and when two readings running agree. Stored in the jack's calibration record: `Output` 0x20 plus the number of zones, and bytes 7 to 14, which a pedal uses for its switches, range and auto-engage, hold what zones 1 to 8 tap, 0–7 for 1–D, 0xFF for none. Older firmware takes such a record for a CC pedal.
+The pedal's position, 0 to 127 after the curve, is cut into equal zones: zone = position × zones / 128. A move to another zone counts only when neither the position 3 below nor the one 3 above is still in the zone it was in, and when two readings running agree. Stored in the jack's calibration record: `Output` 0x20 plus the number of zones, and bytes 7 to 14, which a pedal uses for its switches, range and auto-engage, hold what zones 1 to 8 tap, 0–7 for 1–D, 0xFF for none. Older firmware takes such a record for a CC pedal.
 
 </details>
 

@@ -3651,6 +3651,68 @@ test("an Exp Loop records how the pedal moves and plays it back in time until sw
   assert.deepEqual(cc11(), [], "at the heel, nothing more moves");
 });
 
+test("a pedal in zones moved straight to the edge between two others taps one of them (before 1.68, nothing)", async () => {
+  const sim = simWithDemo(await flashWith(packDemo([
+    "b = d['Button_Settings']",
+    "for k, sw in enumerate('1234ABCD'):",
+    "    r = (b.Bank_Number.astype(str) == '0') & (b.Button_Identifier.astype(str) == sw)",
+    "    b.loc[r, ['A_CommandType', 'A_Channel_(PC/CC/Note/PB)', 'A_Number_(PC/CC/Note)', 'A_OnValue_(CC/PB)', 'A_OffValue_(CC)', 'A_Toggle_(CC/PB/Note)']] = ['CC', '1', str(20 + k), '127', '', 'N']",
+    "e = d['Expression_Settings']",
+    "e.loc[e.Pedal == '1', ['Min_ADC', 'Max_ADC', 'Curve', 'Output', 'Zones', 'Send_On_Bank']] = ['0', '4095', 'Linear', 'Zones', '1 2 3 4 A B C D', 'N']",
+  ].join("\n"))));
+  sim.pedal(0, 0);
+  sim.run(6000);
+  const seen = watch(sim);
+  for (let v = 34; v < 127; v += 3) {       // each from the heel, zones being 16 wide
+    sim.pedal(0, 0);
+    sim.run(500);
+    seen.length = 0;
+    sim.pedal(0, Math.round((v + 0.5) * 4095 / 127));
+    sim.run(500);
+    const taps = seen.filter((m) => m.startsWith("USB b0"));
+    assert.equal(taps.length, 1, `at ${v}: ${taps}`);
+    const zone = parseInt(taps[0].slice(7, 9), 16) - 20;
+    assert.ok(Math.abs(v - (zone * 16 + 8)) <= 10, `at ${v}: zone ${zone + 1}`);
+  }
+});
+
+test("an Exp Loop goes on when the host's clock comes or goes, and records through it (before 1.68, it fell silent for as many beats as the pedal had counted)", async () => {
+  const flash = await flashWith(packDemo([
+    "g = d['Global_Settings']", "g.loc[g.Label == 'Clock_Follow', 'Value'] = 'Y'",
+    "e = d['Expression_Settings']",
+    "e.loc[e.Pedal == '1', ['Min_ADC', 'Max_ADC', 'Curve', 'Toe_Button', 'Auto_Button', 'Takeover']] = ['0', '4000', 'Linear', '', '', 'Jump']",
+    "b = d['Button_Settings']; row = (b.Bank_Number == '0') & (b.Button_Identifier == '1')",
+    "b.loc[row, ['A_CommandType','A_Channel_(PC/CC/Note/PB)','A_Number_(PC/CC/Note)','A_OnValue_(CC/PB)','A_Toggle_(CC/PB/Note)','A_KeyMode_(Key)']] = ['Exp','','1/1','1','Y','Loop']",
+  ].join("\n")));
+  // comes: ms after the press the host's clock starts (or, with `goes`, stops)
+  for (const [at, goes] of [[4000, false], [1200, false], [1200, true], [4000, true]]) {
+    const sim = simWithDemo(flash.slice());
+    sim.run(goes ? 5000 : 30000);
+    const seen = watch(sim);
+    let ms = 0, clock = goes;
+    const go = (len, foot) => {
+      for (const end = ms + len; ms < end; ms++) {
+        if (clock && ms % 21 === 0) sim.usbIn([0xf8]);
+        const x = (ms % 1000) / 1000;
+        sim.pedal(0, foot ? Math.round(4000 * (x < 0.5 ? 2 * x : 2 - 2 * x)) : 0);
+        sim.run(1);
+      }
+    };
+    if (goes) { sim.usbIn([0xfa]); go(40000, false); }
+    sim.footswitch(0, true); go(50, true); sim.footswitch(0, false);
+    go(at, true);
+    clock = !clock;
+    if (clock) sim.usbIn([0xfa]);
+    go(5000, true);
+    go(500, false);                         // the foot at the heel from now on
+    seen.length = 0;
+    go(4000, false);
+    const played = seen.filter((m) => m.startsWith("USB b0 0b ")).map((m) => parseInt(m.slice(-2), 16));
+    const rises = played.slice(1).filter((v, i) => played[i] < 64 && v >= 64).length;
+    assert.ok(rises >= 3, `clock ${goes ? "gone" : "come"} at ${at}: ${rises} sweeps in 4 s`);
+  }
+});
+
 test("the AbleSet, MultiTracks Playback, Camelot Pro and Logic Live Loops templates send what the manual says", async () => {
   const open = async (file) => {
     const sim = simWithDemo(await flashWith(packDemo(`d = read_config_csv('templates/${file}')`)));
