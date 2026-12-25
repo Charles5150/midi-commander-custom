@@ -3,13 +3,15 @@ banks, counting its programs up, and a command replaced everywhere."""
 import os
 import sys
 
+import pandas as pd
 import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
 
-from lib.bulkEdit import copy_enter_to_banks, copy_to_banks, enter_has_program, has_program, replace_commands  # noqa: E402
+from lib.bulkEdit import copy_enter_to_banks, copy_to_banks, enter_has_program, has_program, replace_commands, replace_everywhere  # noqa: E402
+from lib.channelPorts import channel_ports, commands_by_channel  # noqa: E402
 from lib.configCsv import read_config_csv  # noqa: E402
 from lib.slotIO import pack_sections  # noqa: E402
 
@@ -207,6 +209,68 @@ def test_what_names_the_channel_is_of_a_type_too(demo):
     assert cells(out, ("A", ON), ("B", NUM)) == ["40", "40"]
     out, _ = replace_commands(sections, "PC", 1, 12, new_channel=5)
     assert cells(out, ("A", CH), ("B", CH)) == ["5", "5"]
+
+
+def with_ports(sections, **ports):
+    """The sections with these outputs by channel, ch5="DIN"."""
+    rows = [[c[2:], p] for c, p in ports.items()]
+    return {**sections, "Channel_Ports": pd.DataFrame(rows, columns=["Channel", "Port"])}
+
+
+def outputs(sections):
+    return channel_ports(sections["Channel_Ports"])
+
+
+def test_the_output_moves_with_its_channel(demo):
+    used = commands_by_channel(demo)
+    assert used[5] and used[2] and not used[14]
+    sections = with_ports(demo, ch5="DIN", ch10="USB", ch14="Both")
+    out, n, said = replace_everywhere(sections, "Any", 5, None, new_channel=14)
+    assert n and outputs(out) == {10: "USB", 14: "DIN"}
+    assert list(out["Channel_Ports"]["Channel"]) == ["10", "14"]
+    assert said == "The output moved too: channel 14 goes to DIN alone"
+    assert outputs(sections) == {5: "DIN", 10: "USB"}           # those given are left alone
+    pack_sections(out)
+    # And back
+    back, _, _ = replace_everywhere(out, "Any", 14, None, new_channel=5)
+    assert outputs(back) == {5: "DIN", 10: "USB"}
+
+
+@pytest.mark.parametrize("ports, args, words", [
+    # Some stay on the old channel
+    ({"ch1": "DIN"}, ("PC", 1, None, 14), "channel 1 goes to DIN alone; channel 14 goes to both USB and DIN"),
+    # Another device is on the new one
+    ({"ch5": "DIN"}, ("Any", 5, None, 2), "channel 5 goes to DIN alone; channel 2 goes to both USB and DIN"),
+    # The new one has an output of its own
+    ({"ch14": "USB"}, ("Any", 5, None, 14), "channel 5 goes to both USB and DIN; channel 14 goes to USB alone"),
+    ({"ch5": "DIN", "ch14": "USB"}, ("Any", 5, None, 14), "channel 5 goes to DIN alone; channel 14 goes to USB alone"),
+])
+def test_an_output_that_cannot_move_is_said(demo, ports, args, words):
+    sections = with_ports(demo, **ports)
+    kind, channel, number, new = args
+    out, n, said = replace_everywhere(sections, kind, channel, number, new_channel=new)
+    assert n and out["Channel_Ports"] is sections["Channel_Ports"]
+    assert said == "Output by channel, in the Global tab, was left as it is: " + words
+
+
+def test_outputs_with_nothing_to_say(demo):
+    for ports, args in (
+            ({}, ("Any", 5, None, 14, None)),                           # none set
+            ({"ch5": "DIN", "ch14": "DIN"}, ("Any", 5, None, 14, None)),    # the same one
+            ({"ch5": "DIN"}, ("PC", 5, 7, None, 8)),                    # only the number changes
+            ({"ch5": "DIN"}, ("Any", 5, None, 5, None)),                # to where it was
+            ({"ch5": "DIN"}, ("Any", 13, None, 14, None))):             # none there
+        sections = with_ports(demo, **ports)
+        out, _, said = replace_everywhere(sections, *args)
+        assert (said, outputs(out)) == ("", outputs(sections)), args
+    # A command with a Chan of its own does not follow the channel's output,
+    # and with a Global_Channel every one goes out there
+    sections = with_ports(with_list(demo, {"CommandType": "Chan", MODE: "USB"},
+                                    {"CommandType": "CC", CH: "13", NUM: "20", ON: "127"}), ch13="DIN")
+    assert replace_everywhere(sections, "Any", 13, None, 14)[1:] == (1, "")
+    df = demo["Global_Settings"].copy()
+    df.loc[df["Label"] == "Global_Channel", "Value"] = "3"
+    assert replace_everywhere(with_ports({**demo, "Global_Settings": df}, ch5="DIN"), "Any", 5, None, 14)[2] == ""
 
 
 def test_a_listen_follows_the_cc_of_its_list(demo):
