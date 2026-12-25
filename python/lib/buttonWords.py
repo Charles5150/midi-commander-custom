@@ -374,7 +374,8 @@ class _Words:
         for cmd in _under_chans([{f: str(row.get(f"{slot}_{f}", "") or "") for f in CMD_FIELDS} for slot in SLOTS]):
             if cmd["CommandType"].strip() and cmd["CommandType"].strip() != NO_COMMAND and not _yes(cmd["Off"]):
                 cmds.append(cmd)
-        cmds = [c for c in cmds if c["CommandType"].strip() != "Chan"]      # said with the command it reaches
+        # A Chan is said with the command it reaches, and alone while there is none yet
+        cmds = [c for c in cmds if c["CommandType"].strip() != "Chan"] or cmds
         if not cmds:
             return ""
         short = press == "Short"

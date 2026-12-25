@@ -89,6 +89,7 @@ class TestWords(unittest.TestCase):
         self.assertEqual(describe_each(row(chan("2 3", "USB"), one))[:2], [
             "Sends the next command on channels 2 and 3, over USB only",
             "Sends 127 on CC 20 (channels 2 and 3), over USB only"])
+        self.assertEqual(describe(row(chan("2 3"))), "Pressed, it sends the next command on channels 2 and 3.")
         # What lets it through and what stops it, as the pedal does (sim.test.mjs)
         test = {"CommandType": "If", "KeyMode_(Key)": "Value =", "Number_(PC/CC/Note)": "1", "OnValue_(CC/PB)": "0"}
         for between, reaches in ((test, True), ({}, False), ({**cc("1"), "Off": "Y"}, False)):
