@@ -40,6 +40,8 @@ Firmware versions are shown on the display at boot and reported by the tools.
 
 - **A command turned off outside the buttons can be saved.** In the desktop configurator, unticking **On** in the **At power on** list, on a bank switch or in what entering a bank sends, in a file that had no command turned off there, as the demo and the templates, made saving fail with `Invalid value 'Y' for dtype 'float64'`; undo and writing to the pedal stopped at the same point.
 
+- **The banks' notes on the cheat sheet.** The notes of the **Stage** view, key, capo, cues or lyrics, can be printed too: tick **Bank notes** at the top of the page, there when the configuration has any. A bank with only a note is printed with it. `Cheat_Sheet.py --notes` shows them from the start. (#284)
+
 - **A bank cut short is said.** A `PC` with **BankSel** above 127 and **Send bank MSB** off sends only the low part, bank 300 as 44, and nothing said so. Both editors now say it beside the command, and writing to the pedal, `CSV_to_Flash.py` included, lists the ones there are first. What is sent does not change. (#283)
 
 - **A device moved to another channel keeps its output.** **Replace commands…** moved every command of a channel, but **Output by channel** stayed on the old one, so an amp set to DIN alone went out on both, or not where it was plugged in. The output now moves too when no command stays on the old channel and the new one was free. Otherwise nothing is changed there, and the result says where each channel goes. (#282)
