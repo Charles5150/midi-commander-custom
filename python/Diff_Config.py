@@ -4,13 +4,13 @@
 pedal would change in its slot.
 
 Exit status, as diff's: 0 when nothing changes, 1 when something does, 2 when
-a configuration has a mistake, 3 when the pedal could not be read.
+a configuration has a mistake or cannot be read, 3 when the pedal could not be read.
 """
 import argparse
 import os
 import sys
 
-from lib.configCsv import read_config_csv
+from lib.configCsv import read_whole_config
 from lib.configDiff import config_sections, diff, image_sections
 from lib.firmwareNeeds import warning
 from lib.midiDevice import CONFIG_SLOTS, DeviceNotFound, DeviceTimeout, MidiCommander
@@ -19,7 +19,7 @@ from lib.slotIO import SlotError, read_image, select_slot
 
 
 def _config(path):
-    return config_sections(read_config_csv(path))
+    return config_sections(read_whole_config(path))
 
 
 def _read_slot(slot):
@@ -46,7 +46,7 @@ def main(args: argparse.Namespace) -> int:
     try:
         new = _config(args.new if args.new else args.old)
         old = _config(args.old) if args.new else None
-    except (ValueError, KeyError) as e:
+    except (OSError, ValueError, KeyError) as e:
         print(f"ERROR: {e}")
         return 2
     if args.new:
