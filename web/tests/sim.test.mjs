@@ -1359,6 +1359,27 @@ test("the editor opening lets go of a button still held (before 1.68, its note s
   assert.deepEqual(seen.filter((m) => m.startsWith("DIN")).slice(2), ["DIN 90 3c 64", "DIN 80 3c 00"]);
 });
 
+test("a note with a Duration ends on time with the editor open (before 1.68, once it was closed)", async () => {
+  const flash = await flashWith(packDemo([
+    "b = d['Button_Settings']",
+    "at = (b.Bank_Number.astype(str) == '0') & (b.Button_Identifier.astype(str) == 'A')",
+    "b.loc[at, [c for c in b.columns if c[1:2] == '_']] = float('nan')",
+    "b.loc[at, ['A_CommandType', 'A_Channel_(PC/CC/Note/PB)', 'A_Number_(PC/CC/Note)', 'A_Velocity_(Note)', 'A_Duration_(Note/PB)']] = ['Note', '1', '60', '100', '1000']",
+  ].join("\n")));
+  const sim = simWithDemo(flash);
+  sim.run(10000);
+  const seen = watch(sim);
+  sim.footswitch(8, true);
+  sim.footswitch(9, true);
+  sim.run(1500);
+  tap(sim, 4);                              // the editor opens half a second later
+  sim.footswitch(8, false);
+  sim.footswitch(9, false);
+  sim.run(1000);
+  assert.ok(textAt(sim, 0, 0, "EDIT COMMANDS"), "the editor is open");
+  assert.deepEqual(seen.filter((m) => m.startsWith("DIN")), ["DIN 90 3c 64", "DIN 80 3c 00"]);
+});
+
 test("the editor's setlist screen moves, takes out and puts in songs (before 1.23, it had none)", async () => {
   const sim = simWithDemo();
   sim.run(10000);                           // the power on banner goes by first

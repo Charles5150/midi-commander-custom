@@ -4793,9 +4793,15 @@ void handle_switches(void){
 	seq_task();		// and step sequences
 
 	uint32_t now = HAL_GetTick();
-	if(test_switches(now)) return;		// the self-test has them
+	if(test_switches(now)){		// the self-test has them
+		handle_delayed_cmds();	// what was timed to end still does
+		return;
+	}
 	wake_switches();
-	if(editor_switches(now)) return;	// the editor has the switches
+	if(editor_switches(now)){	// the editor has the switches
+		handle_delayed_cmds();
+		return;
+	}
 	preview_switches(now);
 
 	// The Command switches
@@ -4844,11 +4850,11 @@ void handle_switches(void){
 			}
 		}
 
-		bool up = let_go && sw->press_state != PRESS_IDLE;
-		if(up || (*sw_pins[i].changed & sw_pins[i].pin)){
+		// Letting go for the editor, a press just now waits for it to open
+		if(let_go ? sw->press_state != PRESS_IDLE : (*sw_pins[i].changed & sw_pins[i].pin) != 0){
 			clear_changed(sw_pins[i].changed, sw_pins[i].pin);
 
-			if(!up && switch_down(sw_pins[i].port, sw_pins[i].pin)){
+			if(!let_go && switch_down(sw_pins[i].port, sw_pins[i].pin)){
 				// Switch Down
 				record_switch_down((uint8_t)i, sw->press_state == PRESS_WAIT_SECOND);
 				display_gig_press();	// the labels, for a moment
