@@ -11,7 +11,8 @@ follows it too, so a configuration behaves the same after the move:
 - Macro, which names the bank the called list lives in, and Button, the bank
   of the button it works (unless it works one of the bank showing);
 - the power on list, which can name banks in all of those;
-- the setlist, Global_Bank, and the combinations' bank and Run_Bank.
+- the setlist, Global_Bank, Clock_Off_Banks, and the combinations' bank and
+  Run_Bank.
 
 A host changing banks by Bank_Change_CC names banks by number from outside the
 configuration, and cannot be followed.
@@ -20,6 +21,8 @@ configuration, and cannot be followed.
 import pandas as pd
 
 from lib.bankClipboard import _bank, _button
+from lib.binaryUnpacker import banks_text
+from lib.configPacker import bank_list
 from lib.flashLayout import NUM_BANKS
 
 BANK = "Bank_Number"
@@ -44,6 +47,16 @@ def _renumber(value, mapping):
     if bank not in mapping:
         return value
     return str(mapping[bank])
+
+
+def _renumber_list(value, mapping):
+    """A list of banks as "3 5-7" renumbered, or `value` untouched when it
+    names none or cannot be read: packing says what is wrong with it."""
+    try:
+        banks = bank_list(value)
+    except ValueError:
+        return value
+    return banks_text(sorted(mapping.get(b, b) for b in banks)) if banks else value
 
 
 def _cell(value) -> str:
@@ -77,7 +90,10 @@ def remap_commands(df, mapping):
             cmd_type = _cell(df.at[idx, f"{p}_CommandType"])
             key_mode = _cell(df.at[idx, mode_col]) if mode_col in df.columns else ""
             if _names_a_bank(cmd_type, key_mode):
-                df.at[idx, value_col] = _renumber(df.at[idx, value_col], mapping)
+                value = df.at[idx, value_col]
+                if not _cell(value) and cmd_type != "Button" and mapping.get(0, 0) != 0:
+                    value = "0"         # what an empty bank is, but in a Button, where it is the one showing
+                df.at[idx, value_col] = _renumber(value, mapping)
     return df
 
 
@@ -139,8 +155,11 @@ def move_bank(frames: dict, src: int, dst: int) -> dict:
     if glob is not None:
         glob = glob.copy().astype(object)
         for idx in glob.index:
-            if str(glob.at[idx, "Label"]).strip() == "Global_Bank":
+            label = str(glob.at[idx, "Label"]).strip()
+            if label == "Global_Bank":
                 glob.at[idx, "Value"] = _renumber(glob.at[idx, "Value"], mapping)
+            elif label == "Clock_Off_Banks":
+                glob.at[idx, "Value"] = _renumber_list(glob.at[idx, "Value"], mapping)
         out["global"] = glob
     return out
 

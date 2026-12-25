@@ -27,6 +27,7 @@ SOURCE = "https://github.com/Morningstar-Engineering/openmidi"
 REPLACED = {
     "fender/tonemasterpro": "Tone Master Pro",
     "ikmultimedia/tonex": "TONEX Pedal",
+    "ikmultimedia/tonexboard": "TONEX Board",
     "kemper/profiler_player": "Kemper Player",
     "line6/helix": "Helix",
     "line6/helixfloor": "Helix",
@@ -56,6 +57,16 @@ def _int(value):
         return None
 
 
+def _ends(cc: dict):
+    """The lowest and highest value of a CC, or None for one not given: some
+    write the whole range, "0-18", in both."""
+    ends = []
+    for i, value in enumerate((cc.get("min"), cc.get("max"))):
+        m = re.fullmatch(r"\s*(\d+)\s*-\s*(\d+)\s*", str(value))
+        ends.append(int(m.group(i + 1)) if m else _int(value))
+    return ends
+
+
 def _text(value) -> str:
     return re.sub(r"\s+", " ", str(value or "")).strip()
 
@@ -72,7 +83,7 @@ def command(cc: dict):
     name = _text(cc.get("name"))
     if number is None or not 0 <= number <= 127 or not name:
         return None
-    low, high = _int(cc.get("min")), _int(cc.get("max"))
+    low, high = _ends(cc)
     low = 0 if low is None or not 0 <= low <= 127 else low
     high = 127 if high is None or not 0 <= high <= 127 else high
     low, high = min(low, high), max(low, high)
