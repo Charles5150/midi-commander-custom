@@ -2433,6 +2433,34 @@ test("a long press plays back long and a double press double, at any tempo; Play
   assert.deepEqual(replay(), []);
 });
 
+test("the short press of Record that ends a recording is left out, on a button with a long or a double press too (before 1.68, playing it back recorded again)", async () => {
+  const row = (section, btn) => `${section}.loc[(${section}.Bank_Number.astype(str) == '13') & (${section}.Button_Identifier.astype(str) == '${btn}')`;
+  for (const other of ["LongPress_Settings", "DoublePress_Settings"]) {
+    const sim = simWithDemo(await flashWith(packDemo([
+      `o = d['${other}']`, "b = d['Button_Settings']",
+      `${row("o", "4")}, ['A_CommandType', 'A_Channel_(PC/CC/Note/PB)', 'A_Number_(PC/CC/Note)', 'A_OnValue_(CC/PB)', 'A_OffValue_(CC)', 'A_Toggle_(CC/PB/Note)']] = ['CC', '1', '9', '127', '0', 'N']`,
+      `${row("b", "4")}, ['A_CommandType', 'A_KeyMode_(Key)']] = ['Tap', 'Record']`,
+    ].join("\n"))));
+    sim.run(10000);
+    sim.usbIn([0xb0, 32, 13]);
+    sim.run(50);
+    tap(sim, 3);
+    sim.run(500);
+    assert.ok(infoLineIs(sim, "REC WAIT"), other);
+    sim.usbIn([0xfa]);
+    // PLAY on beat 2, and Record again on beat 4, the clock still running
+    hostClock(sim, 150, { 47: [[1, true]], 50: [[1, false]], 97: [[3, true]], 100: [[3, false]] });
+    assert.ok(infoLineIs(sim, "SAVED 1"), other);
+    sim.usbIn([0xfc]);
+    sim.run(3000);
+    const seen = watch(sim);
+    sim.usbIn([0xfa]);
+    hostClock(sim, 110);
+    assert.equal(seen.filter((m) => m.startsWith("USB b0 02")).length, 1, "PLAY played back");
+    assert.ok(!infoLineIs(sim, "REC"), "and nothing records");
+  }
+});
+
 test("with the recordings' page full, the next one rewrites it with the latest of each bank (before 1.24, there were none)", async () => {
   const sim = simWithDemo();
   sim.run(10000);
@@ -2578,6 +2606,30 @@ test("Tap Save keeps the tapped tempo in the bank's enter list, set again on ent
   again.run(10000);
   const after = tapsOnEntering(again);
   assert.ok(after.length === 3 && after.every((g) => Math.abs(g - 600) <= 2), `100 BPM after a restart: ${after}`);
+});
+
+test("Tap Out sends its four taps and no more on a host's clock between two whole tempos (before 1.68, it went on tapping)", async () => {
+  const sim = simWithDemo(await flashWith(packDemo("g = d['Global_Settings']\ng.loc[g.Label == 'Clock_Follow', 'Value'] = 'Y'")));
+  sim.run(10000);
+  let ms = 0, clocks = 0, from = 0;
+  const run = (time, bpm) => {
+    for (const end = ms + time; ms < end; ms++) {
+      if (ms - from >= (clocks * 2500) / bpm) { sim.usbIn([0xf8]); clocks++; }
+      sim.run(1);
+    }
+  };
+  sim.usbIn([0xfa]);
+  run(3000, 120.5);
+  const seen = [];
+  sim.onOutput = (port, msg) => { if (port === "USB" && msg[0] === 0xb2 && msg[1] === 64) seen.push(ms); };
+  sim.usbIn([0xb0, 32, 6]);                 // the tempo bank taps on entering
+  run(20000, 120.5);
+  assert.equal(seen.length, 4, `at ${seen}`);
+  seen.length = 0;
+  from = ms;
+  clocks = 0;
+  run(8000, 90);                            // another tempo is still tapped again
+  assert.ok(seen.length >= 4 && seen.length <= 6, `at ${seen}`);
 });
 
 test("Tap Out taps at a note division: a dotted eighth, a half, a triplet, after entering and after each change of tempo (before 1.59, only on the beat)", async () => {

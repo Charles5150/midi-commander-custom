@@ -539,6 +539,7 @@ static bool tap_is_step(const uint8_t *pRom){
  * running clock and the free beat pick it up at once. Or record, play back
  * or erase a run of presses, see record.c.
  */
+uint8_t* get_rom_pointer(uint8_t page, uint8_t sw, uint8_t cmd);
 static uint16_t scale_from, scale_to;	// a Tap Scale's tempo before and after it
 
 static void send_tap(const uint8_t *pRom, uint8_t toggleState){
@@ -557,7 +558,13 @@ static void send_tap(const uint8_t *pRom, uint8_t toggleState){
 			tempo_set_bpm(bpm == scale_to ? scale_from : (uint16_t)((bpm * 100 + pct / 2) / pct));
 		}
 		break;
-	case TAP_MODE_RECORD:	record_toggle(); return;
+	case TAP_MODE_RECORD: {
+		uint8_t sw = 0;
+		while(sw < MIDI_NUM_SWITCHES
+				&& (uint32_t)(pRom - get_rom_pointer(switch_current_page, sw, 0)) >= MIDI_ROM_KEY_STRIDE) sw++;
+		record_toggle(sw);
+		return;
+	}
 	case TAP_MODE_PLAYBACK:	record_playback_toggle(); return;
 	case TAP_MODE_ERASE:	record_erase(); return;
 	case TAP_MODE_OUT:		return;	// with no CC below it, nothing to tap

@@ -473,9 +473,16 @@ void tempo_task(void){
 	if(ext){
 		uint16_t m = ext_bpm_measured;
 		if(m >= TEMPO_BPM_MIN && m <= TEMPO_BPM_MAX){
-			if(m != bpm) tempo_set_bpm(m);
 			int d = (int)m - (int)ext_bpm_shown;
-			if(ext_bpm_shown == 0 || d >= EXT_DISPLAY_STEP || d <= -EXT_DISPLAY_STEP){
+			bool news = ext_bpm_shown == 0 || d >= EXT_DISPLAY_STEP || d <= -EXT_DISPLAY_STEP;
+			if(m != bpm){
+				// Between two whole tempos, 120.5, the measure goes from one
+				// to the other: not a tempo set, for Tap Out to tap again
+				uint8_t sets = tempo_sets;
+				tempo_set_bpm(m);
+				if(!news) tempo_sets = sets;
+			}
+			if(news){
 				ext_bpm_shown = m;
 				display_update = true;
 			}
