@@ -11,6 +11,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
 sys.path.insert(0, ROOT)
 
+from lib.blankConfig import blank_sections  # noqa: E402
 from lib.configCsv import read_config_csv  # noqa: E402
 from lib.configPacker import pack_flash_image, setlists  # noqa: E402
 from lib.setlistImport import (  # noqa: E402
@@ -47,6 +48,13 @@ class ReadTest(unittest.TestCase):
     def test_csv_without_a_header_is_its_first_column(self):
         self.assertEqual(titles(read_songs("Heroes,Bowie\nJump,Van Halen\n", "x.csv")), ["Heroes", "Jump"])
 
+    def test_csv_without_a_header_that_counts_its_songs(self):
+        self.assertEqual(titles(read_songs("1,Heroes,120\n2,Jump,90\n", "x.csv")), ["Heroes", "Jump"])
+        self.assertEqual(titles(read_songs("7,Prince\n22,Taylor Swift\n", "x.csv")), ["7", "22"])
+
+    def test_excel_s_unicode_text(self):
+        self.assertEqual(read_songs("Title\tBPM\r\nCanción\t120\r\n".encode("utf-16"), "x.txt"), [Song("Canción", 120)])
+
     def test_html_song_list(self):
         page = ("<html><table><tr><th>Title</th><th>Artist</th><th>Tempo</th></tr>"
                 "<tr><td>Heroes</td><td>Bowie</td><td>112 BPM</td></tr>"
@@ -68,6 +76,12 @@ class MatchTest(unittest.TestCase):
         self.assertEqual(match_bank("Sweet Child O' Mine", names), 3)
         self.assertEqual(match_bank("A", names), 4)        # short names only when the whole title
         self.assertIsNone(match_bank("Africa", names))
+
+    def test_a_large_name_its_info_line_goes_on_with_is_one_song_s(self):
+        names = {0: ("COME", "Come Tog"), 1: ("JUMP", "120 BPM")}
+        self.assertEqual(match_bank("Come Together", names), 0)
+        self.assertIsNone(match_bank("Come As You Are", names))
+        self.assertEqual(match_bank("Jump Around", names), 1)       # an info line about something else
 
     def test_large_names(self):
         self.assertEqual(large_name("Heroes"), "HERO")
@@ -93,6 +107,35 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(notes, [])
         pack_flash_image(out)
         self.assertNotIn("Tap", list(sections["BankEnter_Settings"].iloc[2]))   # the original is not touched
+
+    def test_songs_that_start_alike_have_a_bank_each(self):
+        songs = [Song(t, 100 + i) for i, t in enumerate((
+            "Come Together", "Come As You Are", "Somebody to Love", "Somebody Told Me", "Heroes", "Hero of the Day",
+            "I Want to Break Free", "I Want to Hold Your Hand", "Come Together"))]
+        out, places, _ = import_setlist(blank_sections(), songs, tempo=True)
+        self.assertEqual([b for _, b, _ in places], [0, 1, 2, 3, 4, 5, 6, 7, 0])
+        self.assertEqual(bank_names(out)[3], ("STM", "SomeTold"))
+        pack_flash_image(out)
+        # The next night, in another order, each is found in its own bank
+        again, places, _ = import_setlist(out, list(reversed(songs)))
+        self.assertEqual([(b, how) for _, b, how in places], [(b, "found") for b in (0, 7, 6, 5, 4, 3, 2, 1, 0)])
+        self.assertEqual(bank_names(again), bank_names(out))
+
+    def test_two_songs_in_a_bank_there_was_are_said(self):
+        sections = blank_sections()
+        naming = sections["Bank_Naming"] = sections["Bank_Naming"].astype(object)
+        naming.loc[naming["Bank_Number"].astype(str) == "4", "Bank_Info_Small"] = "Somebody"
+        _, places, notes = import_setlist(sections, [Song("Somebody to Love"), Song("Somebody Told Me")])
+        self.assertEqual([b for _, b, _ in places], [4, 4])
+        self.assertIn("Somebody to Love and Somebody Told Me are both in bank 4, whose name starts them", notes)
+
+    def test_a_tap_set_turned_off_is_left_alone(self):
+        out, _, _ = import_setlist(blank_sections(), [Song("Heroes", 112)], tempo=True)
+        enter = out["BankEnter_Settings"]
+        enter["A_Off"] = ["Y" if str(b) == "0" else "" for b in enter["Bank_Number"]]
+        out, _, _ = import_setlist(out, [Song("Heroes", 90)], tempo=True)
+        row = out["BankEnter_Settings"].iloc[0]
+        self.assertEqual((row["A_OnValue_(CC/PB)"], row["B_CommandType"], row["B_OnValue_(CC/PB)"]), ("112", "Tap", "90"))
 
     def test_a_tap_set_already_there_changes(self):
         sections = read_config_csv(ABLESET)
