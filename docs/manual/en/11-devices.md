@@ -966,6 +966,42 @@ gt1000> fx DELAY 1
 
 It has not been tried against a real GT-1000 yet. The addresses, the ASSIGN layout and the target numbers are the ones in Roland's MIDI Implementation for the GT-1000 (version 4.01), and a test checks the firmware's table against the tools', so if a unit ever disagrees the fix will be in that table and nowhere else.
 
+## Two way with a Fractal
+
+A Fractal Axe-Fx III, FM3, FM9 or AM4 can be asked about itself over USB, and a small program on the computer, `Fractal_Bridge.py`, does the asking: the pedal shows the scenes and effects by name, and its LEDs what is really on, whether it was changed with your foot, on the unit or in its editor. The Fractal and the pedal both go to the computer over USB, and there is nothing to assign on the Fractal. With no computer on stage, use the [FM3](#fractal-audio-fm3-template), [FM9](#fractal-audio-fm9-template) or [AM4](#fractal-audio-am4-template) template instead, which only sends.
+
+The bridge works with its own template, **`python/templates/Fractal_Bridge.csv`**:
+
+| Banks | Buttons |
+|---|---|
+| 0, `SCEN` | Scenes 1–8, each with the first five letters of its name; one without a name says `SC1`–`SC8`. The AM4 has four |
+| 1, `FX`, and 2, `FX2` | On and off, the effects the preset has, sixteen at most, each with its name: `DRV1` Drive 1, `DLY1` Delay 1. They change with the preset. A button with nothing to switch says `-` |
+| 3, `CTRL` | 1 and 2 the preset before and after, 3 the tuner, 4 tap tempo; A B C D the looper's Record, Play, Undo and Once, lit as the looper is |
+
+The preset's and the scene's names show on the top line, `Plexi 50W / Rhythm`. The expression pedals send CC 16 and 17 on channel 1, which the bridge passes on: assign them as **External 1** and **External 2** under **SETUP > MIDI/Remote** to use them.
+
+**To set it up:**
+
+1. Connect the Fractal and the pedal to the computer over USB. On Windows the Fractal needs Fractal Audio's own USB driver.
+2. Load `python/templates/Fractal_Bridge.csv` on the pedal, from either configurator.
+3. Start the bridge:
+
+```bash
+.venv/bin/python python/Fractal_Bridge.py
+```
+
+It says *Connected to FM3*, or whichever it finds. Leave it running while you play; Ctrl+C stops it, darkens the LEDs and gives the buttons their own labels back. If the Fractal is off, the display says *no Fractal* and the bridge waits for it. The options are in [Fractal_Bridge](13-command-line-tools.md#fractal_bridge-a-fractal-from-the-pedal): the effects the FX banks switch, in your order, and the tuner's note on the display.
+
+**Without a Fractal**, `--simulate` puts a made-up FM3 with three presets in its place, to see what it does on your pedal.
+
+<details><summary>Under the hood</summary>
+
+The buttons send CCs on channel 16, the scenes 30 to 37, the effects 40 to 55 and `CTRL` 20 to 27, and entering a bank sends CC 19 with its number, so the bridge knows which names to write. What the pedal sends on any other channel goes to the Fractal as it is, so banks of your own can be added to the template. The bridge talks to the unit in the SysEx of Fractal's [MIDI for Third-Party Devices](https://www.fractalaudio.com/downloads/misc/Axe-Fx%20III%20MIDI%20for%203rd%20Party%20Devices.pdf). The unit does not say when something changes, so the bridge asks about eight times a second, one question at a time: a change made on the unit shows in half a second or so, and one made with your foot at once. `LED_Feedback`, on in the template, lights the buttons, and the names go as [button labels](09-the-display.md#button-labels) and [text from the computer](09-the-display.md#text-from-the-computer). The template is a whole configuration, kept out of [Your rig](#your-rig-several-devices-at-once).
+
+</details>
+
+Tried on the simulated pedal, which runs the pedal's own firmware, with the made-up FM3: the names, the LEDs following the unit and the pedal, presets and the looper. Not yet tried with a real Fractal; Fractal only documents these messages for the Axe-Fx III, and the FM3, FM9 and AM4 are reported to answer the same ones. If you have one, [say how it goes](https://github.com/Charles5150/midi-commander-custom/issues). Made by `python/make_fractal_bridge_template.py`.
+
 ## Following a MOD Dwarf
 
 A MOD Dwarf can light the pedal's LEDs too, with nothing more than `LED_Feedback` (**Follow the computer** in the configurator's **Global** tab): when the Dwarf sends back the CC of a control the pedal switches, the toggle buttons that send it are lit or dark like the Dwarf, however the control was changed. Only USB comes in, as the pedal has no MIDI IN socket. A Dwarf that reports on another CC, or with other values, is followed with a [`Listen`](06-commands.md#listening-on-another-cc) command on the button.

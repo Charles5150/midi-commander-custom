@@ -193,6 +193,21 @@ Habla OSC con AbleSet y MIDI con la pedalera, con la [plantilla de AbleSet](11-d
 - **La pantalla.** `--place` pone la canción y la sección en otro sitio (`small` por defecto, toda la línea de arriba en letra pequeña), y `--channel` sigue a una plantilla pasada a otro canal. `--midi` toma parte del nombre de otro puerto, de `--list`.
 - **Cuando AbleSet se va.** Si AbleSet no está abierto, o deja de contestar durante cinco segundos, la pantalla dice *no AbleSet*, los LED se apagan, y el puente vuelve a preguntar cada cinco segundos. Mientras tanto, los comandos de los botones siguen saliendo.
 
+## Fractal_Bridge: un Fractal desde la pedalera
+
+```bash
+.venv/bin/python python/Fractal_Bridge.py
+.venv/bin/python python/Fractal_Bridge.py --effects "Drive 1,Drive 2,Delay 1,Reverb 1"
+.venv/bin/python python/Fractal_Bridge.py --simulate
+```
+
+Habla con una Axe-Fx III, FM3, FM9 o AM4 y con la pedalera, las dos conectadas al ordenador por USB, con la [plantilla del puente](11-devices.md#en-los-dos-sentidos-con-un-fractal) cargada en la pedalera, hasta Ctrl+C: las escenas y los efectos del preset por su nombre en los botones y encendidos según estén, el preset y la escena en la pantalla, el looper, el afinador y el tap.
+
+- **Efectos.** Los bancos FX encienden y apagan los efectos que tiene cada preset, primero los drives y el wah, al final el ampli y la pantalla. `--effects` los fija, hasta dieciséis, con los nombres que les da el Fractal o con sus etiquetas, `Drive 1` o `DRV1`, en el orden de los botones; uno que el preset no tenga deja su botón en `-`.
+- **El afinador.** El botón del afinador funciona por USB, pero el aparato solo envía la nota por su conector MIDI Out, con **Send Realtime SysEx** activado en sus ajustes. Con ese conector en una interfaz MIDI, `--tuner` toma parte del nombre del puerto de la interfaz, y la pantalla muestra la nota y las centésimas, `E -12`, mientras el afinador está encendido.
+- **Puertos y canales.** El puerto del Fractal se encuentra por su nombre; `--device` toma parte de otro, de `--list`. `--device-channel` es el canal MIDI del aparato, 1 por defecto, que usan los botones de preset, `--channel` sigue a una plantilla pasada a un canal que no sea el 16, y `--midi` y `--place` son como en [OBS_Bridge](#obs_bridge-obs-studio-desde-la-pedalera), con los nombres en toda la línea de arriba, `small`, por defecto.
+- **Cuando el Fractal se va.** Tras tres segundos sin respuesta los LED se apagan, la pantalla dice *no Fractal*, y el puente lo vuelve a buscar cada tres segundos.
+
 ## Kemper_Sim: un Kemper para probar Kemper_Mode sin tenerlo
 
 ```bash
