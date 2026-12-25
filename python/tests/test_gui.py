@@ -151,6 +151,7 @@ class GuiTest(unittest.TestCase):
         out = lambda code, text: lambda script, *a: subprocess.CompletedProcess([], code, text, "")
         fake = types.SimpleNamespace(CHANGES_SHOWN=2, _slot_args=lambda: [])
         changes = self.app._changes_on_pedal.__func__
+        fake._change_lines = types.MethodType(self.app._change_lines.__func__, fake)
         fake._run_tool = out(1, 'Slot 1 holds "X". Writing /tmp/a.csv to it changes:\nA\nB\nC\n3 changes\n')
         self.assertEqual(changes(fake, "/tmp/a.csv"),
                          'Slot 1 holds "X". Writing these settings to it changes:\n• A\n• B\n• … and 1 more\n3 changes')
@@ -159,6 +160,16 @@ class GuiTest(unittest.TestCase):
         fake._run_tool = out(3, "No matching MIDI device found: none\n")
         self.assertEqual(changes(fake, "/tmp/a.csv"),
                          "Could not read the pedal to say what changes. No matching MIDI device found: none")
+        # #257: what the firmware is too old for, before the changes
+        from lib.firmwareNeeds import ADVICE
+        fake._run_tool = lambda script, *a: subprocess.CompletedProcess(
+            [], 1, "Slot 2 holds no configuration: writing puts all of it there.\n",
+            f"This pedal runs firmware 1.50, too old for part of this configuration:\n- Timer needs 1.66: Global\n{ADVICE}\n"
+            "Kept slot 2 as x\n")
+        self.assertEqual(changes(fake, "/tmp/a.csv"),
+                         "This pedal runs firmware 1.50, too old for part of this configuration:\n"
+                         f"\u2022 Timer needs 1.66: Global\n{ADVICE}\n\n"
+                         "Slot 2 holds no configuration: writing puts all of it there.")
 
     def test_a_calibration_sweep_is_checked(self):
         # Readings as the live view would bring them in, without a pedal

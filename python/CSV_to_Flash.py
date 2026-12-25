@@ -5,6 +5,8 @@ import argparse
 import sys
 
 from lib.configCsv import read_config_csv
+from lib.configDiff import config_sections
+from lib.firmwareNeeds import warning
 from lib.midiDevice import (
     SYSEX_CMD_RESET,
     CONFIG_SLOTS,
@@ -47,6 +49,16 @@ def main(args: argparse.Namespace) -> int:
                 return 1
             print(f"Writing configuration slot {target + 1} "
                   f"(the pedal is running slot {active + 1})")
+
+            try:
+                version = dev.get_version()
+            except DeviceTimeout:
+                version = ""        # too old to say: write_image copes
+            too_old = warning(config_sections(sections), version)
+            if too_old:
+                print("\n".join(too_old))
+                if not args.yes and input("Write it anyway? (y/N) ").lower().strip() != "y":
+                    return 1
 
             write_image(dev, config, flash_contents, log=print, progress=progress)
 

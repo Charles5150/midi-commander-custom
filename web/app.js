@@ -2260,6 +2260,12 @@ async function writeToPedal(preset) {
   if (Number.isInteger(preset)) pick.sel.value = preset;
   const note = h("p", { class: "hint" }, "");
   const changes = h("div", {});
+  const old = state.tools.firmwareNeeds(state.config, state.version);
+  const tooOld = old.length ? h("div", { class: "wizard-warn too-old" },
+    h("p", {}, old[0]),
+    h("ul", {}, old.slice(1, -1).map((l) => h("li", {}, l.replace(/^- /, "")))),
+    h("p", {}, old[old.length - 1]),
+    h("button", { onclick: (e) => { e.target.closest("dialog").close(); state.tab = "firmware"; render(); } }, "Go to Firmware")) : null;
   // One look at a time, and over before the write: each selects a slot. A
   // look is the whole slot read and compared, so a newer one stops it
   let looking = Promise.resolve();
@@ -2292,7 +2298,7 @@ async function writeToPedal(preset) {
   pick.sel.addEventListener("change", showNow);
   showNow();
   const ok = await confirmDialog(`Write “${configName()}” to the pedal`,
-    [pick.el, note, changes, h("p", {}, `${packed.image.length} bytes. The pedal restarts when it is written.`)], "Write");
+    [pick.el, tooOld, note, changes, h("p", {}, `${packed.image.length} bytes. The pedal restarts when it is written.`)].filter(Boolean), tooOld ? "Write anyway" : "Write");
   if (!ok) { lookId++; return; }
   lookId++;     // a look still reading stops: the write goes on at once
   const slot = Number(pick.sel.value);

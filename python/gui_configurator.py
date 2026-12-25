@@ -105,6 +105,7 @@ from lib import buttonWords as button_words  # noqa: E402
 from lib.firmwareUpdate import UpdateError, check_image  # noqa: E402
 from lib import firmwareRelease as firmware_release  # noqa: E402
 from lib.slotIO import pack_sections  # noqa: E402
+from lib.firmwareNeeds import ADVICE, TOO_OLD  # noqa: E402
 from lib.slotHistory import KEEP, NAME as NAME_OF_KEPT, history_dir, versions  # noqa: E402
 from lib.undoHistory import Undo  # noqa: E402
 import lib.channelPorts as channelPorts  # noqa: E402
@@ -5116,12 +5117,22 @@ class MidiCommanderGUI(ctk.CTk):
 
     def _changes_on_pedal(self, path):
         """What writing the CSV at ``path`` changes in the slot, read from the
-        pedal: Diff_Config.py's lines, or why the pedal could not be read."""
+        pedal: Diff_Config.py's lines, or why the pedal could not be read.
+        Before them, what the pedal's firmware is too old for (#257)."""
         try:
             # The reading is kept, so the write can be undone (#214)
             p = self._run_tool("Diff_Config.py", path, "--keep", history_dir(), *self._slot_args())
         except Exception as e:  # noqa: BLE001
             return f"Could not compare with the pedal: {e}"
+        said = p.stderr.splitlines()
+        start = next((i for i, line in enumerate(said) if line.startswith(TOO_OLD)), None)
+        if start is not None:
+            end = said.index(ADVICE, start)
+            old = [said[start]] + [f"\u2022 {line[2:]}" for line in said[start + 1:end]] + [ADVICE]
+            return "\n".join(old) + "\n\n" + self._change_lines(p, path)
+        return self._change_lines(p, path)
+
+    def _change_lines(self, p, path):
         lines = p.stdout.strip().splitlines()
         if p.returncode not in (0, 1) or not lines:
             return "Could not read the pedal to say what changes. " + " ".join(lines)

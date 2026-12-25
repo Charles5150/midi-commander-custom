@@ -12,6 +12,7 @@ import sys
 
 from lib.configCsv import read_config_csv
 from lib.configDiff import config_sections, diff, image_sections
+from lib.firmwareNeeds import warning
 from lib.midiDevice import CONFIG_SLOTS, DeviceNotFound, DeviceTimeout, MidiCommander
 from lib.slotHistory import keep
 from lib.slotIO import SlotError, read_image, select_slot
@@ -23,15 +24,15 @@ def _config(path):
 
 def _read_slot(slot):
     """(slot number shown, (data, image) as read_image gives them, or None
-    when the slot is empty)."""
+    when the slot is empty, the pedal's firmware)."""
     # Left open: closing the input now and then hangs in CoreMIDI, so the
     # process ends with os._exit and the system closes the ports
     dev = MidiCommander().__enter__()
     version = dev.get_version()
     target, _, valid = select_slot(dev, None if slot is None else slot - 1)
     if target not in valid:
-        return target + 1, None
-    return target + 1, read_image(dev, version)
+        return target + 1, None, version
+    return target + 1, read_image(dev, version), version
 
 
 def report(lines, empty_text):
@@ -52,18 +53,20 @@ def main(args: argparse.Namespace) -> int:
         return report(diff(old, new), "Nothing changes: both give the pedal the same configuration.")
 
     try:
-        slot, read = _read_slot(args.slot)
+        slot, read, version = _read_slot(args.slot)
     except DeviceNotFound as e:
         print(f"No matching MIDI device found: {e}")
         return 3
     except (DeviceTimeout, SlotError) as e:
         print(f"Could not read the pedal: {e}")
         return 3
+    # On stderr: stdout is the changes, which the configurator shows after this
+    for line in warning(new, version):
+        print(line, file=sys.stderr)
     if read is None:
         print(f"Slot {slot} holds no configuration: writing puts all of it there.")
         return 1
     if getattr(args, "keep", None):
-        # On stderr: stdout is the changes, which the configurator shows
         try:
             kept = keep(slot - 1, *read, folder=args.keep)
             print(f"Kept slot {slot} as {kept}" if kept else

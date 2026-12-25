@@ -19,6 +19,7 @@ from lib.blankConfig import blank_sections
 from lib.configCsv import SECTION_ARGS, read_config_csv, write_config_csv
 from lib.configDiff import config_sections, diff, image_sections
 from lib.configPacker import pack_config, pack_flash_image, sysex_problem
+from lib.firmwareNeeds import warning
 from lib.configSchema import schema
 from lib.cheatSheet import cheat_sheet as _cheat_sheet
 import lib.deviceDictionary as devices
@@ -186,6 +187,12 @@ def changes(data: bytes, image: bytes, text: str) -> str:
     a JSON list of lines; [] when the slot already holds it."""
     pack(text)   # says what is wrong, where, as a write would
     return json.dumps(diff(image_sections(_bytes(data), _bytes(image)), config_sections(_from_json(text))))
+
+
+def firmware_needs(text: str, version: str) -> str:
+    """What a pedal on this firmware is too old for in sections JSON, as a
+    JSON list of lines (lib/firmwareNeeds.py); [] when it knows it all."""
+    return json.dumps(warning(config_sections(_from_json(text)), version))
 
 
 def on_pedal(text: str) -> str:

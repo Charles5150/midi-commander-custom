@@ -112,7 +112,8 @@ class ToolTest(unittest.TestCase):
     def run_tool(self, *argv, slot=None, keep=None):
         args = types.SimpleNamespace(old=argv[0], new=argv[1] if len(argv) > 1 else None, slot=slot, keep=keep)
         out = io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+        self.err = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(self.err):
             code = Diff_Config.main(args)
         return code, out.getvalue().strip().splitlines()
 
@@ -141,7 +142,7 @@ class ToolTest(unittest.TestCase):
     def test_against_the_pedal(self):
         sections = demo()
         config, image = pack_config(sections), pack_flash_image(sections)
-        read = [(1, (config, image))]
+        read = [(1, (config, image), "1.67")]
         original = Diff_Config._read_slot
         Diff_Config._read_slot = lambda slot: read[0]
         self.addCleanup(setattr, Diff_Config, "_read_slot", original)
@@ -152,15 +153,24 @@ class ToolTest(unittest.TestCase):
         self.assertEqual(lines[1:], ["Global: Don't resend the same PC: on -> off", "1 change"])
         self.assertEqual(self.run_tool(DEMO),
                          (0, ['Slot 1 holds "DEMO ALL", already exactly this configuration: writing changes nothing.']))
-        read[0] = (2, None)
+        read[0] = (2, None, "1.67")
         code, lines = self.run_tool(DEMO)
         self.assertEqual((code, lines), (1, ["Slot 2 holds no configuration: writing puts all of it there."]))
+
+    def test_a_pedal_too_old_is_said_apart(self):
+        # #257: on stderr, for the configurator to show before the changes
+        original = Diff_Config._read_slot
+        Diff_Config._read_slot = lambda slot: (2, None, "1.30")
+        self.addCleanup(setattr, Diff_Config, "_read_slot", original)
+        code, lines = self.run_tool(DEMO)
+        self.assertEqual((code, len(lines)), (1, 1))
+        self.assertTrue(self.err.getvalue().startswith("This pedal runs firmware 1.30, too old"), self.err.getvalue())
 
     def test_the_slot_is_kept_before_a_write(self):
         sections = demo()
         config, image = pack_config(sections), pack_flash_image(sections)
         original = Diff_Config._read_slot
-        Diff_Config._read_slot = lambda slot: (3, (config, image))
+        Diff_Config._read_slot = lambda slot: (3, (config, image), "1.67")
         self.addCleanup(setattr, Diff_Config, "_read_slot", original)
         kept = os.path.join(self.dir, "kept")
         path = self.copy("Skip_Same_PC,Y", "Skip_Same_PC,N")

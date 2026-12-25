@@ -22,7 +22,7 @@ Si lees una ranura vacía, te lo dicen en lugar de sacar un CSV. El firmware ant
 .venv/bin/python python/CSV_to_Flash.py --slot 2 my-config.csv
 ```
 
-Comprueba el CSV, dice cuánto ocupa la configuración y pregunta `Continue? (y/N)` antes de escribir nada; `--yes` o `-y` se salta la pregunta. Luego escribe la ranura y reinicia la pedalera. Termina con 0 cuando la ranura queda escrita, 1 cuando a la pregunta se responde que no, no encuentra la pedalera o no puede elegir la ranura, 2 cuando el CSV tiene un error, 3 cuando la pedalera deja de contestar y 4 cuando falla una escritura y la ranura queda incompleta.
+Comprueba el CSV, dice cuánto ocupa la configuración y pregunta `Continue? (y/N)` antes de escribir nada; `--yes` o `-y` se salta la pregunta. Si el firmware de la pedalera es demasiado antiguo para algo de ella, lista qué y dónde, con el firmware que necesita cada cosa, y pregunta `Write it anyway? (y/N)`; con `--yes` lo dice y escribe. Luego escribe la ranura y reinicia la pedalera. Termina con 0 cuando la ranura queda escrita, 1 cuando a la pregunta se responde que no, no encuentra la pedalera o no puede elegir la ranura, 2 cuando el CSV tiene un error, 3 cuando la pedalera deja de contestar y 4 cuando falla una escritura y la ranura queda incompleta.
 
 ## Flash_to_CSV: leer una configuración de vuelta
 

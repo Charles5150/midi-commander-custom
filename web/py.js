@@ -8,7 +8,7 @@ const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.7/full/";
 // Everything webBridge.py imports; tests/test_web_bridge.py keeps this complete
 const FILES = [
   "webBridge.py", "bankClipboard.py", "bankReorder.py", "blankConfig.py", "bulkEdit.py", "binaryUnpacker.py", "buttonWords.py", "channelPorts.py", "cheatSheet.py", "cmdBinaryPacker.py", "configCsv.py", "configDiff.py", "configPacker.py",
-  "configSchema.py", "deviceDictionary.py", "devices.json", "displayText.py", "flashLayout.py", "rigWizard.py", "settingsBinaryPacker.py", "setlistImport.py", "songFile.py",
+  "configSchema.py", "deviceDictionary.py", "devices.json", "displayText.py", "firmwareNeeds.py", "flashLayout.py", "rigWizard.py", "settingsBinaryPacker.py", "setlistImport.py", "songFile.py",
 ];
 
 // Published, the tools' files sit next to the page; in the repository, in python/
@@ -102,6 +102,12 @@ export class Tools {
   // What writing the configuration over a slot read from the pedal changes: lines of text
   changes(data, image, sections) {
     return JSON.parse(this._call(this.bridge.changes, data, image, JSON.stringify(sections)));
+  }
+
+  // What a pedal on this firmware is too old for: a heading, "- " lines and
+  // what to do, or [] when it knows it all
+  firmwareNeeds(sections, version) {
+    return JSON.parse(this._call(this.bridge.firmware_needs, JSON.stringify(sections), version));
   }
 
   // The configuration as the pedal holds it once written, kept to compare with later
