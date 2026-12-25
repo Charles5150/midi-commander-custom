@@ -185,6 +185,13 @@ class CommunityTest(unittest.TestCase):
         # The hand-checked ones are left out, and are in devices.json
         self.assertLessEqual(set(openmidi.REPLACED.values()), set(dd.BY_NAME))
 
+    def test_none_is_one_of_the_checked_devices(self):
+        """A new device of theirs that is already ours goes in REPLACED."""
+        plain = lambda name: "".join(c for c in name.lower() if c.isalnum())  # noqa: E731
+        ours = {plain(d["name"]) for d in dd.DEVICES} | {plain(d["maker"] + d["name"]) for d in dd.DEVICES}
+        self.assertEqual([d["name"] for d in dd.community()
+                          if plain(d["model"]) in ours or plain(d["name"]) in ours], [])
+
     def test_a_pick_names_its_commands(self):
         tmp = "Tone Master Pro"
         self.assertEqual(dd.find(tmp)["maker"], "Fender")
@@ -206,6 +213,8 @@ class CommunityTest(unittest.TestCase):
         self.assertEqual(cc(64, 64, 127), {"name": "X", "type": "CC", "number": 64, "on": 127})
         self.assertEqual(cc(7, None, None)["off"], 0)
         self.assertEqual(cc(7, "0-127", "Max")["on"], 127)
+        # the whole range in both: up to 18, not to 127
+        self.assertEqual((cc(4, "0-18", "0-18")["on"], cc(4, "0-18", "0-18")["off"]), (18, 0))
         self.assertIsNone(cc("User-defined", 0, 127))
         self.assertIsNone(cc(128, 0, 127))
         d = openmidi.device("M", "D", {"cc": [{"name": "A", "value": 1, "min": 0, "max": 127},
