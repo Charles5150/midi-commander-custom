@@ -128,7 +128,7 @@ typedef struct {
 
 typedef struct {
 	uint32_t systick_timout;
-	uint8_t *pRomCmd;
+	uint8_t cmd[MIDI_ROM_CMD_SIZE];	// a copy: with a Use, the command sent is in a buffer that goes
 	uint8_t channel;	// the channel a Chan command forced, 0 for none
 	uint8_t outputs_off;	// and the outputs it turned off
 } delayed_cmd_t;
@@ -1504,7 +1504,7 @@ void handle_delayed_cmds(void){
 	for(int i=0; i<MAX_DELAYED_CMDS; i++){
 		uint32_t due = delayed_cmds[i].systick_timout;
 		if(due != UINT32_MAX && (int32_t)(HAL_GetTick() - due) > 0){	// safe across the tick wrapping
-			uint8_t* pRom = delayed_cmds[i].pRomCmd;
+			uint8_t* pRom = delayed_cmds[i].cmd;
 			// The Off goes where the On went, whatever Chan command sent it
 			midiCmd_force_channel(delayed_cmds[i].channel);
 			midiCmd_limit_outputs(delayed_cmds[i].outputs_off);
@@ -1533,13 +1533,22 @@ void handle_delayed_cmds(void){
 
 // Sets the cmd point to switch off and the delay timeout into the delayed cmds table
 void set_cmd_duration_delay(uint8_t *pRom){
+	uint32_t due = HAL_GetTick() + midiCmd_get_delay(pRom);
+	due -= (due == UINT32_MAX);	// that one means free
 	int slot = get_available_delayed_cmd_slot();
 	if(slot >= 0){
-		delayed_cmds[slot].pRomCmd = pRom;
+		memcpy(delayed_cmds[slot].cmd, pRom, MIDI_ROM_CMD_SIZE);
 		delayed_cmds[slot].channel = midiCmd_forced_channel();
 		delayed_cmds[slot].outputs_off = midiCmd_outputs_off();
-		uint32_t due = HAL_GetTick() + midiCmd_get_delay(pRom);
-		delayed_cmds[slot].systick_timout = due - (due == UINT32_MAX);	// that one means free
+		delayed_cmds[slot].systick_timout = due;
+	}
+	// Sent again before its Off: that one waits too, or it would cut this one short
+	for(int i=0; i<MAX_DELAYED_CMDS; i++){
+		if(delayed_cmds[i].systick_timout != UINT32_MAX
+				&& delayed_cmds[i].channel == midiCmd_forced_channel()
+				&& !memcmp(delayed_cmds[i].cmd, pRom, MIDI_ROM_CMD_SIZE)){
+			delayed_cmds[i].systick_timout = due;
+		}
 	}
 }
 
@@ -1782,7 +1791,8 @@ void handle_cmd_sw_up(uint8_t *pRom, uint8_t toggleState){
 		}
 		break;
 	case CMD_KEY_NIBBLE:
-		if(!midiCmd_get_cmd_toggle(pRom)) {
+		// Down leaves the key pressed, and Up has already let it go
+		if(!midiCmd_get_cmd_toggle(pRom) && !(pRom[0] & 0x0F)) {
 			if(midiCmd_get_delay(pRom) == 0) {
 				// No cmd duration delay, so immediately release
 				update_keyboard_state(pRom[1], pRom[2], 0); // Release

@@ -96,7 +96,7 @@ La mayoría de los comandos tienen un «on» y un «off»: el `OnValue` y el `Of
 | `Toggle` | `Duration` | Qué pasa |
 |---|---|---|
 | N | 0 | «On» al pisar y «off» al soltar: momentáneo. |
-| N | más de 0 | «On» al pisar y «off» automático pasado ese tiempo, aunque sigas pisando. Solo notas, pitch bend y teclas; un CC ignora la duración. |
+| N | más de 0 | «On» al pisar y «off» automático pasado ese tiempo, aunque sigas pisando. Si pisas otra vez antes, el tiempo empieza de nuevo (firmware 1.68). Solo notas, pitch bend y teclas; un CC ignora la duración. |
 | Y | | La primera pulsación envía «on», la siguiente «off», y así sucesivamente. |
 
 El estado del toggle se guarda por botón y por banco, y es el que manda en el LED y en la casilla de la pantalla.
