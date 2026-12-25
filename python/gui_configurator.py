@@ -6,7 +6,6 @@ set of values is a drop-down or a check box; numeric fields only accept
 numbers inside their valid range.
 """
 
-import collections
 import contextlib
 import datetime
 import os
@@ -3995,6 +3994,7 @@ class MidiCommanderGUI(ctk.CTk):
             return
         self.pedal_frame = None
         self.pedal_shown = {}
+        self.lbl_pedal_values.configure(text="")
         if self.self_test is not None and version is None:
             self.self_test = None
             self.btn_self_test.configure(text="Start the self-test", **STAGE_BUTTON)
@@ -4157,7 +4157,7 @@ class MidiCommanderGUI(ctk.CTk):
         frame = ctk.CTkFrame(tab, fg_color="transparent")
         frame.pack(fill="both", expand=True, padx=10, pady=10)
         self.monitor = None           # midi_monitor.Monitor while listening
-        self.monitor_entries = collections.deque(maxlen=midi_monitor.KEEP)
+        self.monitor_entries = midi_monitor.History()
         self.monitor_filter = midi_monitor.Filter()
         self.monitor_last = None      # the last entry shown, for the time since it
         self.monitor_shown = 0
