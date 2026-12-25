@@ -847,6 +847,25 @@ class GuiTest(unittest.TestCase):
         self.assertEqual(at("5", "3", "A_Channel_(PC/CC/Note/PB)"), "6")
         app.undo_change()                       # the replace, as one step
         self.assertEqual(at("5", "3", "A_Channel_(PC/CC/Note/PB)"), "5")
+        # A channel's output goes with it (#282), and undo takes both back
+        def outputs():
+            app._collect()
+            return dict(zip(app.df_channel_ports["Channel"].astype(str), app.df_channel_ports["Port"]))
+        app.channel_port_widgets[5].set("DIN")
+        app._note_change()
+        app.replace_commands()
+        win = app.bulk_window
+        win.channel.set("5")
+        win.new_channel.set("14")
+        with mock.patch.object(g.messagebox, "showinfo") as info:
+            win.ok()
+        app.update()
+        self.assertIn("The output moved too: channel 14 goes to DIN alone.", info.call_args.args[1])
+        self.assertEqual(outputs(), {"14": "DIN"})
+        app.undo_change()
+        self.assertEqual(outputs(), {"5": "DIN"})
+        app.undo_change()
+        self.assertEqual(outputs(), {})
         app.undo_change()                       # and the copy
         self.assertEqual([at(b, "3", "A_CommandType") for b in ("4", "5", "6")], before)
         app.load_csv(CSVS[0])               # back as it was, for the other tests

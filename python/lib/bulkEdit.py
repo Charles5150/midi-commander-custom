@@ -18,6 +18,7 @@ import pandas as pd
 
 from lib.bankClipboard import _bank, _button, _replace, _snapshot
 from lib.bankReorder import copy_button, paste_button
+from lib.channelPorts import follow
 from lib.cmdBinaryPacker import IF_PROGRAM_NAMES, channel_list_text, parse_channel_list
 
 ENTER_SECTION = "BankEnter_Settings"
@@ -303,3 +304,11 @@ def replace_commands(sections, kind="Any", channel=None, number=None, new_channe
             out[name] = df
             count += n
     return out, count
+
+
+def replace_everywhere(sections, kind="Any", channel=None, number=None, new_channel=None, new_number=None):
+    """(sections, changed, what to say of the outputs): replace_commands, and
+    the output of a channel that moved whole (Channel_Ports) moved with it."""
+    out, count = replace_commands(sections, kind, channel, number, new_channel, new_number)
+    out, said = follow(sections, out, new_channel)
+    return out, count, said

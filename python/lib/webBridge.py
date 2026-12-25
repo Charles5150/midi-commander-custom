@@ -317,9 +317,10 @@ def has_program(text: str, bank: int, button: str) -> bool:
 
 
 def replace_commands(text: str, kind: str, channel, number, new_channel, new_number) -> str:
-    """{"sections", "changed"}: a command replaced everywhere (lib/bulkEdit.py); "" for any."""
+    """{"sections", "changed", "outputs"}: a command replaced everywhere (lib/bulkEdit.py); "" for any."""
     def opt(v):
         v = str(v if v is not None else "").strip()
         return int(v) if v else None
-    sections, changed = bulk.replace_commands(_from_json(text), kind, opt(channel), opt(number), opt(new_channel), opt(new_number))
-    return json.dumps({"sections": json.loads(_to_json(sections)), "changed": changed})
+    sections, changed, outputs = bulk.replace_everywhere(
+        _from_json(text), kind, opt(channel), opt(number), opt(new_channel), opt(new_number))
+    return json.dumps({"sections": json.loads(_to_json(sections)), "changed": changed, "outputs": outputs})

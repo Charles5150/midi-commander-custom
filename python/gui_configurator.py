@@ -2603,7 +2603,8 @@ class MidiCommanderGUI(ctk.CTk):
         numbered(kind.get())
         ctk.CTkLabel(
             win, font=FONT_SMALL, text_color=MUTED, justify="left", wraplength=440,
-            text="To move a device to another channel: Any type, its channel, and the new channel. An "
+            text="To move a device to another channel: Any type, its channel, and the new channel. Its "
+                 "output by channel moves too when nothing else uses either channel. An "
                  "empty channel in a command is channel 1. Undo takes it all back.",
         ).pack(padx=16, pady=(4, 0), anchor="w")
 
@@ -2617,7 +2618,7 @@ class MidiCommanderGUI(ctk.CTk):
 
         def replace():
             try:
-                done, changed = bulk_edit.replace_commands(
+                done, changed, outputs = bulk_edit.replace_everywhere(
                     sections, "Any" if kind.get() == "Any type" else kind.get(),
                     None if channel.get() == "Any channel" else int(channel.get()), opt(number.get()),
                     None if new_channel.get() == "Keep channel" else int(new_channel.get()), opt(new_number.get()))
@@ -2630,7 +2631,7 @@ class MidiCommanderGUI(ctk.CTk):
             win.destroy()
             self._apply_bulk(done)
             self.bulk_said = f"{changed} command{'s' if changed != 1 else ''} changed"
-            messagebox.showinfo("Replace Commands", self.bulk_said + ".")
+            messagebox.showinfo("Replace Commands", self.bulk_said + "." + (f"\n\n{outputs}." if outputs else ""))
 
         self._dialog_buttons(win, "Replace", replace)
         win.kind, win.channel, win.number, win.new_channel, win.new_number, win.ok = (

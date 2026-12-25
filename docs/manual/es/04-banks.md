@@ -166,6 +166,8 @@ Los bancos de las canciones se parecen mucho, y un cambio corriente, un pedal nu
 
 Un comando sin canal escrito está en el canal 1. Solo se miran los comandos que salen por un canal (PC, CC, Note, PB, Pressure, CCInc y PCInc) y los que nombran uno: un `If` sobre el último programa enviado por él cuenta como un PC, un `Exp` que lleva un pedal a un CC en un canal propio cuenta como un CC, y una lista de `Chan` cambia su canal cuando el comando de debajo es de los buscados; Bank, Macro, SysEx y los demás se quedan como están. Dice cuántos comandos ha cambiado, o que no coincide ninguno.
 
+La [salida por canal](06-commands.md#todo-un-canal-a-una-salida) de un aparato va con él: con el canal 2 del ampli puesto solo en DIN, pasarlo al canal 5 pone el 5 solo en DIN y devuelve el 2 a las dos salidas. Lo hace cuando no queda ningún comando en el canal viejo y el nuevo no tenía ni comandos ni una salida propia. Si no, las salidas se quedan como están, porque cambiarlas se las cambiaría también a otro aparato, y el resultado dice por dónde sale cada canal, para ponerlas a mano.
+
 ## Vista previa de banco
 
 En mitad de una canción, un pie que roza Bank Up cambia el patch, y con él la canción. Con la vista previa activada, Bank Up y Bank Down solo *enseñan* el banco al que irían y no envían nada; uno de los ocho botones te lleva allí.
