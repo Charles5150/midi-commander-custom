@@ -1,7 +1,9 @@
 """Hand written CSVs: pack as written, or say what is wrong and where (#118)."""
 
+import json
 import os
 import sys
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -10,6 +12,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 import lib.flashLayout as layout  # noqa: E402
 import lib.cmdBinaryPacker as cbp  # noqa: E402
 import lib.configPacker as packer  # noqa: E402
+import lib.webBridge as bridge  # noqa: E402
 from lib.configCsv import read_config_csv  # noqa: E402
 
 DEMO_CSV = os.path.join(os.path.dirname(HERE), "demo-all-features.csv")
@@ -159,6 +162,54 @@ class ValueTest(unittest.TestCase):
         self.assertEqual(self.pack_one(**sysex, **{"Number_(PC/CC/Note)": "15"})[1], 15)
         with self.assertRaises(ValueError):
             self.pack_one(**sysex, **{"Number_(PC/CC/Note)": "16"})
+
+
+class NameTest(unittest.TestCase):
+    """Words that mean an empty cell elsewhere are names in a name."""
+    WORDS = ["NA", "N/A", "None", "NULL", "null", "n/a", "#N/A", "<NA>"]
+
+    def test_they_last_through_the_csv_and_the_pedal(self):
+        sections = json.loads(bridge.blank())
+        banks, buttons = sections["Bank_Naming"], sections["Button_Settings"]
+        held = sections["LongPress_Settings"]
+        for i, word in enumerate(self.WORDS):
+            banks["rows"][i][1:3] = [word, word]
+            buttons["rows"][i][buttons["columns"].index("Label")] = word
+            held["rows"][i][held["columns"].index("Long_Label")] = word
+        cycle = buttons["rows"][20]
+        for column, value in (("A_CommandType", "Cycle"), ("A_OnValue_(CC/PB)", "NA"), ("B_CommandType", "PC"),
+                              ("B_Number_(PC/CC/Note)", "1")):
+            cycle[buttons["columns"].index(column)] = value
+        next(r for r in sections["Global_Settings"]["rows"] if r[0] == "ConfigName")[1] = "NULL"
+        sections["Preset_Names"] = {"columns": ["Program", "Name"],
+                                    "rows": [[str(i), w] for i, w in enumerate(self.WORDS + ["Default"])]}
+        sections["Setlist"] = {"columns": ["Position", "Bank_Number", "List", "Name"], "rows": [["1", "0", "1", "Default"]]}
+        text = json.dumps(sections)
+
+        read = json.loads(bridge.csv_to_sections(bridge.sections_to_csv(text).encode("utf-8")))
+        back = json.loads(bridge.image_to_sections(*bridge.pack(text)))
+        for got in (read, back):
+            def column(section, name):
+                return [r[got[section]["columns"].index(name)] for r in got[section]["rows"]]
+            n = len(self.WORDS)
+            self.assertEqual(column("Bank_Naming", "Bank_Name_Large")[:n], self.WORDS)
+            self.assertEqual(column("Bank_Naming", "Bank_Info_Small")[:n], self.WORDS)
+            self.assertEqual(column("Button_Settings", "Label")[:n], self.WORDS)
+            self.assertEqual(column("LongPress_Settings", "Long_Label")[:n], self.WORDS)
+            self.assertEqual(column("Button_Settings", "A_OnValue_(CC/PB)")[20], "NA")
+            self.assertEqual(column("Preset_Names", "Name")[:n + 1], self.WORDS + ["Default"])
+            self.assertEqual(column("Setlist", "Name")[0], "Default")
+            self.assertIn(["ConfigName", "NULL"], [r[:2] for r in got["Global_Settings"]["rows"]])
+
+    def test_elsewhere_they_are_an_empty_cell(self):
+        text = "* Button_Settings,,\nBank_Number,Label,A_CommandType,A_OnValue_(CC/PB)\n0,NA,CC,NA\n"
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "x.csv")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+            row = read_config_csv(path)["Button_Settings"].iloc[0]
+        self.assertEqual(row["Label"], "NA")
+        self.assertNotEqual(row["A_OnValue_(CC/PB)"], row["A_OnValue_(CC/PB)"])     # NaN
 
 
 class GlobalSettingsTest(unittest.TestCase):

@@ -17,6 +17,28 @@ from lib.configSchema import GLOBAL_GROUPS
 
 PAD = "," * 50
 
+# What pandas would take for an empty cell, as a spreadsheet's or a database's
+# way of saying so. In a name or a label they are what someone wrote.
+NO_VALUE = {"#N/A", "#N/A N/A", "#NA", "-1.#IND", "-1.#QNAN", "-NaN", "-nan", "1.#IND", "1.#QNAN", "<NA>",
+            "N/A", "NA", "NULL", "NaN", "None", "n/a", "nan", "null"}
+NAMES = {"Bank_Name_Large", "Bank_Info_Small", "Label", "On_Label", "Long_Label", "Name"}
+
+
+def _without_no_values(df):
+    """The frame with NO_VALUE words emptied, except where a name goes: the
+    NAMES columns, the configuration's own name and a Cycle's label."""
+    for col in df.columns:
+        if col in NAMES:
+            continue
+        empty = df[col].isin(NO_VALUE)
+        if col == "Value" and "Label" in df:
+            empty &= df["Label"].str.strip().ne("ConfigName")
+        elif col.endswith("_OnValue_(CC/PB)") and f"{col[0]}_CommandType" in df:
+            empty &= df[f"{col[0]}_CommandType"].ne("Cycle")
+        if empty.any():
+            df[col] = df[col].mask(empty)
+    return df
+
 
 def _with_commas(text: str) -> str:
     """The CSV with commas between its cells, whichever separator it came with."""
@@ -61,10 +83,12 @@ def read_config_csv(path: str) -> dict:
         if not text.strip():
             continue
         df = pd.read_csv(
-            io.StringIO(text), delimiter=",", header=0, engine="python", dtype=str
+            io.StringIO(text), delimiter=",", header=0, engine="python", dtype=str,
+            keep_default_na=False, na_values=[""],
         ).dropna(how="all")
         df = df.loc[:, ~df.columns.str.contains("^Unnamed")]
         df.columns = df.columns.str.strip()
+        df = _without_no_values(df)
         if name == "Expression_Settings" and "Display" in df:
             legacy = df["Display"].str.strip().str.casefold().eq("details")
             df.loc[legacy, "Display"] = "Bar+Label"
