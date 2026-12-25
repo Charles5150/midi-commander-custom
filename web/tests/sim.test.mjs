@@ -3283,7 +3283,7 @@ test("a Key Down with no Duration stays pressed when the foot rises, and one Up 
 });
 
 test("a note with a Duration: numbered by a Use it lets go of its own number, and played again it lasts its whole time (before 1.68, a note stayed on)", async () => {
-  const note = { CommandType: "Note", Channel: "1", Number: "60", Velocity: "100", Duration: "500", Toggle: "N" };
+  const note = { CommandType: "Note", Channel: "1", Number: "60", Velocity: "100", Duration: "120", Toggle: "N" };
   const sim = simWithDemo(await flashWith(homeLists({
     1: [{ CommandType: "Value", KeyMode: "Add", Number: "1", OnValue: "5" }, { CommandType: "Value", KeyMode: "Use", Number: "1" }, note],
     2: [note],
