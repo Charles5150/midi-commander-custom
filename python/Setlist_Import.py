@@ -17,7 +17,7 @@ import argparse
 import os
 import sys
 
-from lib.configCsv import read_config_csv, write_sections
+from lib.configCsv import read_whole_config, write_sections
 from lib.setlistImport import import_setlist, read_songs
 
 
@@ -36,7 +36,7 @@ def main(args: argparse.Namespace) -> int:
             print(f"{i:2}  {s.title}" + (f"  ({s.bpm} BPM)" if s.bpm else ""))
         return 0
     try:
-        sections = read_config_csv(args.csv)
+        sections = read_whole_config(args.csv)
         name = args.name if args.name is not None else os.path.splitext(os.path.basename(args.setlist))[0]
         out_sections, places, notes = import_setlist(
             sections, songs, args.list, name, new_banks=not args.no_new_banks, tempo=not args.no_tempo)
@@ -49,7 +49,11 @@ def main(args: argparse.Namespace) -> int:
     for n in notes:
         print(f"note: {n}")
     out = args.output or args.csv
-    write_sections(out, out_sections, f"Setlist {args.list} imported from {os.path.basename(args.setlist)}")
+    try:
+        write_sections(out, out_sections, f"Setlist {args.list} imported from {os.path.basename(args.setlist)}")
+    except OSError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
     print(f"Setlist {args.list} written to {out}")
     return 0
 
