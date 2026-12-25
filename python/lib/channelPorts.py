@@ -173,6 +173,58 @@ def apply(sections: dict) -> dict:
     return out
 
 
+def commands_by_channel(sections: dict) -> collections.Counter:
+    """How many commands follow each channel's output: those on it with no Chan
+    or driver of their own above. With a Global_Channel all are on that one."""
+    every = {c: c for c in range(1, 17)}
+    forced = global_channel(sections.get("Global_Settings"))
+    found = collections.Counter()
+    for name in LIST_SECTIONS:
+        df = sections.get(name)
+        if df is None:
+            continue
+        for _, row in df.iterrows():
+            commands = _commands(row.to_dict())
+            found.update(c for c in (_needs_chan(commands, i, every, forced) for i in range(len(commands)))
+                         if c is not None)
+    return found
+
+
+def _goes_to(channel, ports) -> str:
+    port = ports.get(channel)
+    return f"channel {channel} goes to " + (f"{port} alone" if port else "both USB and DIN")
+
+
+def follow(before: dict, after: dict, new_channel):
+    """(sections, what to say) once commands of ``before`` were moved to
+    ``new_channel``, giving ``after`` (#282). The output of the channel they
+    left goes with them when none stayed on it and the new one was free, with no
+    commands and no output of its own. Otherwise nothing is changed, and what
+    is said tells where each goes; "" when there is nothing to say."""
+    try:
+        ports = channel_ports(before.get(SECTION))
+    except ValueError:
+        return after, ""            # packing says what is wrong with it
+    if not ports or new_channel is None:
+        return after, ""
+    had, has = commands_by_channel(before), commands_by_channel(after)
+    left = [c for c in sorted(had) if has[c] < had[c]]
+    differ = [c for c in left if ports.get(c) != ports.get(new_channel)]
+    if not differ:
+        return after, ""
+    old = differ[0]
+    if len(left) == 1 and not has[old] and not had[new_channel] and new_channel not in ports:
+        df = after[SECTION].copy().astype(object)
+        channels = df["Channel"].map(lambda v: safe_int(cell_text(v), 0))
+        df.loc[channels == old, "Channel"] = str(new_channel)
+        df = df[channels != new_channel]            # a row saying Both
+        df = df.sort_values("Channel", key=lambda s: s.map(lambda v: safe_int(cell_text(v), 0)), kind="stable")
+        moved = {**after, SECTION: df.reset_index(drop=True)}
+        return moved, f"The output moved too: {_goes_to(new_channel, {new_channel: ports[old]})}"
+    return after, ("Output by channel, in the Global tab, was left as it is: "
+                   + ", ".join(_goes_to(c, ports) for c in differ) + f"; {_goes_to(new_channel, ports)}")
+
+
 def _columns(df, rows) -> list:
     """The section's columns, with any a Chan added after them."""
     columns = list(df.columns)

@@ -20,13 +20,13 @@ The shortcuts are given as on macOS; on Windows and Linux Ctrl takes the place o
 
 **File**
 
-- **Open a CSV File…** (Cmd+O) opens a configuration file. `python/demo-all-features.csv` is loaded at start, so every feature is there to look at straight away.
+- **Open a CSV File…** (Cmd+O) opens a configuration file; any other CSV is refused, and what is open stays. `python/demo-all-features.csv` is loaded at start, so every feature is there to look at straight away.
 - **Start from Your Rig…** makes a configuration for the devices on your board, up to four, each on its MIDI channel, from their templates, then lists what to set on each device; see [Your rig](11-devices.md#your-rig-several-devices-at-once).
 - **Start Empty** begins a configuration with nothing on its buttons and the settings at their usual values.
 - **Save** (Cmd+S) writes the current settings to the open file, and **Save As…** (Cmd+Shift+S) to a new one, which stays the open file from then on.
 - The demo, the sample and the [templates](11-devices.md) come with the tools and are never overwritten: opened, they are a starting point, and the first **Save** asks where to keep your copy.
 - Opening another file or closing the configurator with changes not saved asks first.
-- **Print a Cheat Sheet…** (Cmd+P) opens the configuration in the browser as a page to print, for the floor, the band or the tech: one block per bank in use with its eight switches laid out as on the pedal, their labels and what each press sends in words, with a known device's own names (`HX Stomp: Snapshot 1`); then the setlist in its order with each song's tempo, the expression pedals, the power on list, the bank switches and the combinations. The browser's **Print** makes paper or a PDF of it. It shows the settings as they are now, saved or not, and a configuration with a mistake makes none. See [Cheat_Sheet](13-command-line-tools.md#cheat_sheet-a-page-to-print).
+- **Print a Cheat Sheet…** (Cmd+P) opens the configuration in the browser as a page to print, for the floor, the band or the tech: one block per bank in use with its eight switches laid out as on the pedal, their labels and what each press sends in words, with a known device's own names (`HX Stomp: Snapshot 1`); then the setlist in its order with each song's tempo, the expression pedals, the power on list, the bank switches and the combinations. The browser's **Print** makes paper or a PDF of it. It shows the settings as they are now, saved or not, and a configuration with a mistake makes none. See [Cheat_Sheet](13-command-line-tools.md#cheat_sheet-a-page-to-print). **Bank notes**, at the top of the page, adds the notes of the Stage view.
 
 **Edit**
 
@@ -73,7 +73,7 @@ The configurator listens on every MIDI input the computer has: a device plugged 
 
 Or pick the command by name. **Device** beside **Learn** opens a menu of the devices the [templates](11-devices.md) are for, each with its MIDI map: **Line 6 HX Stomp > FS4**, **Eventide H90 > Perform 3**, **Strymon TimeLine > Looper record**. The pick fills the type, the number, the values and the toggle as that device wants them; the channel stays as it was, or on an empty slot becomes the channel the device is already on in this configuration. For the FM3, the H90 and the RC-600, which come with no CC assigned, the numbers are the ones their templates use and have to be assigned on the device the same way.
 
-Below them, **More devices, from OpenMIDI** holds 570 more, by maker: amps, pedals, synths and modelers from [OpenMIDI](https://github.com/Morningstar-Engineering/openmidi), the MIDI maps Morningstar's users write down, **Fender > Tone Master Pro > Looper PLAY/STOP**, **Boss > Katana > FX1 SW Toggle**. They are as their contributors wrote them and have not been checked here, so check a number against the device's manual when it does not do what its name says. A CC whose values run from 0 up is picked as a toggle between the two ends, and one whose values are all 64 or more, or one value, as a press that sends the top one. A community device picked once joins the devices above it, so the next command for it is one menu away. The devices that have a template are left out of it: theirs are the checked maps.
+Below them, **More devices, from OpenMIDI** holds 589 more, by maker: amps, pedals, synths and modelers from [OpenMIDI](https://github.com/Morningstar-Engineering/openmidi), the MIDI maps Morningstar's users write down, **Fender > Tone Master Pro > Looper PLAY/STOP**, **Boss > Katana > FX1 SW Toggle**. They are as their contributors wrote them and have not been checked here, so check a number against the device's manual when it does not do what its name says. A CC whose values run from 0 up is picked as a toggle between the two ends, and one whose values are all 64 or more, or one value, as a press that sends the top one. A community device picked once joins the devices above it, so the next command for it is one menu away. The devices that have a template are left out of it: theirs are the checked maps.
 
 A CC or a Program Change already written also shows the device's name for it, in green: **HX Stomp: Snapshot 2**. The device on a channel is the one picked there, or else the one with a template whose map holds most of the CCs the configuration sends on that channel, at least three of them and four in five; a configuration made from a template is named from the start. A community device is never guessed, as hundreds of maps would match almost anything: pick it once on that channel. The names follow the number and value as they are typed.
 
@@ -98,7 +98,7 @@ Everything the bank owns goes with it: its name, its buttons with all three comm
 - `If` commands testing `Bank is` or `Bank is not`;
 - `Macro` commands, which name the bank of the list they run, and `Button` commands naming a bank;
 - the same commands in the [power on list](04-banks.md#at-power-on);
-- the [setlist](04-banks.md#setlist), the [global buttons bank](05-buttons.md#global-buttons) and the [combinations](05-buttons.md#two-switches-together).
+- the [setlist](04-banks.md#setlist), the [global buttons bank](05-buttons.md#global-buttons), the [banks with no clock](07-tempo.md#where-the-clock-goes) and the [combinations](05-buttons.md#two-switches-together).
 
 A host that changes banks by number, with **Change bank from MIDI** (`Bank_Change_Mode`) in the Global tab, is outside the configuration: if it names a bank you moved, change it there too.
 
