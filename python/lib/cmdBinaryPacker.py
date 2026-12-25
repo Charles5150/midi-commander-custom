@@ -383,11 +383,11 @@ def get_hid_code(val):
     if s_val.lower() in HID_SPECIAL_KEYS:
         return HID_SPECIAL_KEYS[s_val.lower()]
 
-    # Fallback to raw int
+    # Or the key's own HID number; empty is no key, for the modifiers alone
     try:
-        return int(float(s_val))
-    except (ValueError, OverflowError):
-        return 0
+        return ranged_int(val, 0, 255, "Key OnValue", 0)
+    except ValueError:
+        raise ValueError(f"Key OnValue must be the name of a key or its number, 0-255, not {s_val!r}") from None
 
 
 def cell_text(val) -> str:
@@ -413,6 +413,18 @@ def ranged_int(val, low, high, what, default=None) -> int:
     if number is None or number != int(number) or not low <= number <= high:
         raise ValueError(f"{what} must be {low}-{high}, " + (f"not {text!r}" if text else "and it is empty"))
     return int(number)
+
+
+def data_byte(cmd, column, what) -> int:
+    """A MIDI data byte from a column of ``cmd``, 0-127; empty is 0. A value
+    that does not fit is an error: cut to its low seven bits, as it used to be,
+    program 128 went out as 0 and CC 200 as CC 72."""
+    return ranged_int(cmd.get(column), 0, 127, what, 0)
+
+
+def duration_byte(cmd, what) -> int:
+    """A Duration in tens of milliseconds, 0-127."""
+    return data_byte(cmd, "Duration_(Note/PB)", f"{what} Duration, in steps of 10 ms,")
 
 
 def channel_nibble(val) -> int:
@@ -445,25 +457,26 @@ def cmd_pc(cmd):
         # No Bank Select at all: both bytes marked as absent
         return [
             CMD_PC_NIBBLE | channel_nibble(cmd["Channel_(PC/CC/Note/PB)"]),
-            safe_int(cmd["Number_(PC/CC/Note)"]) & 0x7F,
+            data_byte(cmd, "Number_(PC/CC/Note)", "PC Number"),
             PC_FORCE if force else 0x80,
             0xFF,
         ]
 
-    bank_select_low = safe_int(cmd["BankSelect_(PC)"]) & 0x7F
+    bank_select = ranged_int(cmd["BankSelect_(PC)"], 0, 16383, "PC BankSelect", 0)
+    bank_select_low = bank_select & 0x7F
 
     bs_high_str = str(cmd["BankSelectHighByte_(PC)"])
     if "Y" in bs_high_str:
         if force:
             raise ValueError("A PC with Force cannot send the Bank Select MSB")
-        bank_select_high = (safe_int(cmd["BankSelect_(PC)"]) >> 7) & 0x7F
+        bank_select_high = bank_select >> 7
     else:
         bank_select_high = PC_FORCE if force else 0x80
 
     cmd_bytes = [
         CMD_PC_NIBBLE
         | channel_nibble(cmd["Channel_(PC/CC/Note/PB)"]),  # Command and channel
-        safe_int(cmd["Number_(PC/CC/Note)"]) & 0x7F,  # Patch number
+        data_byte(cmd, "Number_(PC/CC/Note)", "PC Number"),  # Patch number
         bank_select_high,
         bank_select_low,
     ]
@@ -503,9 +516,9 @@ def cmd_cc(cmd):
     cmd_bytes = [
         CMD_CC_NIBBLE
         | channel_nibble(cmd["Channel_(PC/CC/Note/PB)"]),  # Command and channel
-        safe_int(cmd["Number_(PC/CC/Note)"]) & 0x7F
+        data_byte(cmd, "Number_(PC/CC/Note)", "CC Number")
         | get_toggle_bit(str(cmd["Toggle_(CC/PB/Note)"])),  # command number & toggle
-        safe_int(cmd["OnValue_(CC/PB)"]) & 0x7F | (CC_RANDOM if cc_is_random(cmd) else 0),
+        data_byte(cmd, "OnValue_(CC/PB)", "CC OnValue") | (CC_RANDOM if cc_is_random(cmd) else 0),
         cc_off_value(cmd["OffValue_(CC)"]),
     ]
     return cmd_bytes
@@ -515,10 +528,10 @@ def cmd_note(cmd):
     cmd_bytes = [
         CMD_NOTE_NIBBLE
         | channel_nibble(cmd["Channel_(PC/CC/Note/PB)"]),  # Command and channel
-        safe_int(cmd["Number_(PC/CC/Note)"]) & 0x7F
+        data_byte(cmd, "Number_(PC/CC/Note)", "Note Number")
         | get_toggle_bit(str(cmd["Toggle_(CC/PB/Note)"])),  # note number & toggle
-        safe_int(cmd["Velocity_(Note)"]) & 0x7F,
-        safe_int(cmd["Duration_(Note/PB)"]) & 0x7F,
+        data_byte(cmd, "Velocity_(Note)", "Note Velocity"),
+        duration_byte(cmd, "Note"),
     ]
     return cmd_bytes
 
@@ -540,7 +553,7 @@ def cmd_pb(cmd):
             str(cmd["Toggle_(CC/PB/Note)"])
         ),  # high byte of value & toggle
         pitch_MSB,
-        safe_int(cmd["Duration_(Note/PB)"]) & 0x7F,
+        duration_byte(cmd, "Pitch Bend"),
     ]
     return cmd_bytes
 
@@ -569,13 +582,13 @@ def cmd_key(cmd):
     # CSVs without the column press and release the key
     if "KeyMode_(Key)" in cmd:
         mode_nibble = _get_key_mode_nibble(str(cmd["KeyMode_(Key)"]))
-    duration = safe_int(cmd.get("Duration_(Note/PB)", 0)) & 0x7F
+    duration = duration_byte(cmd, "Key")
     # Toggle Y holds the key down until the next press
     toggle_bit = get_toggle_bit(str(cmd["Toggle_(CC/PB/Note)"]))
     return [
         CMD_KEY_NIBBLE | mode_nibble,
-        safe_int(cmd["Number_(PC/CC/Note)"]) & 0xFF,           # modifiers
-        get_hid_code(cmd.get("OnValue_(CC/PB)", "")) & 0xFF,   # the key
+        ranged_int(cmd["Number_(PC/CC/Note)"], 0, 255, "Key Number (the modifiers)", 0),
+        get_hid_code(cmd.get("OnValue_(CC/PB)", "")),
         duration | toggle_bit,
     ]
 
@@ -585,14 +598,14 @@ def get_media_usage(val) -> int:
     if s_val in MEDIA_KEYS:
         return MEDIA_KEYS[s_val]
     try:
-        return int(s_val, 16) if s_val.startswith("0x") else int(float(s_val))
+        return int(s_val, 16) if s_val.startswith("0x") else ranged_int(val, 0, 0x3FF, "Media OnValue", 0)
     except ValueError:
-        return 0
+        raise ValueError(f"Media OnValue must be one of {', '.join(MEDIA_KEYS)} or a number, not {str(val).strip()!r}") from None
 
 
 def cmd_media(cmd):
     usage = get_media_usage(cmd.get("OnValue_(CC/PB)", "")) & 0x3FF
-    duration = safe_int(cmd.get("Duration_(Note/PB)", 0)) & 0x7F
+    duration = duration_byte(cmd, "Media")
     toggle_bit = get_toggle_bit(str(cmd.get("Toggle_(CC/PB/Note)", "")))
     return [CMD_MEDIA_NIBBLE, usage & 0xFF, (usage >> 8) & 0x03, duration | toggle_bit]
 
@@ -666,7 +679,7 @@ def cmd_ccinc(cmd):
     wrap = get_toggle_bit(str(cmd.get("Toggle_(CC/PB/Note)", ""))) != 0
     return [
         CMD_CCINC_NIBBLE | channel_nibble(cmd["Channel_(PC/CC/Note/PB)"]),
-        (safe_int(cmd["Number_(PC/CC/Note)"]) & 0x7F) | (0x80 if wrap else 0),
+        data_byte(cmd, "Number_(PC/CC/Note)", "CCInc Number") | (0x80 if wrap else 0),
         step | (CCINC_REPEAT_BIT if repeat else 0),
         (0x80 if down else 0) | start,
     ]

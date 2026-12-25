@@ -166,6 +166,35 @@ class ValueTest(unittest.TestCase):
             with self.assertRaises(ValueError, msg=value):
                 self.pack_one(**pb, **{"OnValue_(CC/PB)": value})
 
+    def test_a_value_that_does_not_fit_is_not_another_one(self):
+        # Cut to seven bits, PC 128 went out as 0, CC 200 as 72 and a note of 500 as 1160 ms
+        number, on, velocity, duration = "Number_(PC/CC/Note)", "OnValue_(CC/PB)", "Velocity_(Note)", "Duration_(Note/PB)"
+        bank = "BankSelect_(PC)"
+        for kind, column, top, at in (("PC", number, 127, 1), ("CC", number, 127, 1), ("CC", on, 127, 2),
+                                      ("CCInc", number, 127, 1), ("Note", number, 127, 1), ("Note", velocity, 127, 2),
+                                      ("Note", duration, 127, 3), ("PB", duration, 127, 3), ("Key", duration, 127, 3),
+                                      ("Key", number, 255, 1), ("Media", duration, 127, 3), ("PC", bank, 16383, 3)):
+            fields = {"CommandType": kind, "Channel_(PC/CC/Note/PB)": "1"}
+            with self.subTest(kind=kind, column=column):
+                self.assertEqual(self.pack_one(**fields, **{column: str(top)})[at], top & 0xFF if column != bank else 127)
+                self.assertEqual(self.pack_one(**fields, **{column: f"{top}.0"}), self.pack_one(**fields, **{column: str(top)}))
+                self.assertEqual(self.pack_one(**fields, **{column: float("nan")}), self.pack_one(**fields))
+                for value in (str(top + 1), "-1", "x", "1.5"):
+                    with self.assertRaises(ValueError, msg=value) as e:
+                        self.pack_one(**fields, **{column: value})
+                    self.assertIn(f"0-{top}, not '{value}'", str(e.exception))
+
+    def test_a_key_written_wrong(self):
+        for kind, good in (("Key", {"a": 4, "Enter": 40, "40": 40, "": 0}),
+                           ("Media", {"play_pause": 0xCD, "Play Pause": 0xCD, "0xCD": 0xCD, "205": 0xCD, "": 0})):
+            at = 2 if kind == "Key" else 1
+            for name, byte in good.items():
+                self.assertEqual(self.pack_one(CommandType=kind, **{"OnValue_(CC/PB)": name})[at], byte, name)
+            for name in ("entr", "5000", "-1"):
+                with self.assertRaises(ValueError, msg=name) as e:
+                    self.pack_one(CommandType=kind, **{"OnValue_(CC/PB)": name})
+                self.assertIn(repr(name), str(e.exception))
+
     def test_cc_off_value(self):
         self.assertEqual(self.pack_one(**cc(**{"OffValue_(CC)": "128"}))[3], 128)
         # Empty is no off message, as the manual says; 0 is written as 0
