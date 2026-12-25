@@ -329,6 +329,7 @@ input[type="file"]::file-selector-button { font: inherit; background: var(--card
 .command.off select.type, .command.off select.device, .command.off .params { opacity: 0.5; }
 .command .params { display: flex; flex-wrap: wrap; align-items: center; flex: 1; }
 .command .params .hint { margin-bottom: 6px; }
+.command .params .hint.cut { color: var(--warn); }
 
 /* Global */
 .global { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; align-items: start; }
