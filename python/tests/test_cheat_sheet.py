@@ -3,6 +3,7 @@ the tools makes one, and it says what the pedal would do in words."""
 import glob
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -15,6 +16,7 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))     # in_parts, beside
 from in_parts import in_parts  # noqa: E402
 import lib.webBridge as bridge  # noqa: E402
+from lib.blankConfig import blank_sections  # noqa: E402
 from lib.cheatSheet import cheat_sheet  # noqa: E402
 from lib.configCsv import read_config_csv  # noqa: E402
 
@@ -83,6 +85,34 @@ class CheatSheetTest(unittest.TestCase):
         e.loc[e["Pedal"] == "2", ["Output", "Zones"]] = ["Zones", "A None C"]
         self.assertIn("<td>Pedal 2</td><td>3 zones, heel first</td><td>zone 1 presses A, zone 3 presses C</td>",
                       cheat_sheet(sections))
+
+    def test_everything_on_the_global_channel(self):
+        sections = read_config_csv(DEMO)
+        self.assertIn("CC Ch 1, ", cheat_sheet(sections))
+        set_global(sections, "Global_Channel", "9")
+        page = cheat_sheet(sections)
+        said = set(re.findall(r"\b[Cc]h (\d+)", page))
+        self.assertEqual(said, {"9"})
+        self.assertIn("CC 11, ch 9, 0 to 127", page)        # a pedal
+        self.assertIn("pedal 2 CC 7 ch 9, 40 to max", page)  # and in a bank
+
+    def test_a_box_of_switches_on_a_jack(self):
+        sections = read_config_csv(DEMO)
+        exp = sections["Expression_Settings"] = sections["Expression_Settings"].astype(object)
+        exp.loc[exp.index[0], ["Output", "Box_1", "Box_2", "Box_3"]] = ["Switches", "A", "Down", "None"]
+        exp.loc[exp.index[1], "Output"] = "PitchBend"
+        page = cheat_sheet(sections)
+        self.assertIn("<td>a box of switches</td><td>switch 1 holds A, switch 2 holds Bank Down</td>", page)
+        self.assertIn("<td>PitchBend, ch 2, 0 to 127</td>", page)
+
+    def test_a_bank_that_only_changes_the_pedals(self):
+        sections = blank_sections()
+        self.assertNotIn("<h3>Bank 5", cheat_sheet(sections))
+        exp = sections["BankExpression_Settings"] = sections["BankExpression_Settings"].astype(object)
+        exp.loc[[str(int(float(b))) == "5" for b in exp["Bank_Number"]], "Exp1_CC"] = "74"
+        page = cheat_sheet(sections)
+        self.assertIn("<h3>Bank 5", page)
+        self.assertIn("pedal 1 CC 74", page)
 
     def test_text_is_escaped(self):
         sections = read_config_csv(DEMO)
