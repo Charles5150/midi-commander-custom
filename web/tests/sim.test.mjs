@@ -1335,6 +1335,25 @@ test("the on-pedal editor saves and reloads a disabled bank jump", () => {
   assert.equal(sim.flashNow()[0x20000 + 11], 1);
 });
 
+test("a button held since another bank lets go of its own when a pedal taps the one now there (before 1.68, its key stayed down)", async () => {
+  const sim = simWithDemo();
+  sim.run(10000);
+  const seen = watch(sim);
+  const keys = () => seen.filter((m) => m.startsWith("keys 01")).map((m) => m.slice(8));
+  sim.usbIn([0xb0, 32, 4]);                // bank 4, whose button 1 is the space bar
+  sim.run(300);
+  sim.footswitch(0, true);
+  sim.run(200);
+  assert.deepEqual(keys(), ["00 00 2c 00 00 00 00 00"]);
+  sim.usbIn([0xb0, 32, 12]);               // to bank 12 with it held
+  sim.run(300);
+  sim.e.sim_pedal(0, 3900);                 // pedal 1's toe taps button 1
+  sim.run(300);
+  sim.footswitch(0, false);
+  sim.run(300);
+  assert.deepEqual(keys(), ["00 00 2c 00 00 00 00 00", "00 00 00 00 00 00 00 00"]);
+});
+
 test("the editor's setlist screen moves, takes out and puts in songs (before 1.23, it had none)", async () => {
   const sim = simWithDemo();
   sim.run(10000);                           // the power on banner goes by first
