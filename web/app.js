@@ -148,6 +148,28 @@ function keepingFocus(draw) {
   if (target) target.focus();
 }
 
+// The lists that scroll on their own, left where they were once drawn again,
+// or with what is chosen in them in the middle when that would be out of sight
+const SCROLLERS = [".bank-list", ".pages"];
+
+function keepingScroll(draw) {
+  const were = SCROLLERS.map((s) => { const el = $(s); return el && [el.scrollLeft, el.scrollTop]; });
+  draw();
+  SCROLLERS.forEach((s, i) => {
+    const el = $(s);
+    if (!el) return;
+    if (were[i]) [el.scrollLeft, el.scrollTop] = were[i];
+    const chosen = el.querySelector(".active");
+    if (!chosen) return;
+    const box = el.getBoundingClientRect(), at = chosen.getBoundingClientRect();
+    if (at.left < box.left || at.right > box.right) el.scrollLeft += (at.left + at.right - box.left - box.right) / 2;
+    if (at.top < box.top || at.bottom > box.bottom) el.scrollTop += (at.top + at.bottom - box.top - box.bottom) / 2;
+  });
+}
+
+// The list of banks turns into a row on a narrow page, as on turning a phone
+matchMedia("(max-width: 760px)").addEventListener("change", () => keepingScroll(() => {}));
+
 // A name for a field's control where no label holds it
 function named(ctl, name) {
   const el = ctl.matches("input, select") ? ctl : ctl.querySelector(":scope > input, :scope > select");
@@ -896,7 +918,7 @@ function drawToolbar() {
 }
 
 function render() {
-  keepingFocus(draw);
+  keepingScroll(() => keepingFocus(draw));
 }
 
 function draw() {
