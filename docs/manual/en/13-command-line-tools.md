@@ -159,7 +159,7 @@ Puts a text on the pedal's top line, or prints the SysEx bytes for a host to sen
 Joins the Ableton Link session on the network and sends the pedal MIDI clock at the session's tempo, 24 clocks a beat, until Ctrl+C. Turn on `Clock_Follow` on the pedal; see [From an Ableton Link session](07-tempo.md#from-an-ableton-link-session).
 
 - **Bars.** The first clock goes out on a sixteenth, after a Song Position that puts the pedal's bar where the session's is: `--quantum`, 4 by default, is the bar's length, and should be the session's.
-- **Play and stop.** With Start Stop Sync on in the apps, the session's play sends a Start on its next bar, where Link apps start, and its stop sends a Stop at once; joining a session that is playing sends a Continue. `--no-transport` sends the clock alone. On the way out a playing pedal gets a Stop.
+- **Play and stop.** With Start Stop Sync on in the apps, the session's play sends a Start on its next bar, where Link apps start, and its stop sends a Stop at once, even when the timeline jumps with it, as when another app joins; joining a session that is playing sends a Continue. `--no-transport` sends the clock alone. On the way out a playing pedal gets a Stop.
 - **Where to.** The pedal's own port by default; `--port` takes part of another output's name, from `--list`, such as a virtual port for a DAW.
 - **How steady.** `--stats 10` says every 10 seconds how far the clocks went out from where the tempo puts them. On a Mac it was about 0.5 to 1 ms on average, now and then 2 to 4 ms; the pedal measures the tempo over two beats, so that does not move it.
 

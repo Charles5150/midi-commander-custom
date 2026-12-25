@@ -60,6 +60,20 @@ class TestBridge(unittest.TestCase):
         self.assertEqual(b.step(BAR * 50 + 54, True), [song_position(9), CONTINUE, CLOCK])
         self.assertEqual(b.step(-BAR + 48, True), [song_position(8), CONTINUE, CLOCK], "the timeline went back")
 
+    def test_a_stop_as_the_timeline_jumps_is_not_lost(self):
+        b = ClockBridge(4)
+        run_ticks(b, range(0, 50), True)
+        self.assertEqual(b.step(1001, False), [STOP], "at once, not on the next sixteenth")
+        self.assertEqual(run_ticks(b, range(1002, 1009)), [song_position(1002 % BAR // 6)] + [CLOCK] * 7)
+        self.assertEqual(b.stop(), [])
+
+    def test_a_late_wake_over_the_bar_still_starts_on_it(self):
+        b = ClockBridge(4)
+        run_ticks(b, range(0, BAR - 1))
+        self.assertEqual(b.step(BAR - 1, True), [CLOCK])
+        self.assertEqual(b.step(BAR + 2, True), [START, CLOCK, CLOCK, CLOCK])
+        self.assertNotIn(START, run_ticks(b, range(BAR + 3, BAR * 3), True))
+
     def test_quantum_three_and_no_transport(self):
         b = ClockBridge(3, transport=False)
         self.assertEqual(b.step(72 + 30, True), [song_position(5), CLOCK])
