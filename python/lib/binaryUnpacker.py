@@ -561,13 +561,14 @@ def unpack_command(raw: bytes, cycle_labels=None) -> dict:
         cmd["CommandType"] = "Key"
         cmd["KeyMode_(Key)"] = {1: "Down", 2: "Up"}.get(b0 & 0x0F, "Normal")
         cmd["Number_(PC/CC/Note)"] = str(b1)
-        cmd["OnValue_(CC/PB)"] = _HID_NAMES.get(b2, str(b2))
+        # Code 0 is no key, only the modifiers: "0" would be the key of that name
+        cmd["OnValue_(CC/PB)"] = _HID_NAMES.get(b2, str(b2)) if b2 else ""
         cmd["Duration_(Note/PB)"] = str(b3 & 0x7F)
         cmd["Toggle_(CC/PB/Note)"] = "Y" if b3 & 0x80 else "N"
     elif cmd_type == CMD_MEDIA_NIBBLE:
         cmd["CommandType"] = "Media"
         usage = b1 | ((b2 & 0x03) << 8)
-        cmd["OnValue_(CC/PB)"] = _MEDIA_NAMES.get(usage, str(usage))
+        cmd["OnValue_(CC/PB)"] = _MEDIA_NAMES.get(usage, str(usage)) if usage else ""
         cmd["Duration_(Note/PB)"] = str(b3 & 0x7F)
         cmd["Toggle_(CC/PB/Note)"] = "Y" if b3 & 0x80 else "N"
     elif cmd_type == CMD_CCINC_NIBBLE:

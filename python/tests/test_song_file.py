@@ -13,7 +13,9 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))     # in_parts, beside
 from in_parts import in_parts  # noqa: E402
 import lib.songFile as sf  # noqa: E402
+from lib.blankConfig import blank_sections  # noqa: E402
 from lib.configCsv import read_config_csv  # noqa: E402
+from lib.configPacker import empty_power_on_settings  # noqa: E402
 from lib.slotIO import pack_sections  # noqa: E402
 
 DEMO = os.path.join(ROOT, "demo-all-features.csv")
@@ -46,6 +48,14 @@ def set_cells(sections, name, bank, button, **cells):
     keep = (df["Bank_Number"].astype(str) == str(bank)) & (df["Button_Identifier"].astype(str) == str(button))
     for column, value in cells.items():
         df.loc[keep, column] = value
+
+
+def power_on(**cells):
+    """A power on list with one command, A."""
+    df = empty_power_on_settings().astype(object)
+    for column, value in cells.items():
+        df.at[0, column] = value
+    return df
 
 
 def commands(r):
@@ -182,6 +192,21 @@ class SongTest(unittest.TestCase):
 
 
 in_parts(SongTest, "test_every_demo_bank_goes_back_as_it_was", SongTest.every_demo_bank_goes_back_as_it_was, range(32))
+
+
+class PowerOnListTest(unittest.TestCase):
+    """What only the power on list uses is in use."""
+
+    def test_its_sysex_strings_are_taken(self):
+        sections = {"PowerOn_Settings": power_on(**{"A_CommandType": "SysEx", "A_Number_(PC/CC/Note)": "7"})}
+        self.assertEqual(sf._used_strings(sections, "0"), ({7}, set()))
+
+    def test_the_banks_it_names_are_not_free(self):
+        blank = blank_sections()
+        self.assertIn("31", sf._unused_banks(blank, set()))
+        blank["PowerOn_Settings"] = power_on(**{"A_CommandType": "Macro", "A_OnValue_(CC/PB)": "31",
+                                                "A_Number_(PC/CC/Note)": "1"})
+        self.assertNotIn("31", sf._unused_banks(blank, set()))
 
 
 if __name__ == "__main__":

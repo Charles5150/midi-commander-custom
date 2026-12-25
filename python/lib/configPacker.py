@@ -222,6 +222,12 @@ def empty_setlist():
     return pd.DataFrame(columns=["Position", "Bank_Number"])
 
 
+def _name(value) -> str:
+    """A cell holding a name: any text but an empty cell's, None and Default too."""
+    text = "" if value is None else str(value).strip()
+    return "" if text.lower() == "nan" else text
+
+
 def setlists(df) -> dict:
     """{list 1-4: (name, [banks in order])} of a Setlist frame, or of its rows
     as dicts. A row's List
@@ -244,7 +250,7 @@ def setlists(df) -> dict:
                     n = 0
                 if n not in entries:
                     raise ValueError(f"List must be 1-{SETLIST_COUNT}, not {which!r}")
-                name = _cell(row.get("Name"))
+                name = _name(row.get("Name"))
                 if name:
                     if names[n] and names[n] != name:
                         raise ValueError(f"setlist {n} is named both {names[n]!r} and {name!r}")
@@ -500,7 +506,7 @@ def pack_bank_switch_labels(df) -> bytes:
         for _, row in df.iterrows():
             switch = _cell(row.get("Switch")).title()
             press = _cell(row.get("Press")).title()
-            text = _cell(row.get("Label"))
+            text = _name(row.get("Label"))
             held = _cell(row.get("Momentary_Hold")).upper().startswith("Y")
             if (text or held) and press != "Short":
                 raise ValueError(f"{BANK_SWITCH_SECTION} {switch} {press}: only the short press "
@@ -531,7 +537,7 @@ def pack_preset_names(df) -> bytes:
     if df is None:
         return bytes(out)
     for n, (_, row) in enumerate(df.iterrows(), start=1):
-        program, name = _cell(row.get("Program")), _cell(row.get("Name"))
+        program, name = _cell(row.get("Program")), _name(row.get("Name"))
         if not program and not name:
             continue
         with _at(f"{PRESET_NAMES_SECTION} row {n}"):

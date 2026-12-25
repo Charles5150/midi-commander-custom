@@ -8,6 +8,7 @@ Run from the repository root:
 import os
 import sys
 import unittest
+from unittest import mock
 
 import mido
 
@@ -134,6 +135,40 @@ class MonitorTest(unittest.TestCase):
         self.assertEqual([e.time for e in got], [0.5, 1.25])
         self.assertEqual([e.msg.type for e in got], ["control_change", "note_on"])
         self.assertEqual(mon.ports, [])
+
+    def test_inputs_that_come_and_go(self):
+        there = ["Keys", "Pedal"]
+        opened = []
+
+        def open_input(name, callback=None):
+            if name == "Held":
+                raise OSError("in use")
+            port = mock.Mock(spec=["close", "closed"], callback=callback)
+            port.name = name
+            opened.append(port)
+            return port
+        with mock.patch.object(mm.mido, "get_input_names", lambda: list(there)), \
+                mock.patch.object(mm.mido, "open_input", open_input):
+            mon = mm.Monitor()
+            self.assertFalse(mon.refresh())
+            there.remove("Pedal")                   # restarting
+            self.assertTrue(mon.refresh())
+            self.assertEqual(mon.names, ["Keys"])
+            opened[1].close.assert_called_once()
+            there[:] = ["Held", "Keys", "Pedal"]    # back, and a new one another program has
+            self.assertTrue(mon.refresh())
+            self.assertEqual(mon.names, ["Keys", "Pedal"])
+            opened[-1].callback(M("program_change", program=3))
+            self.assertEqual([(e.port, e.msg.program) for e in mon.drain()], [("Pedal", 3)])
+            self.assertFalse(mon.refresh(), "one that would not open is not tried over and over")
+            self.assertEqual(len(opened), 3)
+            with mock.patch.object(mm.mido, "get_input_names", side_effect=OSError):
+                self.assertFalse(mon.refresh())
+            self.assertEqual(mon.names, ["Keys", "Pedal"])
+            # Asked for by name, it keeps to those
+            only = mm.Monitor(names=["Keys"])
+            there.append("New")
+            self.assertFalse(only.refresh())
 
 
 if __name__ == "__main__":

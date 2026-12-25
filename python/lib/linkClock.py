@@ -12,8 +12,9 @@ can drive it tick by tick:
 - the first clock goes out on a sixteenth, after a Song Position that puts the
   pedal's bar where the session's is (the quantum is the bar's length), and a
   Continue if the session is playing;
-- the session's Start goes out on its next bar, where Link apps start;
-- its Stop goes out at once;
+- the session's Start goes out on its next bar, where Link apps start, before
+  that bar's first clock even when a late wake sends it with others;
+- its Stop goes out at once, whatever the timeline does;
 - clocks a late wake skipped are sent, up to a beat; a bigger jump, or the
   timeline going back (joining a session moves it), lines the bar up again on
   the next sixteenth, rather than leave the pedal without a clock for up to a
@@ -55,25 +56,23 @@ class ClockBridge:
                 self.last = None
 
         out = []
+        if self.playing and not playing:
+            out.append(STOP)
+            self.playing = False
         if not self.aligned:
             if tick % CLOCKS_PER_SIXTEENTH:
-                return []
+                return out
             out.append(song_position(tick % self.bar // CLOCKS_PER_SIXTEENTH))
             if playing:
                 out.append(CONTINUE)
-            self.playing = playing
+                self.playing = True
             self.aligned = True
-        elif playing != self.playing:
-            if not playing:
-                out.append(STOP)
-                self.playing = False
-            elif tick % self.bar == 0:
+
+        for t in range(tick if self.last is None else self.last + 1, tick + 1):
+            if playing and not self.playing and t % self.bar == 0:
                 out.append(START)
                 self.playing = True
-
-        if self.last is not None:
-            out.extend([CLOCK] * (tick - self.last - 1))
-        out.append(CLOCK)
+            out.append(CLOCK)
         self.last = tick
         return out
 

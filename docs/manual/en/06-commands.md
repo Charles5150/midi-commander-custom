@@ -327,7 +327,7 @@ These go to the computer over USB as a keyboard would, not as MIDI, so they work
 
 | Field | Meaning |
 |---|---|
-| `OnValue` | The key: a single character (`a`, `7`) or one of `enter`, `esc`, `tab`, `space`, `backspace`, `minus`, `equal`, `leftbr`, `rightbr`, `backslash`, `semicolon`, `quote`, `grave`, `comma`, `dot`, `slash`, `f1`–`f12`, the arrows `up`, `down`, `left`, `right`, and `home`, `end`, `pageup`, `pagedown`, `delete` |
+| `OnValue` | The key: a single character (`a`, `7`) or one of `enter`, `esc`, `tab`, `space`, `backspace`, `minus`, `equal`, `leftbr`, `rightbr`, `backslash`, `semicolon`, `quote`, `grave`, `comma`, `dot`, `slash`, `f1`–`f12`, the arrows `up`, `down`, `left`, `right`, and `home`, `end`, `pageup`, `pagedown`, `delete`. Empty: the modifiers alone |
 | `Number` | The modifiers, added up: 1 Ctrl, 2 Shift, 4 Alt, 8 Cmd/Win, so 3 is Ctrl+Shift |
 | `KeyMode` | `Normal` taps the key, held for `Duration` if set. `Down` presses it and leaves it pressed, `Up` releases it, both after waiting `Duration`, so one button can build a combination across several slots. The wait holds back the commands below it, like a [`Wait`](#pauses), while the rest of the pedal keeps going |
 | `Toggle` | `Y` holds the key until the next press |
@@ -355,7 +355,7 @@ Two settings cover a rig that does not live on the channel the configuration was
 **One command on several channels.** `CommandType` `Chan` goes the other way, for one command: it names channels in `Channel`, as `1 2 3` or `1-3`, and the command right below it is sent once on each of them. One press mutes three devices, or three amps change patch together.
 
 - Naming channels is on purpose, so a `Chan` beats the global channel: a `Chan 3` above a command keeps it on channel 3 while the rest of the configuration moves.
-- Like a `Ramp`, a `Chan` only reaches the command directly below it.
+- Like a `Ramp`, a `Chan` only reaches the command directly below it. An empty command, or one turned off, in between stops it.
 - Its channels do not reach a `Ramp`, `LFO` or `Seq` below it: those send on the CC's own channel, or on the global channel. The outputs it picks are not passed on either; put the `Chan` in their place, as below.
 - It counts for the release too, so a momentary CC goes off on every channel it went on.
 
@@ -400,7 +400,7 @@ Bits 2 and 3 of the `Chan` command's byte 1: 0x04 turns USB off, 0x08 the DIN ou
 
 #### A whole channel to one output
 
-In most rigs the output follows the device: channel 3 is the amp on the DIN cable, channel 10 the computer on USB. Rather than a `Chan` above every command, say it once: **Output by channel**, at the end of the configurators' Global tab, picks `Both`, `USB` or `DIN` for each of the sixteen channels. When the configuration is written to the pedal, the tools put a `Chan` with that output, and no channel, above every command on such a channel: `PC`, `CC`, `Note`, `PB`, `Pressure`, `CCInc` and `PCInc`, in every list, the buttons', the banks' and the bank switches'.
+In most rigs the output follows the device: channel 3 is the amp on the DIN cable, channel 10 the computer on USB. Rather than a `Chan` above every command, say it once: **Output by channel**, at the end of the configurators' Global tab, picks `Both`, `USB` or `DIN` for each of the sixteen channels. When the configuration is written to the pedal, the tools put a `Chan` with that output, and no channel, above every command on such a channel: `PC`, `CC`, `Note`, `PB`, `Pressure`, `CCInc` and `PCInc`, in every list, the buttons', the banks', the bank switches' and the [power on list](04-banks.md#at-power-on)'s.
 
 - A command with a `Chan` of its own keeps it, so one command can still go its own way: a `Chan` with `Both` sends it on both.
 - With [`Global_Channel`](#one-channel-or-several) set, every command goes out on that channel, so its output is what applies.
@@ -669,7 +669,7 @@ In the demo, holding 2 on HOME runs the list stored on bank 11's WAIT button, pa
 
 | Field | Meaning |
 |---|---|
-| `OnValue` | The bank that button is in, 0 to 31, or empty for whichever bank is showing |
+| `OnValue` | The bank that button is in, 0 to 31, or empty, or `This bank`, for whichever bank is showing |
 | `Number` | The button, `1`–`4` or `A`–`D` |
 | `KeyMode` | What to do, `Press` when empty, followed by `Long` or `Double` to work that list instead of the short press one: `On Long`, `Set Off Double` |
 | `OffValue` | For `Go To` and `Set To`, the state, 1 to 10 (1 when empty) |

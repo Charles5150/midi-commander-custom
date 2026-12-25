@@ -327,7 +327,7 @@ Estas llegan al ordenador por USB como las de un teclado, no como MIDI, así que
 
 | Campo | Significado |
 |---|---|
-| `OnValue` | La tecla: un solo carácter (`a`, `7`) o una de `enter`, `esc`, `tab`, `space`, `backspace`, `minus`, `equal`, `leftbr`, `rightbr`, `backslash`, `semicolon`, `quote`, `grave`, `comma`, `dot`, `slash`, `f1`–`f12`, las flechas `up`, `down`, `left`, `right`, y `home`, `end`, `pageup`, `pagedown`, `delete` |
+| `OnValue` | La tecla: un solo carácter (`a`, `7`) o una de `enter`, `esc`, `tab`, `space`, `backspace`, `minus`, `equal`, `leftbr`, `rightbr`, `backslash`, `semicolon`, `quote`, `grave`, `comma`, `dot`, `slash`, `f1`–`f12`, las flechas `up`, `down`, `left`, `right`, y `home`, `end`, `pageup`, `pagedown`, `delete`. Vacía: solo los modificadores |
 | `Number` | Los modificadores, sumados: 1 Ctrl, 2 Shift, 4 Alt, 8 Cmd/Win; 3 es Ctrl+Shift |
 | `KeyMode` | `Normal` pulsa y suelta la tecla, mantenida `Duration` si lo pones. `Down` la pulsa y la deja pulsada, `Up` la suelta, las dos tras esperar `Duration`, así que un botón puede montar una combinación en varias casillas. La espera retiene los comandos de debajo, como un [`Wait`](#pausas), y el resto de la pedalera sigue funcionando |
 | `Toggle` | `Y` mantiene la tecla hasta la siguiente pulsación |
@@ -355,7 +355,7 @@ Dos ajustes resuelven un equipo que no está en el canal para el que se escribi�
 **Un comando por varios canales.** `CommandType` `Chan` va al revés, para un solo comando: nombra canales en `Channel`, como `1 2 3` o `1-3`, y el comando que tiene justo debajo se envía una vez por cada uno. Una pulsación silencia tres equipos, o tres amplis cambian de patch a la vez.
 
 - Nombrar canales es a propósito, así que un `Chan` gana al canal global: un `Chan 3` encima de un comando lo deja en el canal 3 aunque el resto de la configuración se mueva.
-- Igual que un `Ramp`, un `Chan` solo llega al comando que tiene justo debajo.
+- Igual que un `Ramp`, un `Chan` solo llega al comando que tiene justo debajo. Un comando vacío o apagado entre los dos lo corta.
 - Sus canales no pasan a un `Ramp`, `LFO` o `Seq` que tenga debajo: esos mandan por el canal del propio CC, o por el canal global. Las salidas que elige tampoco pasan; pon el `Chan` en su lugar, como se explica más abajo.
 - También cuenta al soltar, así que un CC momentáneo se apaga en todos los canales en los que se encendió.
 
@@ -400,7 +400,7 @@ Los bits 2 y 3 del byte 1 del comando `Chan`: 0x04 apaga el USB y 0x08 la salida
 
 #### Todo un canal a una salida
 
-En la mayoría de equipos la salida va con el aparato: el canal 3 es el ampli por el cable DIN, el canal 10 el ordenador por USB. En vez de un `Chan` encima de cada comando, se dice una vez: **Output by channel**, al final de la pestaña Global de los configuradores, elige `Both`, `USB` o `DIN` para cada uno de los dieciséis canales. Al grabar la configuración en la pedalera, las herramientas ponen un `Chan` con esa salida, y sin canales, encima de cada comando de ese canal: `PC`, `CC`, `Note`, `PB`, `Pressure`, `CCInc` y `PCInc`, en todas las listas, las de los botones, las de los bancos y las de los pulsadores de banco.
+En la mayoría de equipos la salida va con el aparato: el canal 3 es el ampli por el cable DIN, el canal 10 el ordenador por USB. En vez de un `Chan` encima de cada comando, se dice una vez: **Output by channel**, al final de la pestaña Global de los configuradores, elige `Both`, `USB` o `DIN` para cada uno de los dieciséis canales. Al grabar la configuración en la pedalera, las herramientas ponen un `Chan` con esa salida, y sin canales, encima de cada comando de ese canal: `PC`, `CC`, `Note`, `PB`, `Pressure`, `CCInc` y `PCInc`, en todas las listas, las de los botones, las de los bancos, las de los pulsadores de banco y la [lista de encendido](04-banks.md#al-encender).
 
 - Un comando con un `Chan` propio lo conserva, así que un comando puede seguir yendo por su lado: un `Chan` con `Both` lo envía por las dos.
 - Con [`Global_Channel`](#un-canal-o-varios) puesto, todos los comandos salen por ese canal, así que vale la salida de ese canal.
@@ -669,7 +669,7 @@ En la demo, mantener 2 en HOME ejecuta la lista guardada en el botón WAIT del b
 
 | Campo | Significado |
 |---|---|
-| `OnValue` | El banco de ese botón, de 0 a 31, o vacío para el banco que se esté viendo |
+| `OnValue` | El banco de ese botón, de 0 a 31, o vacío, o `This bank`, para el banco que se esté viendo |
 | `Number` | El botón, `1`–`4` o `A`–`D` |
 | `KeyMode` | Qué hacer, `Press` si está vacío, seguido de `Long` o `Double` para accionar esa lista en vez de la de pulsación corta: `On Long`, `Set Off Double` |
 | `OffValue` | Para `Go To` y `Set To`, el estado, de 1 a 10 (1 si está vacío) |

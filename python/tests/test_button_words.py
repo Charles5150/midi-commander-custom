@@ -7,7 +7,9 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
+from lib.binaryUnpacker import unpack_command  # noqa: E402
 from lib.buttonWords import describe, describe_each  # noqa: E402
+from lib.cmdBinaryPacker import pack_row  # noqa: E402
 from lib.configCsv import read_config_csv  # noqa: E402
 from lib.configSchema import CMD_FIELDS, COMMAND_TYPES, SLOTS  # noqa: E402
 
@@ -46,10 +48,32 @@ class TestWords(unittest.TestCase):
         self.assertEqual(said("CC"), "Pressed, it sends 0 on CC 0 (channel 1).")
         self.assertEqual(said("Note"), "Pressed, it plays note C-1 (channel 1) while held.")
         self.assertEqual(said("CCInc"), "Pressed, it steps CC 0 (channel 1) up.")
-        self.assertEqual(said("Pressure"), "Pressed, it sends aftertouch 0 (channel 1).")
+        self.assertEqual(said("Pressure"), "Pressed, it sends aftertouch 127 (channel 1).")
+        mode = "KeyMode_(Key)"
+        self.assertEqual(said("Macro", **{mode: "Long"}), "Pressed, it runs the long list of button 1 in bank 0.")
+        self.assertEqual(said("Tap", **{mode: "Set"}), "Pressed, it sets the tempo to 120 BPM.")
+        self.assertEqual(said("Bank", **{mode: "Setlist"}), "Pressed, it picks setlist 1.")
         self.assertEqual(said("Seq"), "Pressed, it plays no steps yet.")
         self.assertEqual(said("Exp"), "Pressed, it needs a CC for expression pedal 1.")
         self.assertEqual(said("NRPN"), "Pressed, it needs a parameter number.")
+
+    def test_an_empty_field_is_said_as_the_pedal_takes_it(self):
+        # Packed and read back, the fields hold what the pedal takes for an empty one
+        for kind, mode in (("PC", ""), ("Pressure", ""), ("Macro", ""), ("Macro", "Double"), ("Tap", "Set"),
+                           ("Tap", "Scale"), ("Bank", "Setlist"), ("Bank", "Config"), ("Bank", "Up"), ("Bank", "GoTo")):
+            cmd = {"CommandType": kind, "KeyMode_(Key)": mode}
+            packed = pack_row({f"A_{f}": v for f, v in cmd.items()})
+            read = unpack_command(bytes(packed[:4]))
+            with self.subTest(kind, mode=mode):
+                self.assertEqual(describe(row(cmd)), describe(row(read)))
+
+    def test_what_is_picked_by_name(self):
+        mode, on = "KeyMode_(Key)", "OnValue_(CC/PB)"
+        self.assertEqual(describe(row({"CommandType": "Bank", mode: "Setlist", on: "Next"})),
+                         "Pressed, it picks the next setlist.")
+        self.assertEqual(describe(row({"CommandType": "Chan", mode: "Both"})),
+                         "Pressed, it sends what follows to both outputs.")
+        self.assertIn("DIN", describe(row({"CommandType": "Chan", mode: "DIN"})))
 
     def test_a_note_s_duration_is_in_steps_of_10_ms(self):
         note = {"CommandType": "Note", "Number_(PC/CC/Note)": "60", "Duration_(Note/PB)": "50"}
@@ -73,6 +97,28 @@ class TestWords(unittest.TestCase):
 
     def test_the_global_channel_carries_them_all(self):
         self.assertIn("(channel 9)", describe(row(cc("6", ch="2")), global_channel="9"))
+
+    def test_a_chan_says_where_the_next_command_goes(self):
+        def chan(channels, output=""):
+            return {"CommandType": "Chan", "Channel_(PC/CC/Note/PB)": channels, "KeyMode_(Key)": output}
+        one = cc("20", off="")
+        self.assertEqual(describe(row(chan("2-4"), one, cc("21", off="")), global_channel="9"),
+                         "Pressed, it sends 127 on CC 20 (channels 2, 3 and 4) and sends 127 on CC 21 (channel 9).")
+        self.assertEqual(describe(row(chan("", "DIN"), {"CommandType": "PC", "Number_(PC/CC/Note)": "5"})),
+                         "Pressed, it loads program 5 (channel 1), over DIN only.")
+        # The device on the channel it goes out on, not on the command's own
+        hx = cc("52", toggle="Y")
+        self.assertIn("HX Stomp: ", describe(row(chan("2"), hx), devices={2: "HX Stomp"}))
+        self.assertNotIn("HX Stomp: ", describe(row(chan("2"), hx), devices={1: "HX Stomp"}))
+        self.assertEqual(describe_each(row(chan("2 3", "USB"), one))[:2], [
+            "Sends the next command on channels 2 and 3, over USB only",
+            "Sends 127 on CC 20 (channels 2 and 3), over USB only"])
+        self.assertEqual(describe(row(chan("2 3"))), "Pressed, it sends the next command on channels 2 and 3.")
+        # What lets it through and what stops it, as the pedal does (sim.test.mjs)
+        test = {"CommandType": "If", "KeyMode_(Key)": "Value =", "Number_(PC/CC/Note)": "1", "OnValue_(CC/PB)": "0"}
+        for between, reaches in ((test, True), ({}, False), ({**cc("1"), "Off": "Y"}, False)):
+            with self.subTest(between):
+                self.assertEqual("channels 2 and 3" in describe(row(chan("2 3"), between, one)), reaches)
 
     def test_an_lfo_swings_the_cc_after_it(self):
         lfo = {"CommandType": "LFO", "OnValue_(CC/PB)": "1/8"}
@@ -100,6 +146,43 @@ class TestWords(unittest.TestCase):
         # An If that can hold says nothing more, as before
         maybe = {**never, "OnValue_(CC/PB)": "3"}
         self.assertNotIn("light", describe(row(note, maybe, {**note, "Toggle_(CC/PB/Note)": "Y"})))
+
+    def test_an_if_is_said_with_what_it_guards(self):
+        def test(mode, on, number="2"):
+            return {"CommandType": "If", "KeyMode_(Key)": mode, "Number_(PC/CC/Note)": number, "OnValue_(CC/PB)": on}
+        pc = {"CommandType": "PC", "Number_(PC/CC/Note)": "5"}
+        self.assertEqual(describe(row(test("Value =", "3"), pc, cc("6", off=""))),
+                         "Pressed, it loads program 5 (channel 1) if value 2 = 3 and sends 127 on CC 6 (channel 1).")
+        self.assertEqual(describe(row(test("Value =", "3"), test("Bank is", "4"), pc)),
+                         "Pressed, it loads program 5 (channel 1) if value 2 = 3 and the bank is 4.")
+
+    def test_what_drives_the_cc_below_is_said_with_it(self):
+        add = {"CommandType": "Exp", "KeyMode_(Key)": "Add", "OnValue_(CC/PB)": "2"}
+        taps = {"CommandType": "Tap", "KeyMode_(Key)": "Out"}
+        seq = {"CommandType": "Seq", "OnValue_(CC/PB)": "100 -", "KeyMode_(Key)": "1/8"}
+        self.assertEqual(describe(row(add, cc("6"))), "Pressed, it makes expression pedal 2 also send CC 6 (channel 1).")
+        self.assertEqual(describe(row(taps, cc("6"))), "Pressed, it taps CC 6 (channel 1) at the tempo.")
+        self.assertEqual(describe(row(seq, cc("6"))),
+                         "Pressed, it plays the steps 100 -, every 1/8 and sends them on CC 6 (channel 1).")
+        # With no CC below them there is still something to say
+        self.assertEqual(describe(row(add)), "Pressed, it makes expression pedal 2 also send the CC below.")
+        self.assertEqual(describe_each(row(add, cc("6")))[:2], [
+            "Makes expression pedal 2 also send the CC below", "Makes expression pedal 2 also send CC 6 (channel 1)"])
+
+    def test_a_button_of_another_bank_says_which(self):
+        press = {"CommandType": "Button", "Number_(PC/CC/Note)": "3", "KeyMode_(Key)": "On"}
+        self.assertEqual(describe(row(press)), "Pressed, it works button 3 (on).")
+        self.assertEqual(describe(row({**press, "OnValue_(CC/PB)": "7"}), banks={"7": ("SOLO", "")}),
+                         "Pressed, it works button 3 in bank 7, SOLO (on).")
+        self.assertEqual(describe(row({**press, "OnValue_(CC/PB)": "7", "KeyMode_(Key)": "Reset"})),
+                         "Pressed, it starts cycle button 3 in bank 7 again.")
+
+    def test_a_value_says_what_it_does_to_it(self):
+        def said(mode):
+            return describe(row({"CommandType": "Value", "KeyMode_(Key)": mode, "OnValue_(CC/PB)": "5"}))
+        self.assertEqual([said(m) for m in ("", "Set", "Add", "Sub")], [
+            "Pressed, it sets value 1 to 5.", "Pressed, it sets value 1 to 5.",
+            "Pressed, it adds 5 to value 1.", "Pressed, it takes 5 from value 1."])
 
     def test_every_button_of_the_demo_reads(self):
         """No command of the demo falls through to a bare type name."""

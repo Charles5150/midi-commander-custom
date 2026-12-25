@@ -32,7 +32,7 @@ from lib.cmdBinaryPacker import (  # noqa: E402
     MMC_COMMANDS, MMC_LOCATE_MAX, SONG_MODES, SONG_POSITION_MAX,
     TEMPO_EXP_MIN, TEMPO_EXP_MAX, VAR_MODES, VAR_RANDOM, VAR_TEMPO, VAR_TEMPO_FROM, VAR_TEMPO_TO, VAR_USE, VAR_USE_INTO, VAR_USE_PLACES, VAR_USE_ZERO, VAR_COUNT, VAR_DEFAULT_TOP, IF_BUTTONS, IF_PROGRAM_NAMES, IF_TESTS, IF_BUTTON_TESTS, IF_VALUE_TESTS, IF_BANK_TESTS,
     SETTING_CONFIGURED_NAME, SETTING_KINDS, SETTING_LEDS, SETTING_STATES, SETTING_THRU_CHANNEL, SETTING_TRANSPOSE, TIMER_MODES,
-    SCENE_BUTTONS, SCENE_MODES, MACRO_LISTS, LISTEN_LOOKS, BUTTON_ACTIONS, BUTTON_STATE_ACTIONS, BUTTON_STATE_MAX, CHAN_OUTPUTS, WAIT_BAR_MAX, NRPN_KINDS, NRPN_MAX, SYSEX_MODES, button_mode, command_type,
+    SCENE_BUTTONS, SCENE_MODES, MACRO_LISTS, LISTEN_LOOKS, BUTTON_ACTIONS, BUTTON_STATE_ACTIONS, BUTTON_STATE_MAX, CHAN_OUTPUTS, WAIT_BAR_MAX, NRPN_KINDS, NRPN_MAX, SYSEX_MODES, button_mode, command_type, pack_row,
 )
 from lib.cheatSheet import cheat_sheet  # noqa: E402
 from lib.blankConfig import blank_sections  # noqa: E402
@@ -334,6 +334,7 @@ MONO = FONT_MONO
 
 # --- MIDI monitor -----------------------------------------------------------
 MONITOR_POLL_MS = 50
+MONITOR_PORTS_EVERY = 5     # look for inputs plugged in or gone on every fifth poll (250 ms)
 MONITOR_ALL_PORTS = "All inputs"
 MONITOR_HEADING = f"{'time':>9} {'since':>9}  {'port':<22}  {'chan':<5}  {'message':<38}  bytes"
 
@@ -615,11 +616,13 @@ def kind_of(cmd_type) -> str:
 
 
 def with_command_columns(df):
-    """`df` with every command column it lacks, as empty cells, added at once."""
+    """`df` with every command column it lacks, as empty cells, added at once.
+    As objects: a column of numbers would not take the text typed into it."""
     missing = [f"{slot}_{field}" for slot in SLOTS for field in CMD_FIELDS if f"{slot}_{field}" not in df.columns]
     if not missing:
         return df
-    return pd.concat([df, pd.DataFrame(float("nan"), index=df.index, columns=missing)], axis=1).copy()
+    empty = pd.DataFrame(float("nan"), index=df.index, columns=missing, dtype=object)
+    return pd.concat([df, empty], axis=1).copy()
 
 
 def tile_summary(row) -> str:
@@ -674,6 +677,17 @@ class PedalTile(ctk.CTkFrame):
                        border_width=2 if chosen else 1)
 
 
+def same_command(a: dict, b: dict) -> bool:
+    """Whether two commands' fields, written differently, go to the pedal alike."""
+    def packed(fields):
+        labels = []
+        return pack_row({f"A_{f}": v for f, v in fields.items()}, labels, leave=True), labels
+    try:
+        return packed(a) == packed(b)
+    except Exception:  # noqa: BLE001 - what does not pack is shown put right, and saved so
+        return False
+
+
 class SlotEditor:
     """One row of the button editor: command type plus the fields it needs."""
 
@@ -719,6 +733,9 @@ class SlotEditor:
         self.params = ctk.CTkFrame(self.frame, fg_color="transparent", width=10, height=30)
         self.params.pack(side="left")
         self._rebuild(self.type_menu.get())
+        self._opened = {f: str(initial.get(f)) if clean(initial.get(f)) else "" for f in CMD_FIELDS}
+        self._first = self.values()
+        self._as_opened = same_command(self._opened, self._first)
 
     # MIDI learn ------------------------------------------------------------
     def learning(self, on: bool):
@@ -1496,6 +1513,13 @@ class SlotEditor:
         # Start, Stop, Panic and (none) have no parameters
 
     # Read back ------------------------------------------------------------
+    def cells(self) -> dict:
+        """values(), for the configuration: while the command is as it was
+        opened, its cells as they were written, so that looking at a button
+        whose "128" shows as an empty Off is no change to save or undo."""
+        now = self.values()
+        return dict(self._opened) if self._as_opened and now == self._first else now
+
     def values(self) -> dict:
         """Return every per-slot CSV field for this slot ('' = empty cell)."""
         out = {f: "" for f in CMD_FIELDS}
@@ -1991,52 +2015,21 @@ class MidiCommanderGUI(ctk.CTk):
                 df.insert(df.columns.get_loc("Instant_Press") + 1, "Reload_When_Lit", "")
             else:
                 df["Reload_When_Lit"] = df["Reload_When_Lit"].fillna("")
-            missing = [
-                f"{slot}_{field}"
-                for slot in SLOTS
-                for field in CMD_FIELDS
-                if f"{slot}_{field}" not in df.columns
-            ]
-            if missing:
-                df = pd.concat(
-                    [df, pd.DataFrame(float("nan"), index=df.index, columns=missing)],
-                    axis=1,
-                )
-            self.df_buttons = df.copy()
+            self.df_buttons = with_command_columns(df)
 
             # Long press command sets: optional section, one row per button
             if LONG_PRESS_SECTION in data:
                 self.df_long = data[LONG_PRESS_SECTION].astype(object).reset_index(drop=True)
             else:
                 self.df_long = empty_long_press_settings()
-            missing = [
-                f"{slot}_{field}"
-                for slot in SLOTS
-                for field in CMD_FIELDS
-                if f"{slot}_{field}" not in self.df_long.columns
-            ]
-            if missing:
-                self.df_long = pd.concat(
-                    [self.df_long, pd.DataFrame(float("nan"), index=self.df_long.index, columns=missing)],
-                    axis=1,
-                ).copy()
+            self.df_long = with_command_columns(self.df_long)
 
             # Double press command sets: optional section, same shape
             if DOUBLE_PRESS_SECTION in data:
                 self.df_double = data[DOUBLE_PRESS_SECTION].astype(object).reset_index(drop=True)
             else:
                 self.df_double = empty_double_press_settings()
-            missing = [
-                f"{slot}_{field}"
-                for slot in SLOTS
-                for field in CMD_FIELDS
-                if f"{slot}_{field}" not in self.df_double.columns
-            ]
-            if missing:
-                self.df_double = pd.concat(
-                    [self.df_double, pd.DataFrame(float("nan"), index=self.df_double.index, columns=missing)],
-                    axis=1,
-                ).copy()
+            self.df_double = with_command_columns(self.df_double)
 
             self.df_exp = (
                 data[EXPRESSION_SECTION].astype(object).reset_index(drop=True)
@@ -2098,18 +2091,7 @@ class MidiCommanderGUI(ctk.CTk):
             )
             self.populate_sysex()
 
-            missing = [
-                f"{slot}_{field}"
-                for slot in SLOTS
-                for field in CMD_FIELDS
-                if f"{slot}_{field}" not in self.df_enter.columns
-            ]
-            if missing:
-                self.df_enter = pd.concat(
-                    [self.df_enter,
-                     pd.DataFrame(float("nan"), index=self.df_enter.index, columns=missing)],
-                    axis=1,
-                ).copy()
+            self.df_enter = with_command_columns(self.df_enter)
 
             self.df_buttons = self._pad_buttons(self.df_buttons, with_extras=True)
             self.df_long = self._pad_buttons(self.df_long, with_extras=False, long_label=True)
@@ -2142,7 +2124,7 @@ class MidiCommanderGUI(ctk.CTk):
             df, idx = self.df_buttons, self.editing_row
         row = {col: clean(v) for col, v in df.loc[idx].items()} if idx is not None else {}
         for editor in (self.held_editors if press == "Long" else self.slot_editors):
-            for field, val in editor.values().items():
+            for field, val in editor.cells().items():
                 row[f"{editor.slot}_{field}"] = clean(val)
         for col, widget in (("Group", self.group), ("Momentary_Hold", self.momentary_hold),
                             ("Off_After_Hold", self.off_after_hold)):
@@ -2358,6 +2340,13 @@ class MidiCommanderGUI(ctk.CTk):
         except Exception:  # noqa: BLE001 - what the pedal holds is then not known
             self.on_pedal = None
         self._recount(self._config_text())
+
+    def _pedal_erased(self, said):
+        """After a tool that writes slots failed, or wrote others' contents:
+        from the erase on, what the slot last read or written holds is not known."""
+        if "Erasing Flash Settings" in said:
+            self.on_pedal = None
+            self._recount(self._config_text())
 
     def _recount(self, text):
         """The changes on screen since the slot was read or written, in the header."""
@@ -2783,19 +2772,26 @@ class MidiCommanderGUI(ctk.CTk):
                      "this list. Not in safe mode. Needs firmware 1.47.  \u00b7  " + POWER_ON_SECTION,
                      font=FONT_SMALL, text_color=MUTED, anchor="w", wraplength=760,
                      justify="left").pack(anchor="w", padx=16, pady=(0, 6))
-        table = ctk.CTkFrame(card, fg_color="transparent")
-        table.pack(fill="x", padx=10, pady=(0, 10))
+        self.power_on_table = ctk.CTkFrame(card, fg_color="transparent")
+        self.power_on_table.pack(fill="x", padx=10, pady=(0, 10))
+        self._fill_power_on()
+
+    def _fill_power_on(self):
+        """The power on list's editors, showing df_power_on as it is now."""
+        for w in self.power_on_table.winfo_children():
+            w.destroy()
+        self.power_on_editors = []
         current = self.df_power_on.iloc[0]
         for slot in SLOTS:
             initial = {f: current.get(f"{slot}_{f}") for f in CMD_FIELDS}
-            self.power_on_editors.append(SlotEditor(table, slot, initial))
+            self.power_on_editors.append(SlotEditor(self.power_on_table, slot, initial))
 
     def apply_power_on_changes(self):
         if not self.power_on_editors or self.df_power_on is None:
             return
         row = self.df_power_on.index[0]
         for editor in self.power_on_editors:
-            for field, val in editor.values().items():
+            for field, val in editor.cells().items():
                 self.df_power_on.at[row, f"{editor.slot}_{field}"] = val if val != "" else float("nan")
 
     def _channel_ports_card(self):
@@ -3140,11 +3136,15 @@ class MidiCommanderGUI(ctk.CTk):
         frames = {
             "global": self.df_global, "banks": self.df_banks, "buttons": self.df_buttons,
             "long": self.df_long, "double": self.df_double, "enter": self.df_enter,
-            "bank_switch": self.df_bank_switch, "setlist": self.df_setlist,
+            "bank_switch": self.df_bank_switch, "power_on": self.df_power_on, "setlist": self.df_setlist,
             "bank_exp": self.df_bank_exp, "combos": self.df_combos, "midi_map": self.df_midi_map,
         }
         moved = bank_reorder.move_bank(frames, src, dst)
         self.df_midi_map = moved.get("midi_map")
+        power_on_changed = not moved["power_on"].equals(self.df_power_on)
+        self.df_power_on = moved["power_on"]
+        if power_on_changed:                # or its editors would write the old banks back
+            self._fill_power_on()
         (self.df_global, self.df_banks, self.df_buttons, self.df_long, self.df_double, self.df_enter,
          self.df_bank_switch, self.df_setlist, self.df_bank_exp, self.df_combos) = (
             moved["global"], moved["banks"], moved["buttons"], moved["long"], moved["double"],
@@ -3311,7 +3311,8 @@ class MidiCommanderGUI(ctk.CTk):
         """The frames holding command lists, for the device names."""
         return {"Global_Settings": self.df_global, "Button_Settings": self.df_buttons,
                 "LongPress_Settings": self.df_long, "DoublePress_Settings": self.df_double,
-                "BankEnter_Settings": self.df_enter, "BankSwitch_Settings": self.df_bank_switch}
+                "BankEnter_Settings": self.df_enter, "BankSwitch_Settings": self.df_bank_switch,
+                POWER_ON_SECTION: self.df_power_on}
 
     def load_button_commands(self, row_index, btn_id):
         self.apply_button_changes(silent=True)
@@ -3526,7 +3527,7 @@ class MidiCommanderGUI(ctk.CTk):
 
         def write_list(attr, editors, extra=None):
             """An optional list (#208): its row made only once it holds something."""
-            values = {f"{e.slot}_{field}": val for e in editors for field, val in e.values().items()}
+            values = {f"{e.slot}_{field}": val for e in editors for field, val in e.cells().items()}
             values.update(extra or {})
             row = self._press_row_found(attr, idx)
             if row is None:
@@ -3541,7 +3542,7 @@ class MidiCommanderGUI(ctk.CTk):
             write_list("df_double", self.slot_editors)
         else:
             for editor in self.slot_editors:
-                for field, val in editor.values().items():
+                for field, val in editor.cells().items():
                     self.df_buttons.at[idx, f"{editor.slot}_{field}"] = val if val != "" else float("nan")
         if self.held_editors:
             label = self.long_label_entry.value().strip() if self.long_label_entry is not None else ""
@@ -4203,6 +4204,7 @@ class MidiCommanderGUI(ctk.CTk):
             messagebox.showinfo("MIDI monitor", "The computer has no MIDI input to listen to.")
             return
         self.monitor = mon
+        self.monitor_tick = 0
         self._monitor_clear()
         self.monitor_port.configure(values=[MONITOR_ALL_PORTS] + mon.names)
         if self.monitor_port.get() not in mon.names:
@@ -4288,6 +4290,13 @@ class MidiCommanderGUI(ctk.CTk):
             # Follow the new rows unless the user has scrolled back
             follow = self.monitor_text.yview()[1] >= 0.999
             self._monitor_show(got, follow)
+        self.monitor_tick += 1
+        if self.monitor_tick % MONITOR_PORTS_EVERY == 0 and mon.refresh():
+            # A port chosen stays chosen while it is away
+            chosen = self.monitor_port.get()
+            names = mon.names + ([chosen] if chosen not in [MONITOR_ALL_PORTS] + mon.names else [])
+            self.monitor_port.configure(values=[MONITOR_ALL_PORTS] + names)
+            self._monitor_status()
         self.after(MONITOR_POLL_MS, self._monitor_poll, mon)
 
     # --- Bank Enter tab -----------------------------------------------------------
@@ -4343,7 +4352,7 @@ class MidiCommanderGUI(ctk.CTk):
         if not self.enter_editors or self.df_enter is None:
             return
         for editor in self.enter_editors:
-            for field, val in editor.values().items():
+            for field, val in editor.cells().items():
                 self.df_enter.at[self.enter_row, f"{editor.slot}_{field}"] = (
                     val if val != "" else float("nan")
                 )
@@ -4424,7 +4433,7 @@ class MidiCommanderGUI(ctk.CTk):
         if self.bank_switch_hold is not None:
             self.df_bank_switch.at[self.bank_switch_row, "Momentary_Hold"] = self.bank_switch_hold.value()
         for editor in self.bank_switch_editors:
-            for field, val in editor.values().items():
+            for field, val in editor.cells().items():
                 self.df_bank_switch.at[self.bank_switch_row, f"{editor.slot}_{field}"] = (
                     val if val != "" else float("nan")
                 )
@@ -5266,11 +5275,17 @@ class MidiCommanderGUI(ctk.CTk):
         except Exception as e:  # noqa: BLE001
             messagebox.showerror("Error", f"Failed to run restore script: {e}")
             return
+        self._pedal_erased(p.stdout)
         if p.returncode != 0:
             detail = (p.stdout + "\n" + p.stderr).strip()
             messagebox.showerror("Restore Error", detail[-1500:] or f"Exit code {p.returncode}")
             return
-        messagebox.showinfo("Restore Complete", p.stdout.strip().splitlines()[-1])
+        lines = [l.strip() for l in p.stdout.strip().splitlines()]
+        left_out = list(dict.fromkeys(l for l in lines if l.startswith("WARNING: ")))
+        if left_out:        # an older firmware than the backup's: not all of it went in
+            messagebox.showwarning("Restore Complete", "\n\n".join([lines[-1]] + left_out))
+        else:
+            messagebox.showinfo("Restore Complete", lines[-1])
 
     def previous_versions(self):
         """What the slots held before the last writes, as kept by each write:
@@ -5553,6 +5568,7 @@ class MidiCommanderGUI(ctk.CTk):
             )
             return
 
+        self._pedal_erased(p.stdout)
         with open(os.path.join(HERE, "flash_error.log"), "w", encoding="utf-8") as f:
             f.write(f"Output:\n{p.stdout}\n\nError:\n{p.stderr}")
 

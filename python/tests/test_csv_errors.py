@@ -1,7 +1,9 @@
 """Hand written CSVs: pack as written, or say what is wrong and where (#118)."""
 
+import json
 import os
 import sys
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -10,6 +12,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 import lib.flashLayout as layout  # noqa: E402
 import lib.cmdBinaryPacker as cbp  # noqa: E402
 import lib.configPacker as packer  # noqa: E402
+import lib.webBridge as bridge  # noqa: E402
 from lib.configCsv import read_config_csv  # noqa: E402
 
 DEMO_CSV = os.path.join(os.path.dirname(HERE), "demo-all-features.csv")
@@ -56,6 +59,42 @@ class CommandTypeTest(unittest.TestCase):
         for name in cbp.COMMAND_TYPES.values():
             self.assertEqual(cbp.command_type(name.lower()), name)
             self.assertEqual(cbp.command_type(name.upper()), name)
+
+    def test_every_tool_reads_any_case(self):
+        # The demo with its types in lower case, as a file written by hand has them
+        with open(DEMO_CSV, encoding="utf-8") as f:
+            lines = f.read().splitlines()
+        types = {name: name.lower() for name in cbp.COMMAND_TYPES.values()}
+        header = []
+        for i, line in enumerate(lines):
+            cells = line.split(",")
+            if any(c.endswith("CommandType") for c in cells):
+                header = cells
+            elif line.startswith("*"):
+                header = []
+            else:
+                lines[i] = ",".join(types.get(c, c) if n < len(header) and header[n].endswith("CommandType") else c
+                                    for n, c in enumerate(cells))
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "lower.csv")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("\n".join(lines))
+            self.assertIn(",cc,", "\n".join(lines))
+            lower = read_config_csv(path)
+        for name, df in demo().items():
+            self.assertTrue(df.equals(lower[name]), name)
+
+    def test_an_old_bank_switch_test_in_lower_case(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "old.csv")
+            old = next(iter(cbp.IF_BANK_SWITCH_FIELDS))
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("* Button_Settings,,\nBank_Number,Button_Identifier,A_CommandType,A_Number_(PC/CC/Note),"
+                        f"A_KeyMode_(Key)\n0,1,if,,{old}\n0,2,Whatever,,\n")
+            df = read_config_csv(path)["Button_Settings"]
+        self.assertEqual(df["A_CommandType"].tolist(), ["If", "Whatever"])     # packing says what is wrong
+        self.assertEqual([df.at[0, "A_KeyMode_(Key)"], df.at[0, "A_Number_(PC/CC/Note)"]],
+                         list(cbp.IF_BANK_SWITCH_FIELDS[old]))
 
     def test_empty_and_none_are_no_command(self):
         for text in ("", None, float("nan"), "None", "none"):
@@ -159,6 +198,54 @@ class ValueTest(unittest.TestCase):
         self.assertEqual(self.pack_one(**sysex, **{"Number_(PC/CC/Note)": "15"})[1], 15)
         with self.assertRaises(ValueError):
             self.pack_one(**sysex, **{"Number_(PC/CC/Note)": "16"})
+
+
+class NameTest(unittest.TestCase):
+    """Words that mean an empty cell elsewhere are names in a name."""
+    WORDS = ["NA", "N/A", "None", "NULL", "null", "n/a", "#N/A", "<NA>"]
+
+    def test_they_last_through_the_csv_and_the_pedal(self):
+        sections = json.loads(bridge.blank())
+        banks, buttons = sections["Bank_Naming"], sections["Button_Settings"]
+        held = sections["LongPress_Settings"]
+        for i, word in enumerate(self.WORDS):
+            banks["rows"][i][1:3] = [word, word]
+            buttons["rows"][i][buttons["columns"].index("Label")] = word
+            held["rows"][i][held["columns"].index("Long_Label")] = word
+        cycle = buttons["rows"][20]
+        for column, value in (("A_CommandType", "Cycle"), ("A_OnValue_(CC/PB)", "NA"), ("B_CommandType", "PC"),
+                              ("B_Number_(PC/CC/Note)", "1")):
+            cycle[buttons["columns"].index(column)] = value
+        next(r for r in sections["Global_Settings"]["rows"] if r[0] == "ConfigName")[1] = "NULL"
+        sections["Preset_Names"] = {"columns": ["Program", "Name"],
+                                    "rows": [[str(i), w] for i, w in enumerate(self.WORDS + ["Default"])]}
+        sections["Setlist"] = {"columns": ["Position", "Bank_Number", "List", "Name"], "rows": [["1", "0", "1", "Default"]]}
+        text = json.dumps(sections)
+
+        read = json.loads(bridge.csv_to_sections(bridge.sections_to_csv(text).encode("utf-8")))
+        back = json.loads(bridge.image_to_sections(*bridge.pack(text)))
+        for got in (read, back):
+            def column(section, name):
+                return [r[got[section]["columns"].index(name)] for r in got[section]["rows"]]
+            n = len(self.WORDS)
+            self.assertEqual(column("Bank_Naming", "Bank_Name_Large")[:n], self.WORDS)
+            self.assertEqual(column("Bank_Naming", "Bank_Info_Small")[:n], self.WORDS)
+            self.assertEqual(column("Button_Settings", "Label")[:n], self.WORDS)
+            self.assertEqual(column("LongPress_Settings", "Long_Label")[:n], self.WORDS)
+            self.assertEqual(column("Button_Settings", "A_OnValue_(CC/PB)")[20], "NA")
+            self.assertEqual(column("Preset_Names", "Name")[:n + 1], self.WORDS + ["Default"])
+            self.assertEqual(column("Setlist", "Name")[0], "Default")
+            self.assertIn(["ConfigName", "NULL"], [r[:2] for r in got["Global_Settings"]["rows"]])
+
+    def test_elsewhere_they_are_an_empty_cell(self):
+        text = "* Button_Settings,,\nBank_Number,Label,A_CommandType,A_OnValue_(CC/PB)\n0,NA,CC,NA\n"
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "x.csv")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+            row = read_config_csv(path)["Button_Settings"].iloc[0]
+        self.assertEqual(row["Label"], "NA")
+        self.assertNotEqual(row["A_OnValue_(CC/PB)"], row["A_OnValue_(CC/PB)"])     # NaN
 
 
 class GlobalSettingsTest(unittest.TestCase):
