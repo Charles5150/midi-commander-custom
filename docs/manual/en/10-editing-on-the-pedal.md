@@ -23,7 +23,7 @@ The screen is a list of named fields with the cursor on one of them:
 | **1** / **2** | move the cursor up and down the list |
 | **3** / **4** | change the value under the cursor; held, they repeat and speed up |
 | **A** / **B** | step to the previous or next command of the button's list |
-| **C** | send the command as it stands, so it can be heard |
+| **C** | send the command as it stands, so it can be heard; a note is let go after 0.4 seconds |
 | **D** | go on to the next screen: the commands, the settings, the setlist, and round again |
 | **Bank Down** / **Bank Up** | step to the previous or next bank |
 
@@ -98,7 +98,8 @@ So to add a song, go to its bank first, open the editor, go to the setlist, put 
 What you change is written to flash as soon as the cursor leaves the command, the label, the setting or the song, so walking away loses nothing. A star in the title line says there is something not written yet.
 
 - A write takes about a tenth of a second, during which the pedal is busy: change what you need between songs, not in the middle of one.
-- Afterwards the pedal reads the configuration again, so the new command is live at once.
+- Afterwards the pedal reads the configuration again, so the new command is live at once, and so is an expression pedal's new CC (before firmware 1.68, from the next start).
+- If the configuration is switched while the editor is open, by a list still running, the editor writes what it holds and closes (firmware 1.68 or later).
 - Reading the configuration back with `Flash_to_CSV.py`, or **Read from the pedal** in the configurator, gives you a CSV with the change in it.
 
 *Firmware 0.53 or later.*

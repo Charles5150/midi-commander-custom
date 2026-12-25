@@ -46,6 +46,7 @@
 #include "flash_midi_settings.h"
 #include "switch_router.h"
 #include "sleep.h"
+#include "expression.h"
 
 #define ED_REPEAT_FIRST		(500)	// held before a +/- starts repeating
 #define ED_REPEAT_SLOW		(160)	// and how fast it repeats, to start with
@@ -355,7 +356,9 @@ static void own_field_step(uint8_t i, int8_t d){
 	case T_BANK:
 		if(i == 0){
 			c[0] = (uint8_t)(CMD_BANK_NIBBLE | step_wrap(c[0] & 0x0F, d, 0, BANK_ACTIONS - 1));
-			c[1] = 0;
+			// Up and Down by a bank to start with, as a tempo step by 1
+			c[1] = (c[0] & 0x0F) == 1 || (c[0] & 0x0F) == 2;
+			c[2] = 0; c[3] = 0;
 		} else {
 			switch(c[0] & 0x0F){
 			case BANK_MODE_CONFIG: c[1] = step_wrap(c[1], d, 0, CONFIG_SLOTS - 1); break;
@@ -516,6 +519,10 @@ static void save(void){
 			v = (uint8_t)((was & ~s->lo) | (ed.set_value * (s->lo & -s->lo)));
 		}
 		wrote |= flash_settings_patch(&pGlobalSettings[s->byte], &v, 1);
+		if(s->byte == GLOBAL_SETTINGS_EXP1_CC || s->byte == GLOBAL_SETTINGS_EXP2_CC){
+			expression_quiet_start();	// on the new CC from its next movement
+			expression_init();
+		}
 		ed.set_dirty = false;
 	}
 	if(ed.list_dirty){
@@ -730,8 +737,16 @@ static void redraw(void){
 
 /* ------------------------------------------------------------- trying out */
 
+// The note tried out, let go
+static void try_release(void){
+	if(!ed.try_until) return;
+	ed.try_until = 0;
+	midiCmd_send_note_command_from_rom(ed.try_note, 0);
+}
+
 static void try_cmd(void){
 	if(ed.screen != SCR_CMDS) return;
+	try_release();
 	switch(cmd_type(ed.cmd)){
 	case T_PC:
 		midiCmd_send_pc_command_from_rom(ed.cmd);
@@ -742,7 +757,7 @@ static void try_cmd(void){
 	case T_NOTE:
 		midiCmd_send_note_command_from_rom(ed.cmd, 1);
 		memcpy(ed.try_note, ed.cmd, MIDI_ROM_CMD_SIZE);
-		ed.try_until = HAL_GetTick() + ED_TRY_MS;
+		ed.try_until = (HAL_GetTick() + ED_TRY_MS) | 1;	// never 0, none
 		break;
 	case T_START:	midiCmd_send_realtime(0xFA, 0); break;
 	case T_STOP:	midiCmd_send_realtime(0xFC, 0); break;
@@ -772,7 +787,7 @@ void editor_close(void){
 	if(!ed.open) return;
 	save();
 	ed.open = false;
-	ed.try_until = 0;
+	try_release();
 	display_editor_end();
 	update_leds_on_bank_change();
 }
@@ -816,6 +831,7 @@ void editor_press(uint8_t sw, bool down){
 		if(sw == SW_3 || sw == SW_4) ed.held = 0;
 		return;
 	}
+	ed.held = 0;	// a 3 or 4 still down does not go on in another field
 
 	switch(sw){
 	case SW_1:
@@ -879,10 +895,7 @@ void editor_task(void){
 
 	sleep_note_activity();	// the screen is the editor: it must not go out
 
-	if(ed.try_until && (int32_t)(now - ed.try_until) >= 0){
-		ed.try_until = 0;
-		midiCmd_send_note_command_from_rom(ed.try_note, 0);
-	}
+	if((int32_t)(now - ed.try_until) >= 0) try_release();
 
 	if(ed.held && (int32_t)(now - ed.held_tick) >= 0){
 		field_step(ed.field, ed.held);

@@ -23,7 +23,7 @@ La pantalla es una lista de campos con nombre, con el cursor en uno de ellos:
 | **1** / **2** | mueven el cursor arriba y abajo por la lista |
 | **3** / **4** | cambian el valor bajo el cursor; si los mantienes, repiten y aceleran |
 | **A** / **B** | pasan al comando anterior o siguiente de la lista del botón |
-| **C** | envía el comando tal como está, para oírlo |
+| **C** | envía el comando tal como está, para oírlo; una nota se suelta a los 0,4 segundos |
 | **D** | pasa a la pantalla siguiente: los comandos, los ajustes, el setlist, y vuelta a empezar |
 | **Bank Down** / **Bank Up** | pasan al banco anterior o siguiente |
 
@@ -98,7 +98,8 @@ Así que para añadir una canción, ve primero a su banco, abre el editor, pasa 
 Lo que cambias se escribe en la flash en cuanto el cursor sale del comando, la etiqueta, el ajuste o la canción, así que si te vas no pierdes nada. Una estrella en la línea del título indica que hay algo sin escribir todavía.
 
 - Una escritura tarda alrededor de una décima de segundo, durante la cual la pedalera está ocupada: cambia lo que necesites entre canciones, no en mitad de una.
-- Después la pedalera vuelve a leer la configuración, así que el comando nuevo funciona al momento.
+- Después la pedalera vuelve a leer la configuración, así que el comando nuevo funciona al momento, y también el CC nuevo de un pedal de expresión (antes del firmware 1.68, desde el siguiente encendido).
+- Si la configuración cambia con el editor abierto, por una lista que aún estaba en marcha, el editor escribe lo que tiene y se cierra (firmware 1.68 o posterior).
 - Si vuelves a leer la configuración con `Flash_to_CSV.py`, o con **Read from the pedal** en el configurador, obtienes un CSV con el cambio.
 
 *Firmware 0.53 o posterior.*
