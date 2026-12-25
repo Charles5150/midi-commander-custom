@@ -728,6 +728,37 @@ class FlashWriteErrorTest(unittest.TestCase):
         self.assertEqual(bytes(pedal.flash[0][:len(image)]), image)
         self.assertEqual((pedal.writes[160], pedal.writes[4096]), (2, 2))
 
+    def test_a_lost_answer_does_not_leave_another_slot_chosen(self):
+        from lib.midiDevice import DeviceTimeout
+        from lib.slotIO import SELECT_TRIES, SlotError, select_slot
+
+        class Hard(FakePedal):
+            """Loses the answers to its next `lose` SELECT_SLOT requests."""
+            lose = 0
+
+            def select_slot(self, slot=None, timeout=1.0):
+                if self.lose:
+                    self.lose -= 1
+                    raise DeviceTimeout("No response 65 from device")
+                return super().select_slot(slot, timeout)
+
+        pedal = Hard(version="1.67")
+        select_slot(pedal, 2)
+        pedal.lose = 1
+        self.assertEqual(select_slot(pedal, 0)[0], 0)
+        self.assertEqual(pedal.target, 0)
+
+        select_slot(pedal, 2)
+        pedal.lose = SELECT_TRIES
+        with self.assertRaises(DeviceTimeout):
+            select_slot(pedal, 0)
+
+        old = Hard(version="0.23")
+        old.lose = 99
+        self.assertEqual(select_slot(old, 0), (0, 0, [0]))
+        with self.assertRaises(SlotError):
+            select_slot(old, 1)
+
     def test_a_pedal_that_never_answers_stops_it(self):
         from lib.midiDevice import DeviceTimeout
         from lib.slotIO import WRITE_TRIES, pack_sections, write_image

@@ -30,6 +30,7 @@ export const SCREEN_HEIGHT = 64;
 const SCREEN_PARTS = (SCREEN_HEIGHT / 8) * 2;
 const SCREEN_PART_BYTES = SCREEN_WIDTH / 2;
 const WRITE_TRIES = 4;                    // see slotIO._write_chunk (#147)
+const SELECT_TRIES = 3;                   // see slotIO.select_slot
 
 // iPadOS says it is a Mac, but a Mac has no touch screen
 export const isIOS = () => typeof navigator !== "undefined" &&
@@ -270,7 +271,11 @@ export class Pedal {
     });
   }
 
+  // An answer still queued is a late one, to a request given up on: taken for
+  // this one's, every answer after it would be one behind, and a block lost on
+  // its way would pass for written
   async ask(data, rsp, timeout, accept) {
+    this.queue = this.queue.filter((m) => m[1] !== rsp);
     const answer = this.waitFor(rsp, timeout, accept);
     this.send(data);
     return answer;
@@ -290,17 +295,28 @@ export class Pedal {
 
   // select_slot's rules (python/lib/slotIO.py): the active slot is asked for,
   // never assumed; firmware before 0.24, which does not answer, has slot 0 only;
-  // and a slot the pedal did not take is refused, not read or written.
+  // and a slot the pedal did not take is refused, not read or written. Only its
+  // version says the firmware is that old: newer firmware whose answer was lost
+  // is asked again, as it may still point at another slot.
   async useSlot(slot = null) {
-    let target, active, valid;
-    try {
-      ({ active } = await this.selectSlot(null));
-      ({ target, active, valid } = await this.selectSlot(slot === null ? active : slot));
-    } catch (e) {
-      if (!(e instanceof Timeout)) throw e;
+    const select = async (s) => {
+      for (let attempt = 1; ; attempt++) {
+        try {
+          return await this.selectSlot(s);
+        } catch (e) {
+          if (!(e instanceof Timeout)) throw e;
+          if (!versionAtLeast(await this.version(), 0, 24)) return null;
+          if (attempt === SELECT_TRIES) throw e;
+        }
+      }
+    };
+    const now = await select(null);
+    const answer = now && await select(slot === null ? now.active : slot);
+    if (!answer) {
       if (slot !== null && slot !== 0) throw new Error("this firmware has a single configuration; slots need 0.24 or later");
       return { target: 0, active: 0, valid: [0], single: true };
     }
+    const { target, active, valid } = answer;
     if (slot !== null && target !== slot) throw new Error(`the pedal did not accept slot ${slot + 1}`);
     return { target, active, valid };
   }

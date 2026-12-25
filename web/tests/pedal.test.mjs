@@ -6,14 +6,15 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { Pedal, Timeout, parseState, parseSelfTest, SelfTestTally, selfTestLeds, versionBehind } from "../pedal.js";
+import { CMD, Pedal, Timeout, parseState, parseSelfTest, SelfTestTally, selfTestLeds, versionBehind } from "../pedal.js";
 
 // answer(slot) gives [target, active, valid mask] for a SELECT_SLOT of slot
 // (0x7f to only ask), or null for no answer
-function fakePedal(answer) {
+function fakePedal(answer, version = "1.67") {
   const pedal = Object.create(Pedal.prototype);
   pedal.asked = [];
   pedal.ask = async (data) => {
+    if (data[0] === CMD.GET_VERSION) return [...version].map((c) => c.charCodeAt(0));
     pedal.asked.push(data[1]);
     const a = answer(data[1]);
     if (!a) throw new Timeout("no answer");
@@ -40,10 +41,47 @@ test("a slot the pedal did not take is refused", async () => {
 });
 
 test("firmware before 0.24 has slot 1 only", async () => {
-  const pedal = fakePedal(() => null);
+  const pedal = fakePedal(() => null, "0.23");
   assert.deepEqual(await pedal.useSlot(null), { target: 0, active: 0, valid: [0], single: true });
   assert.deepEqual(await pedal.useSlot(0), { target: 0, active: 0, valid: [0], single: true });
   await assert.rejects(pedal.useSlot(2), /single configuration; slots need 0.24/);
+});
+
+test("a lost answer is asked for again, never taken for old firmware", async () => {
+  const answer = current(0, 0b1111);
+  let asks = 0;
+  const pedal = fakePedal((s) => (++asks === 3 ? null : answer(s)));
+  await pedal.useSlot(2);          // the look before a write leaves the pedal pointing here
+  assert.deepEqual(await pedal.useSlot(0), { target: 0, active: 0, valid: [0, 1, 2, 3] });
+  assert.deepEqual(pedal.asked, [0x7f, 2, 0x7f, 0x7f, 0]);
+  await assert.rejects(fakePedal(() => null).useSlot(0), Timeout, "newer firmware that never answers");
+});
+
+test("a late answer does not pass for the next block's", async () => {
+  // Block 0's answer comes once the wait for it is over, and block 1 is lost once
+  const pedal = Object.create(Pedal.prototype);
+  const flash = new Map();
+  let lost = false, given = false;
+  Object.assign(pedal, { queue: [], waiters: [], pause: 0 });
+  const say = (...d) => pedal._receive([0xf0, 0x7d, ...d, 0xf7]);
+  const waitFor = pedal.waitFor;
+  pedal.waitFor = (rsp, ms, accept) => waitFor.call(pedal, rsp, Math.min(ms, 60), accept);
+  pedal.output = { send: ([, , cmd, hi, lo, ...nibbles]) => {
+    if (cmd === CMD.ERASE_FLASH) { setTimeout(() => say(CMD.RSP_ERASE_FLASH)); return; }
+    if (cmd === CMD.READ_FLASH) {
+      setTimeout(() => {
+        if (!given) { given = true; say(CMD.RSP_WRITE_FLASH); }
+        say(CMD.RSP_READ_FLASH, hi, lo, ...(flash.get(lo) || Array(32).fill(15)));
+      });
+      return;
+    }
+    if (lo === 1 && !lost) { lost = true; return; }
+    flash.set(lo, nibbles.slice(0, 32));
+    if (lo !== 0) setTimeout(() => say(CMD.RSP_WRITE_FLASH));
+  } };
+  const image = new Uint8Array(48).fill(0x11);
+  await pedal.writeImage("1.67", image, image);
+  assert.deepEqual([...flash.keys()].sort(), [0, 1, 2]);
 });
 
 test("an error other than no answer is not taken for old firmware", async () => {

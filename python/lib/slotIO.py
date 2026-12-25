@@ -38,6 +38,25 @@ def _quiet(*_args):
     pass
 
 
+# How often the pedal is asked for a slot when its answer does not come
+SELECT_TRIES = 3
+
+
+def _select(dev, slot):
+    """dev.select_slot, or None on firmware older than 0.24, which does not
+    answer it. Only its version says it is that old: an answer that does not
+    come from newer firmware was lost (#147), so it is asked again."""
+    for attempt in range(1, SELECT_TRIES + 1):
+        try:
+            return dev.select_slot(slot)
+        except DeviceTimeout:
+            if not version_at_least(dev.get_version(), 0, 24):
+                return None
+            if attempt == SELECT_TRIES:
+                raise
+            dev.flush_input()
+
+
 def select_slot(dev, slot=None):
     """Point the next read or write at ``slot`` (0-3), or at the active slot
     when None. Returns (target, active, valid_slots).
@@ -45,16 +64,16 @@ def select_slot(dev, slot=None):
     The target a previous read or write selected stays until the pedal
     restarts, so the active slot must be asked for, never assumed. Firmware
     older than 0.24 has a single configuration: then only slot 0 or None works,
-    and the answer is (0, 0, [0]).
+    and the answer is (0, 0, [0]). Raises DeviceTimeout when newer firmware
+    does not answer: it may still point at another slot.
     """
-    try:
-        _, active, _ = dev.select_slot(None)
-        wanted = active if slot is None else slot
-        target, active, valid = dev.select_slot(wanted)
-    except DeviceTimeout:
+    now = _select(dev, None)
+    answer = now and _select(dev, now[1] if slot is None else slot)
+    if not answer:
         if slot not in (None, 0):
             raise SlotError("this firmware has a single configuration; slots need 0.24 or later")
         return 0, 0, [0]
+    target, active, valid = answer
     if slot is not None and target != slot:
         raise SlotError(f"the device did not accept slot {slot + 1}")
     return target, active, valid
@@ -133,6 +152,7 @@ def _write_chunk(dev, x, chunk, log):
     for byte in chunk:
         data += [byte >> 4, byte & 0x0F]
     for attempt in range(WRITE_TRIES):
+        dev.flush_input()	# an answer already here is a late one, not this block's
         dev.send(data)
         try:
             answer = dev.wait_for_sysex(SYSEX_RSP_WRITE_FLASH, timeout=2.0)

@@ -151,6 +151,7 @@ On Windows the bootloader needs the WinUSB driver, as it does for `dfu-util`: in
 - **A SysEx string the pedal would not send as written**, a byte that is not hexadecimal, one over `7F`, or more than 23 bytes, is named in the red line under the header, and the configuration can be neither saved nor written until it is fixed.
 - **The browser did not allow MIDI.** Chrome remembers a refusal. The page says how to allow it again: the icon left of the address bar, the site settings, **MIDI devices** (in Chrome "Control and reprogram your MIDI devices") to Allow, then reload.
 - **The pedal does not answer.** A Midi Commander found but silent most likely runs MeloAudio's own firmware: the page says so and opens the Firmware tab, where it is updated with the pedal put in update mode by hand.
+- **Writing failed: no answer 65 from the pedal. Nothing was changed.** The pedal was asked for the slot three times and did not say it had it, so nothing was erased, in that slot or in another. Unplug it, plug it in again and write once more.
 - **An update failed** after the pedal had gone into its update mode: it stays there, with its screen dark, and the Firmware tab says so. Press **Update** again with the same file; the pedal does not need to be connected first.
 
 A message that needs reading stays under the header until it is closed with ×, or until the pedal connects. An error in the corner also stays until closed with ×; the other messages there go after a few seconds.
