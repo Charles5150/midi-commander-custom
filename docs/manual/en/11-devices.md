@@ -591,7 +591,7 @@ It only reads the concert. A patch without a Program Change, on a Bank Select or
 
 ### Gig Performer
 
-**`python/templates/Gig_Performer.csv`**. Gig Performer gives each rackspace a Program Change out of the box, from 0 in their order.
+**`python/templates/Gig_Performer.csv`**. Gig Performer gives each rackspace a Program Change out of the box, from 0 in their order. In the Setlist view a Program Change picks a song part instead, so there each bank calls the part that has its number; and sorting the rackspaces renumbers them, unless you give their variations a fixed number (double click on the variation).
 
 | Banks | Buttons |
 |---|---|

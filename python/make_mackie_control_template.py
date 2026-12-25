@@ -15,7 +15,8 @@ same note as a toggle behind it, held back by the If and so never sent, which
 the LED follows.
 
 Note numbers from the Mackie Control's MIDI map, measured on the unit
-(https://www.rncbc.org/drupal/files/Mackie%20Control%20MIDI%20Map.pdf), what
+(https://www.rncbc.org/drupal/files/Mackie%20Control%20MIDI%20Map.pdf, whose names are
+another DAW's overlay) and named as in Logic and Ardour (its libs/surfaces/mackie), what
 they do in Logic from Apple's Control Surfaces Support Guide (Mackie Control
 transport, utilities and cursor keys tables).
 
