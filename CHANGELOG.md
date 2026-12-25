@@ -40,6 +40,8 @@ Firmware versions are shown on the display at boot and reported by the tools.
 
 - **A command turned off outside the buttons can be saved.** In the desktop configurator, unticking **On** in the **At power on** list, on a bank switch or in what entering a bank sends, in a file that had no command turned off there, as the demo and the templates, made saving fail with `Invalid value 'Y' for dtype 'float64'`; undo and writing to the pedal stopped at the same point.
 
+- **Names stay as they were written.** Opening a configuration in the desktop configurator took a name that looks like a number for one: a bank, a button, a preset or a configuration called `2.0` became `2`, and saving or writing the pedal kept it so. A bank's name set to the right with spaces before it, as the pedal, the CSV and the browser keep it, went back to the left. Both are now left alone, and what a write changes also says when only those spaces do. Tools only.
+
 - **The banks' notes on the cheat sheet.** The notes of the **Stage** view, key, capo, cues or lyrics, can be printed too: tick **Bank notes** at the top of the page, there when the configuration has any. A bank with only a note is printed with it. `Cheat_Sheet.py --notes` shows them from the start. (#284)
 
 - **A bank cut short is said.** A `PC` with **BankSel** above 127 and **Send bank MSB** off sends only the low part, bank 300 as 44, and nothing said so. Both editors now say it beside the command, and writing to the pedal, `CSV_to_Flash.py` included, lists the ones there are first. What is sent does not change. (#283)

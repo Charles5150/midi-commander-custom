@@ -1070,6 +1070,33 @@ class GuiTest(unittest.TestCase):
                          ("CC", "104", "127", ""))
         self.assertEqual(editor.name_label.cget("text"), "Tone Master Pro: Looper PLAY/STOP")
 
+    def test_names_are_kept_as_written(self):
+        app = self.app
+        sections = read_config_csv(CSVS[0])
+        places = (("Bank_Naming", "Bank_Name_Large"), ("Bank_Naming", "Bank_Info_Small"), ("Button_Settings", "Label"),
+                  ("Button_Settings", "On_Label"), ("LongPress_Settings", "Long_Label"), ("BankSwitch_Settings", "Label"),
+                  ("Preset_Names", "Name"))
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "names.csv")
+            for name in ("2.0", " FX"):         # not the number 2, nor set to the left
+                with self.subTest(name):
+                    for section, column in places:
+                        df = sections[section] = sections[section].astype(object)
+                        df.loc[df.index[0], column] = name
+                    settings = sections["Global_Settings"] = sections["Global_Settings"].astype(object)
+                    settings.loc[settings["Label"] == "ConfigName", "Value"] = name
+                    write_sections(path, sections, "")
+                    app.load_csv(path)
+                    app.bank_selector.set("0")
+                    app.on_bank_change("0")
+                    app.button_widgets["1"].invoke()
+                    app.update()
+                    app.move_bank(0, 5)         # shown again where it goes
+                    app.move_bank(5, 0)
+                    packed = [bytes(part) for part in pack_sections(app._sections())]
+                    self.assertEqual(packed, [bytes(part) for part in pack_sections(read_config_csv(path))])
+        app.load_csv(CSVS[0])                   # back as it was, for the other tests
+
     def test_stage_notes_are_kept(self):
         # The web configurator's notes per bank: not edited here, but kept
         sections = read_config_csv(CSVS[0])
