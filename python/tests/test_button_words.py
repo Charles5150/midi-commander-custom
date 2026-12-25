@@ -74,6 +74,27 @@ class TestWords(unittest.TestCase):
     def test_the_global_channel_carries_them_all(self):
         self.assertIn("(channel 9)", describe(row(cc("6", ch="2")), global_channel="9"))
 
+    def test_a_chan_says_where_the_next_command_goes(self):
+        def chan(channels, output=""):
+            return {"CommandType": "Chan", "Channel_(PC/CC/Note/PB)": channels, "KeyMode_(Key)": output}
+        one = cc("20", off="")
+        self.assertEqual(describe(row(chan("2-4"), one, cc("21", off="")), global_channel="9"),
+                         "Pressed, it sends 127 on CC 20 (channels 2, 3 and 4) and sends 127 on CC 21 (channel 9).")
+        self.assertEqual(describe(row(chan("", "DIN"), {"CommandType": "PC", "Number_(PC/CC/Note)": "5"})),
+                         "Pressed, it loads program 5 (channel 1), over DIN only.")
+        # The device on the channel it goes out on, not on the command's own
+        hx = cc("52", toggle="Y")
+        self.assertIn("HX Stomp: ", describe(row(chan("2"), hx), devices={2: "HX Stomp"}))
+        self.assertNotIn("HX Stomp: ", describe(row(chan("2"), hx), devices={1: "HX Stomp"}))
+        self.assertEqual(describe_each(row(chan("2 3", "USB"), one))[:2], [
+            "Sends the next command on channels 2 and 3, over USB only",
+            "Sends 127 on CC 20 (channels 2 and 3), over USB only"])
+        # What lets it through and what stops it, as the pedal does (sim.test.mjs)
+        test = {"CommandType": "If", "KeyMode_(Key)": "Value =", "Number_(PC/CC/Note)": "1", "OnValue_(CC/PB)": "0"}
+        for between, reaches in ((test, True), ({}, False), ({**cc("1"), "Off": "Y"}, False)):
+            with self.subTest(between):
+                self.assertEqual("channels 2 and 3" in describe(row(chan("2 3"), between, one)), reaches)
+
     def test_an_lfo_swings_the_cc_after_it(self):
         lfo = {"CommandType": "LFO", "OnValue_(CC/PB)": "1/8"}
         self.assertEqual(describe(row(lfo, cc("14", toggle="Y"))),

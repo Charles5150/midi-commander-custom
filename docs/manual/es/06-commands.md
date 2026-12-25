@@ -355,7 +355,7 @@ Dos ajustes resuelven un equipo que no está en el canal para el que se escribi�
 **Un comando por varios canales.** `CommandType` `Chan` va al revés, para un solo comando: nombra canales en `Channel`, como `1 2 3` o `1-3`, y el comando que tiene justo debajo se envía una vez por cada uno. Una pulsación silencia tres equipos, o tres amplis cambian de patch a la vez.
 
 - Nombrar canales es a propósito, así que un `Chan` gana al canal global: un `Chan 3` encima de un comando lo deja en el canal 3 aunque el resto de la configuración se mueva.
-- Igual que un `Ramp`, un `Chan` solo llega al comando que tiene justo debajo.
+- Igual que un `Ramp`, un `Chan` solo llega al comando que tiene justo debajo. Un comando vacío o apagado entre los dos lo corta.
 - Sus canales no pasan a un `Ramp`, `LFO` o `Seq` que tenga debajo: esos mandan por el canal del propio CC, o por el canal global. Las salidas que elige tampoco pasan; pon el `Chan` en su lugar, como se explica más abajo.
 - También cuenta al soltar, así que un CC momentáneo se apaga en todos los canales en los que se encendió.
 

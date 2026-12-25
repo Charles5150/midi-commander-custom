@@ -12,6 +12,7 @@ change. The words are the cheat sheet's where they say what a command does
 CC's while held.
 """
 
+from lib.cmdBinaryPacker import parse_channel_list
 from lib.configSchema import CMD_FIELDS, IF_TESTS, MODIFIERS, NO_COMMAND, SLOTS
 import lib.deviceDictionary as dictionary
 
@@ -19,6 +20,10 @@ PRESS_WORDS = {"Short": "Pressed", "Long": "Held", "Double": "Pressed twice"}
 MEDIA_NAMES = {"play_pause": "play/pause", "prev": "previous track", "next": "next track",
                "vol_up": "volume up", "vol_down": "volume down"}
 NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+
+CHANNEL = "Channel_(PC/CC/Note/PB)"
+# What goes out as a message, so where a Chan above it sends it is worth saying
+SENDS = ("PC", "CC", "Note", "PB", "Pressure", "CCInc", "PCInc", "SysEx", "MMC", "Song", "Start", "Stop", "Panic")
 
 
 def _yes(text) -> bool:
@@ -35,6 +40,41 @@ def _int(text):
 def _note(number: str) -> str:
     n = _int(number)
     return f"{NOTE_NAMES[n % 12]}{n // 12 - 1}" if n is not None and 0 <= n <= 127 else f"note {number}"
+
+
+def _chan(cmd: dict) -> tuple:
+    """(channels, output) a Chan command names: ([2, 3], "USB"), each empty when it leaves it be."""
+    try:
+        mask = parse_channel_list(cmd.get(CHANNEL, ""))
+    except ValueError:              # still being typed
+        mask = 0
+    mode = cmd.get("KeyMode_(Key)", "").strip().upper()
+    return [ch for ch in range(1, 17) if mask >> (ch - 1) & 1], mode if mode in ("USB", "DIN") else ""
+
+
+def _under_chans(cmds: list) -> list:
+    """The commands, each with the Chan that reaches it as "Chan": the one
+    right above, past an If, a Listen or a Value put to use. An empty command
+    or one turned off in between stops it, as in the pedal."""
+    out, chan = [], None
+    for cmd in cmds:
+        kind = cmd["CommandType"].strip()
+        if _yes(cmd["Off"]):
+            kind = ""
+        if kind in ("Listen", "If") or (kind == "Value" and cmd["KeyMode_(Key)"].strip().lower() == "use"):
+            out.append(cmd)
+            continue
+        out.append({**cmd, "Chan": chan} if chan and kind in SENDS else cmd)
+        chan = _chan(cmd) if kind == "Chan" else None
+    return out
+
+
+def _channels(chans: list) -> str:
+    return f"channel{'s' if len(chans) > 1 else ''} {_join([str(c) for c in chans])}"
+
+
+def _places(chans: list, output: str) -> str:
+    return (f" on {_channels(chans)}" if chans else "") + (f", over {output} only" if output else "")
 
 
 class _Words:
@@ -60,6 +100,20 @@ class _Words:
         return f"bank {number}" + (f", {name}" if name else "") + (f" ({info})" if info else "")
 
     def clause(self, cmd: dict, off_after_hold: bool, swing=None) -> str:
+        """What one command does, on the channels and the output the Chan above
+        it names, which beat its own channel and the global one."""
+        if cmd.get("CommandType", "").strip() == "Chan" and any(_chan(cmd)):
+            return f"sends the next command{_places(*_chan(cmd))}"
+        chans, output = cmd.get("Chan", ([], ""))
+        if not chans:
+            return self._clause(cmd, off_after_hold, swing) + _places([], output)
+        on_one = _Words(self.devices if len(chans) == 1 else {}, chans[0], self.presets, self.banks)
+        text = on_one._clause(cmd, off_after_hold, swing)
+        if len(chans) > 1:
+            text = text.replace(f"(channel {chans[0]})", f"({_channels(chans)})")
+        return text + _places([], output)
+
+    def _clause(self, cmd: dict, off_after_hold: bool, swing=None) -> str:
         """What one command does, as a verb phrase: "loads program 3 (CRUNCH)".
         `swing`, after an LFO or a Ramp, is how the CC is moved instead of sent."""
         kind = cmd.get("CommandType", "").strip()
@@ -282,8 +336,7 @@ class _Words:
         row = row or {}
         off_after_hold = button and _yes(row.get("Off_After_Hold"))
         out, swing = [], None
-        for slot in SLOTS:
-            cmd = {f: str(row.get(f"{slot}_{f}", "") or "") for f in CMD_FIELDS}
+        for cmd in _under_chans([{f: str(row.get(f"{slot}_{f}", "") or "") for f in CMD_FIELDS} for slot in SLOTS]):
             kind = cmd["CommandType"].strip()
             number = cmd["Number_(PC/CC/Note)"].strip()
             on = cmd["OnValue_(CC/PB)"].strip()
@@ -318,10 +371,10 @@ class _Words:
     def sentence(self, row: dict, press: str) -> str:
         row = row or {}
         cmds = []
-        for slot in SLOTS:
-            cmd = {f: str(row.get(f"{slot}_{f}", "") or "") for f in CMD_FIELDS}
+        for cmd in _under_chans([{f: str(row.get(f"{slot}_{f}", "") or "") for f in CMD_FIELDS} for slot in SLOTS]):
             if cmd["CommandType"].strip() and cmd["CommandType"].strip() != NO_COMMAND and not _yes(cmd["Off"]):
                 cmds.append(cmd)
+        cmds = [c for c in cmds if c["CommandType"].strip() != "Chan"]      # said with the command it reaches
         if not cmds:
             return ""
         short = press == "Short"
