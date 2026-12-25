@@ -190,6 +190,41 @@ class GuiTest(unittest.TestCase):
         self.assertIn("TRS", w["verdict"].cget("text"))
         self.assertEqual(w["min"].get(), "217")         # left as it was
 
+    def test_the_monitor_follows_the_inputs(self):
+        import time
+        from unittest import mock
+        import gui_configurator as g
+        app = self.app
+        there = ["Keys", "Pedal"]
+
+        def open_input(name, callback=None):
+            port = mock.Mock(spec=["close", "closed"])
+            port.name = name
+            return port
+
+        def wait(text):
+            end = time.monotonic() + 5
+            while app.lbl_monitor.cget("text") != text and time.monotonic() < end:
+                app.update()
+                time.sleep(0.01)
+            self.assertEqual(app.lbl_monitor.cget("text"), text)
+        with mock.patch.object(g.midi_monitor.mido, "get_input_names", lambda: list(there)), \
+                mock.patch.object(g.midi_monitor.mido, "open_input", open_input):
+            app._monitor_toggle()
+            wait("listening to 2 inputs")
+            app.monitor_port.set("Pedal")
+            app._monitor_filter_changed()
+            there.remove("Pedal")
+            wait("listening to 1 input")
+            self.assertEqual(app.monitor_port.get(), "Pedal")
+            self.assertIn("Pedal", app.monitor_port.cget("values"))
+            there += ["Pedal", "Pads"]
+            wait("listening to 3 inputs")
+            self.assertEqual(app.monitor_port.cget("values"), [g.MONITOR_ALL_PORTS, "Keys", "Pedal", "Pads"])
+            app._monitor_toggle()
+        app.monitor_port.set(g.MONITOR_ALL_PORTS)
+        app._monitor_filter_changed()
+
     def test_the_self_test(self):
         # The live poll's rounds, against a make believe pedal on 1.40
         import types

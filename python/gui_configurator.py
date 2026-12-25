@@ -334,6 +334,7 @@ MONO = FONT_MONO
 
 # --- MIDI monitor -----------------------------------------------------------
 MONITOR_POLL_MS = 50
+MONITOR_PORTS_EVERY = 5     # look for inputs plugged in or gone on every fifth poll (250 ms)
 MONITOR_ALL_PORTS = "All inputs"
 MONITOR_HEADING = f"{'time':>9} {'since':>9}  {'port':<22}  {'chan':<5}  {'message':<38}  bytes"
 
@@ -4203,6 +4204,7 @@ class MidiCommanderGUI(ctk.CTk):
             messagebox.showinfo("MIDI monitor", "The computer has no MIDI input to listen to.")
             return
         self.monitor = mon
+        self.monitor_tick = 0
         self._monitor_clear()
         self.monitor_port.configure(values=[MONITOR_ALL_PORTS] + mon.names)
         if self.monitor_port.get() not in mon.names:
@@ -4288,6 +4290,13 @@ class MidiCommanderGUI(ctk.CTk):
             # Follow the new rows unless the user has scrolled back
             follow = self.monitor_text.yview()[1] >= 0.999
             self._monitor_show(got, follow)
+        self.monitor_tick += 1
+        if self.monitor_tick % MONITOR_PORTS_EVERY == 0 and mon.refresh():
+            # A port chosen stays chosen while it is away
+            chosen = self.monitor_port.get()
+            names = mon.names + ([chosen] if chosen not in [MONITOR_ALL_PORTS] + mon.names else [])
+            self.monitor_port.configure(values=[MONITOR_ALL_PORTS] + names)
+            self._monitor_status()
         self.after(MONITOR_POLL_MS, self._monitor_poll, mon)
 
     # --- Bank Enter tab -----------------------------------------------------------
