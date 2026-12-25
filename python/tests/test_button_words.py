@@ -7,9 +7,9 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from lib.buttonWords import describe  # noqa: E402
+from lib.buttonWords import describe, describe_each  # noqa: E402
 from lib.configCsv import read_config_csv  # noqa: E402
-from lib.configSchema import CMD_FIELDS, SLOTS  # noqa: E402
+from lib.configSchema import CMD_FIELDS, COMMAND_TYPES, SLOTS  # noqa: E402
 
 DEMO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "demo-all-features.csv")
 
@@ -110,6 +110,33 @@ class TestWords(unittest.TestCase):
                 r = {k: ("" if v != v else str(v)) for k, v in r.items()}
                 text = describe(r, press)
                 self.assertNotRegex(text, r"it sends [A-Z][A-Za-z]+[.,]", (r["Bank_Number"], r["Button_Identifier"], text))
+
+    def test_a_line_for_each_command(self):
+        lfo = {"CommandType": "LFO", "OnValue_(CC/PB)": "1/4", "KeyMode_(Key)": "Sine"}
+        test = {"CommandType": "If", "KeyMode_(Key)": "Value <", "Number_(PC/CC/Note)": "2", "OnValue_(CC/PB)": "3"}
+        off = {**cc("9", off=""), "Off": "Y"}
+        lines = describe_each(row(lfo, off, cc("6"), test, {}, cc("7")))
+        self.assertEqual(lines, [
+            "Swings the CC below every 1/4", "Sends 127 on CC 9 (channel 1)", "Swings CC 6 (channel 1) every 1/4",
+            "Sends the next command only if value 2 < 3", "",
+            "Sends 127 on CC 7 (channel 1) while held, and 0 on release", "", "", "", ""])
+
+    def test_a_list_no_switch_holds_has_no_release(self):
+        note = {"CommandType": "Note", "Number_(PC/CC/Note)": "60"}
+        self.assertEqual(describe_each(row(cc("7"), note, cc("8", toggle="Y")), button=False)[:3], [
+            "Sends 127 on CC 7 (channel 1)", "Plays note C4 (channel 1)",
+            "Sends 127 on CC 8 (channel 1), then 0 on the next press"])
+
+    def test_every_command_type_has_a_line(self):
+        for kind in COMMAND_TYPES[1:] + ["Cycle", "Leave"]:
+            line = describe_each(row({"CommandType": kind}))[0]
+            self.assertTrue(line, kind)
+            self.assertNotEqual(line, f"Sends {kind}")
+
+    def test_the_web_bridge_gives_the_lines(self):
+        from lib.webBridge import command_lines
+        self.assertEqual(json.loads(command_lines(json.dumps(row(cc("6", off=""))), True, "{}")),
+                         ["Sends 127 on CC 6 (channel 1)"] + [""] * 9)
 
     def test_the_web_bridge(self):
         from lib.webBridge import button_words

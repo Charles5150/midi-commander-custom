@@ -43,6 +43,7 @@ const state = {
   bank: 0,
   button: "1",
   press: "Short",
+  openCommand: null,   // on a narrow screen, the command being edited: "Short 0 1 A"
   tab: "banks",
   pedal: null,
   version: "",
@@ -341,16 +342,23 @@ async function showNotOnPedal() {
 
 // What the button in the editor does, in one sentence, said again after a change
 const PRESS_SECTIONS = { Short: "Button_Settings", Long: "LongPress_Settings", Double: "DoublePress_Settings" };
-function buttonSays() {
-  if (!state.tools || !state.config) return;
+// The names lib/buttonWords.py says things by
+function wordsContext() {
   const rows = (name) => (section(name) || { rows: [] });
   const names = rows("Preset_Names"), banks = rows("Bank_Naming");
-  const context = {
+  return {
     devices: deviceMap(),
     global_channel: globalValue("Global_Channel"),
     presets: Object.fromEntries(names.rows.map((x) => [cell(names, x, "Program"), cell(names, x, "Name")])),
     banks: Object.fromEntries(banks.rows.map((x) => [cell(banks, x, "Bank_Number"), [cell(banks, x, "Bank_Name_Large"), cell(banks, x, "Bank_Info_Small")]])),
   };
+}
+
+const rowCells = (sec, row) => Object.fromEntries(sec.columns.map((c, i) => [c, row[i] ?? ""]));
+
+function buttonSays() {
+  if (!state.tools || !state.config) return;
+  const context = wordsContext();
   const empty = { Short: "Pressed, it does nothing yet.", Long: "Held, it does nothing yet: a list when held is optional.", Double: "Pressed twice, it does nothing yet: a list for two presses is optional." };
   document.querySelectorAll(".editor .says[data-press]").forEach((p) => {
     const press = p.dataset.press;
@@ -358,7 +366,7 @@ function buttonSays() {
     let text = "";
     if (r) {
       try {
-        text = state.tools.buttonWords(Object.fromEntries(r.sec.columns.map((c, i) => [c, r.row[i] ?? ""])), press, context);
+        text = state.tools.buttonWords(rowCells(r.sec, r.row), press, context);
       } catch (e) { /* a half-typed command says nothing yet */ }
     }
     p.textContent = text || empty[press];
@@ -515,19 +523,71 @@ function labelled(label, control, hint) {
 }
 
 // --- Command lists -----------------------------------------------------------
-// The ten commands A-J of a row, each its type and the fields that type shows
-function commandList(sec, row, types, three = true) {
-  const { slots, cmdFields, commandSpecs, noCommand } = state.schema;
+// On a narrow screen every command but the one being edited is folded to a
+// line saying what it does (#258); a wide one shows them all
+const narrow = matchMedia("(max-width: 760px)");
+narrow.addEventListener("change", drawCommandLists);
+const listDraws = new WeakMap();   // a list's element: what draws it again
+function drawCommandLists() {
+  document.querySelectorAll(".commands").forEach((el) => listDraws.get(el)?.());
+}
+
+// Opens a command, or folds it with null, keeping the row tapped where it is:
+// the one folded above it would move it from under the finger
+function openCommand(id, row) {
+  const wrap = row.parentElement;
+  const at = [...wrap.children].indexOf(row);
+  const top = row.getBoundingClientRect().top;
+  state.openCommand = id;
+  drawCommandLists();
+  const now = wrap.children[at];
+  (now.matches("button") ? now : now.querySelector("button.slot")).focus({ preventScroll: true });
+  window.scrollBy({ top: now.getBoundingClientRect().top - top, behavior: "instant" });
+}
+
+// The ten commands A-J of a row, each its type and the fields that type shows.
+// `id` names the list, so a command stays open when the page is drawn again;
+// `button`: a switch sends it, so what it does has a release
+function commandList(id, sec, row, types, { three = true, button = true } = {}) {
+  const { slots } = state.schema;
   const wrap = h("div", { class: "commands" });
+  let folded = [];    // [slot, the element its line is in]
+  const say = () => {
+    if (!folded.length) return;
+    let lines = [];
+    try {
+      lines = state.tools.commandLines(rowCells(sec, row), button, wordsContext());
+    } catch (e) { /* a half-typed command: its type says enough */ }
+    for (const [slot, el] of folded) el.textContent = lines[slots.indexOf(slot)] || cell(sec, row, `${slot}_CommandType`);
+  };
   const draw = () => keepingFocus(() => {
     wrap.replaceChildren();
+    folded = [];
     let last = slots.length - 1;
     while (last > 0 && !cell(sec, row, `${slots[last]}_CommandType`)) last--;
     const filled = last > 0 || cell(sec, row, `${slots[0]}_CommandType`);
-    const shownCount = Math.min(slots.length, Math.max(filled ? last + 2 : 1, three ? 3 : 1));
-    slots.slice(0, shownCount).forEach((slot) => wrap.append(commandRow(sec, row, slot, types, draw)));
-    if (shownCount < slots.length) wrap.append(h("div", { class: "hint" }, `${slots.length - shownCount} more below, as the ones above fill`));
+    const shownCount = Math.min(slots.length, Math.max(filled ? last + 2 : 1, three && !narrow.matches ? 3 : 1));
+    slots.slice(0, shownCount).forEach((slot, i) => {
+      const own = `${id} ${slot}`;
+      if (!narrow.matches || state.openCommand === own) {
+        wrap.append(commandRow(sec, row, slot, types, draw, narrow.matches ? (el) => openCommand(null, el) : null));
+        return;
+      }
+      const type = cell(sec, row, `${slot}_CommandType`).trim();
+      const off = type && yes(cell(sec, row, `${slot}_Off`));
+      const line = h("span", { class: "line" }, i > last || !filled ? "Add a command" : "No command");
+      if (type) folded.push([slot, line]);
+      const el = h("button", { class: `command folded kind-${kindOf(type)}${type ? "" : " empty"}${off ? " off" : ""}`, "aria-expanded": "false" },
+        h("span", { class: "slot" }, slot), line, off ? h("span", { class: "is-off" }, "Off") : null);
+      el.addEventListener("click", () => openCommand(own, el));
+      wrap.append(el);
+    });
+    if (shownCount < slots.length && !narrow.matches) wrap.append(h("div", { class: "hint" }, `${slots.length - shownCount} more below, as the ones above fill`));
+    say();
   });
+  // A command's line can depend on another's fields: an LFO on the CC below it
+  wrap.addEventListener("change", () => setTimeout(say));
+  listDraws.set(wrap, draw);
   draw();
   return wrap;
 }
@@ -636,7 +696,8 @@ async function findCommunityCommand(types) {
   return { device, command: device.commands[Number(commands.value)] };
 }
 
-function commandRow(sec, row, slot, types, redraw) {
+// `fold`, on a narrow screen, folds the row it is given
+function commandRow(sec, row, slot, types, redraw, fold = null) {
   const { cmdFields, commandSpecs, noCommand } = state.schema;
   const get = (f) => cell(sec, row, `${slot}_${f}`);
   let type = get("CommandType").trim();
@@ -725,7 +786,11 @@ function commandRow(sec, row, slot, types, redraw) {
       if (spec.fields.some((x) => x.when && f.col in x.when) || spec.hint_by === f.col) redraw();
       else showName();
     });
-    params.append(f.kind === "check" ? h("label", { class: "check" }, ctl, f.label) : labelled(f.label, ctl));
+    const el = f.kind === "check" ? h("label", { class: "check" }, ctl, f.label) : labelled(f.label, ctl);
+    // How much of a narrow screen's line it needs
+    if (["scene", "modifiers", "button_mode"].includes(f.kind)) el.classList.add("whole");
+    else if ((f.kind === "choice" && f.options.some((o) => o.length > 7)) || (f.kind === "text" && !(f.max <= 8))) el.classList.add("wide");
+    params.append(el);
   }
   let hint = spec.hint || "";
   if (spec.hint_by) {
@@ -744,8 +809,10 @@ function commandRow(sec, row, slot, types, redraw) {
     onBox.checked = !off;
     onBox.addEventListener("change", () => { store(type, { Off: onBox.checked ? "" : "Y" }); redraw(); });
   }
-  return h("div", { class: `command kind-${type === noCommand ? "none" : kindOf(type)}${type === noCommand ? " empty" : ""}${off ? " off" : ""}` },
-    h("span", { class: "slot" }, slot), onBox ? h("label", { class: "check on-box" }, onBox, "On") : h("span", { class: "on-box" }), typeSel, picker, params);
+  const letter = fold ? h("button", { class: "slot", "aria-expanded": "true", "aria-label": `Command ${slot}: fold`, onclick: () => fold(el) }, slot) : h("span", { class: "slot" }, slot);
+  const el = h("div", { class: `command kind-${type === noCommand ? "none" : kindOf(type)}${type === noCommand ? " empty" : ""}${off ? " off" : ""}` },
+    letter, onBox ? h("label", { class: "check on-box" }, onBox, "On") : h("span", { class: "on-box" }), typeSel, picker, params);
+  return el;
 }
 
 // The colour family of a command type, as the legend under the buttons names them
@@ -973,11 +1040,11 @@ function renderBanks(main) {
     part("When pressed", null,
       h("div", { class: "part-row" }, onceTwice, twice ? null : ownField("Instant_Press")),
       says(state.press),
-      commandList(pressed.sec, pressed.row, twice ? commandTypes : shortCommandTypes, !twice)),
+      commandList(`${state.press} ${state.bank} ${state.button}`, pressed.sec, pressed.row, twice ? commandTypes : shortCommandTypes, { three: !twice })),
     part("When held", null,
       says("Long"),
       h("div", { class: "fields" }, ownField("Momentary_Hold"), ownField("Off_After_Hold")),
-      commandList(held.sec, held.row, commandTypes, false)),
+      commandList(`Long ${state.bank} ${state.button}`, held.sec, held.row, commandTypes, { three: false })),
     part("Light and label", null,
       h("div", { class: "fields" }, ownField("Label"), ownField("On_Label"), ownField("On_Label_Source"), longLabel, ownField("Light_Mode"), ownField("Group")),
       h("div", { class: "fields" }, ownField("Tempo_Flash"), ownField("Reload_When_Lit"), ownField("Reset_On_Bank"))));
@@ -986,7 +1053,7 @@ function renderBanks(main) {
   const enterCard = h("details", { class: "card" }, h("summary", {}, "On entering this bank"),
     h("p", { class: "hint" }, "Sent every time the bank is entered; after a Leave, on leaving it. ",
       h("button", { onclick: copyEnterToBanks, title: "This list made the same in a range of banks" }, "Copy to banks…")),
-    commandList(enter.sec, enter.row, enterCommandTypes));
+    commandList(`Enter ${state.bank}`, enter.sec, enter.row, enterCommandTypes, { button: false }));
 
   const expCard = h("details", { class: "card" }, h("summary", {}, "Expression pedals in this bank"));
   const exp = rowOf("BankExpression_Settings", { Bank_Number: state.bank }, false);
@@ -1033,7 +1100,7 @@ function powerOnCard() {
   return h("section", { class: "card" },
     h("h3", {}, "Power on list"),
     h("p", { class: "hint" }, "Sent once when the pedal starts, after the wait set in Power, followed by what Send again at power on asks for: a patch to load, a tuner to turn off, the gear set up before the first song. Bank commands are skipped, and a Wait holds back only the rest of this list. Not in safe mode. Needs firmware 1.47."),
-    commandList(r.sec, r.row, state.schema.commandTypes));
+    commandList("Power on", r.sec, r.row, state.schema.commandTypes, { button: false }));
 }
 
 // The output each channel goes to; only the channels not on both are rows
@@ -1452,7 +1519,7 @@ function renderBankSwitch(main) {
           () => cell(r.sec, r.row, "Momentary_Hold"), (v) => setCell(r.sec, r.row, "Momentary_Hold", v)),
           "Momentary when held"))
       : null;
-    main.append(h("section", { class: "card" }, h("h3", {}, `Bank ${sw}, ${press.toLowerCase()} press`), label, commandList(r.sec, r.row, state.schema.commandTypes)));
+    main.append(h("section", { class: "card" }, h("h3", {}, `Bank ${sw}, ${press.toLowerCase()} press`), label, commandList(`Switch ${sw} ${press}`, r.sec, r.row, state.schema.commandTypes)));
   }
 }
 

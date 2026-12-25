@@ -12,7 +12,7 @@ change. The words are the cheat sheet's where they say what a command does
 CC's while held.
 """
 
-from lib.configSchema import CMD_FIELDS, MODIFIERS, NO_COMMAND, SLOTS
+from lib.configSchema import CMD_FIELDS, IF_TESTS, MODIFIERS, NO_COMMAND, SLOTS
 import lib.deviceDictionary as dictionary
 
 PRESS_WORDS = {"Short": "Pressed", "Long": "Held", "Double": "Pressed twice"}
@@ -261,6 +261,60 @@ class _Words:
             return f"changes value {number or 1}"
         return f"sends {kind}"
 
+    def condition(self, cmd: dict) -> str:
+        """What an If asks: "value 1 > 3", "button 2 is on"."""
+        test = cmd.get("KeyMode_(Key)", "").strip() or IF_TESTS[0]
+        number = cmd.get("Number_(PC/CC/Note)", "").strip() or "1"
+        on = cmd.get("OnValue_(CC/PB)", "").strip() or "0"
+        what, _, how = test.partition(" ")
+        if what == "Button":
+            return f"button {number} is {how}"
+        if what == "Value":
+            return f"value {number} {how} {on}"
+        if what == "Program":
+            return f"the program {how} {on} (channel {self.channel(cmd)})"
+        return f"the bank {how} {on}"
+
+    def lines(self, row: dict, button: bool = True) -> list:
+        """What each command A-J does on its own, "" for an empty one: the
+        line a folded command shows. `button` is False for a list no switch
+        holds down, as a bank's on entering, where nothing is released."""
+        row = row or {}
+        off_after_hold = button and _yes(row.get("Off_After_Hold"))
+        out, swing = [], None
+        for slot in SLOTS:
+            cmd = {f: str(row.get(f"{slot}_{f}", "") or "") for f in CMD_FIELDS}
+            kind = cmd["CommandType"].strip()
+            number = cmd["Number_(PC/CC/Note)"].strip()
+            on = cmd["OnValue_(CC/PB)"].strip()
+            ms = cmd["Duration_(Note/PB)"].strip()
+            if not kind or kind == NO_COMMAND:
+                text = ""
+            elif kind == "Listen":
+                text = f"lights with CC {number or '0'} from the device"
+            elif kind == "Cycle":
+                text = "starts the next state" + (f", {on}" if on else "")
+            elif kind == "Leave":
+                text = "sends the commands below on leaving the bank"
+            elif kind == "If":
+                text = f"sends the next command only if {self.condition(cmd)}"
+            elif kind == "LFO":
+                text = "swings the CC below" + (f" every {on}" if on else " in time")
+            elif kind == "Ramp":
+                text = "ramps the CC below" + (f" over {ms} ms" if ms else "")
+            else:
+                if not button and kind == "CC" and not _yes(cmd["Toggle_(CC/PB/Note)"]) \
+                        and cmd["KeyMode_(Key)"].strip().upper() not in ("Y", "YES", "RANDOM"):
+                    cmd["OffValue_(CC)"] = ""
+                text = self.clause(cmd, off_after_hold, None if _yes(cmd["Off"]) else swing)
+                if not button:
+                    text = text.replace(" while held", "")
+            if text and not _yes(cmd["Off"]) and kind not in ("Listen", "If"):
+                swing = {"LFO": ("swings", f" every {on}" if on else " in time"),
+                         "Ramp": ("ramps", f" over {ms} ms" if ms else "")}.get(kind)
+            out.append(text[:1].upper() + text[1:])
+        return out
+
     def sentence(self, row: dict, press: str) -> str:
         row = row or {}
         cmds = []
@@ -343,3 +397,8 @@ def describe(row: dict, press: str = "Short", devices=None, global_channel="", p
     is {channel: device name}, `presets` {program: name}, `banks` {number:
     (name, info line)}."""
     return _Words(devices, global_channel, presets, banks).sentence(row, press)
+
+
+def describe_each(row: dict, button: bool = True, devices=None, global_channel="", presets=None, banks=None) -> list:
+    """A line for each command A-J, "" for the empty ones; the rest as describe."""
+    return _Words(devices, global_channel, presets, banks).lines(row, button)

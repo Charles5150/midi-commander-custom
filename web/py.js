@@ -210,6 +210,12 @@ export class Tools {
     return this._call(this.bridge.button_words, JSON.stringify(row), press, JSON.stringify(context));
   }
 
+  // What each of the list's commands does, "" for the empty ones; button: a
+  // switch sends the list, so it has a release
+  commandLines(row, button, context) {
+    return JSON.parse(this._call(this.bridge.command_lines, JSON.stringify(row), button, JSON.stringify(context)));
+  }
+
   deviceName(device, type, number, on, toggle) {
     return this.bridge.device_name(device, type, String(number), String(on), String(toggle));
   }

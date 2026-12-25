@@ -288,6 +288,14 @@ def button_words(row: str, press: str, context: str) -> str:
                     c.get("presets"), c.get("banks"))
 
 
+def command_lines(row: str, button: bool, context: str) -> str:
+    """[line] for each command A-J of a list, "" for the empty ones; as button_words."""
+    from lib.buttonWords import describe_each
+    c = json.loads(context)
+    return json.dumps(describe_each(json.loads(row), button, c.get("devices"), c.get("global_channel", ""),
+                                    c.get("presets"), c.get("banks")))
+
+
 def copy_to_banks(text: str, bank: int, button: str, first: int, last: int, count_up: bool) -> str:
     """{"sections", "banks"}: a button copied to the same button of a range of banks (lib/bulkEdit.py)."""
     sections, banks = bulk.copy_to_banks(_from_json(text), bank, button, first, last, bool(count_up))
