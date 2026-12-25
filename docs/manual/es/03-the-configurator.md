@@ -22,7 +22,7 @@ Los atajos se dan como en macOS; en Windows y Linux Ctrl ocupa el lugar de Cmd.
 
 **File** (archivo)
 
-- **Open a CSV File…** (Cmd+O) abre un archivo de configuración. Al arrancar se carga `python/demo-all-features.csv`, así que tienes todas las funciones a la vista desde el principio.
+- **Open a CSV File…** (Cmd+O) abre un archivo de configuración; cualquier otro CSV se rechaza, y lo que está abierto se queda. Al arrancar se carga `python/demo-all-features.csv`, así que tienes todas las funciones a la vista desde el principio.
 - **Start from Your Rig…** hace una configuración para los aparatos de tu equipo, hasta cuatro, cada uno en su canal MIDI, a partir de sus plantillas, y luego dice qué poner en cada aparato; mira [Tu equipo](11-devices.md#tu-equipo-varios-aparatos-a-la-vez).
 - **Start Empty** empieza una configuración sin nada en los botones y con los ajustes en sus valores habituales.
 - **Save** (Cmd+S) guarda los ajustes actuales en el archivo abierto, y **Save As…** (Cmd+Shift+S) en uno nuevo, que desde entonces pasa a ser el archivo abierto.
@@ -100,7 +100,7 @@ Todo lo que es del banco se va con él: su nombre, sus botones con sus tres list
 - los comandos `If` que miran `Bank is` o `Bank is not`;
 - los comandos `Macro`, que nombran el banco de la lista que ejecutan, y los `Button` que nombran un banco;
 - los mismos comandos en la [lista de encendido](04-banks.md#al-encender);
-- el [setlist](04-banks.md#setlist), el [banco de los botones globales](05-buttons.md#botones-globales) y las [combinaciones](05-buttons.md#dos-pulsadores-a-la-vez).
+- el [setlist](04-banks.md#setlist), el [banco de los botones globales](05-buttons.md#botones-globales), los [bancos sin reloj](07-tempo.md#adónde-va-el-reloj) y las [combinaciones](05-buttons.md#dos-pulsadores-a-la-vez).
 
 Un host que cambia de banco por número, con **Change bank from MIDI** (`Bank_Change_Mode`) en la pestaña Global, está fuera de la configuración: si nombra un banco que has movido, cámbialo también allí.
 

@@ -132,7 +132,7 @@ Rebuilds `python/lib/openmidi.json`, the devices under **More devices** in the c
 - `slot1.csv` to `slot4.csv`, each an ordinary configuration that can be opened in the configurator or flashed on its own;
 - `backup.txt`, with the date, the firmware and the name in each slot.
 
-With no folder given, it makes one named after the date and time.
+With no folder given, it makes one named after the date and time. In a folder that already holds a backup, the files of the slots saved are replaced, and that of a slot that is empty now is renamed, `slot3-earlier.csv`, so restoring does not write it.
 
 **restore** puts a backup folder back:
 

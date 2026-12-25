@@ -132,7 +132,7 @@ Rehace `python/lib/openmidi.json`, los equipos de **More devices** en los config
 - `slot1.csv` a `slot4.csv`, cada uno una configuración normal que se puede abrir en el configurador o cargar por separado;
 - `backup.txt`, con la fecha, el firmware y el nombre de cada ranura.
 
-Si no le das carpeta, crea una con la fecha y la hora como nombre.
+Si no le das carpeta, crea una con la fecha y la hora como nombre. En una carpeta que ya tiene una copia, los archivos de las ranuras guardadas se sustituyen, y el de una ranura que ahora está vacía cambia de nombre, `slot3-earlier.csv`, para que al restaurar no se escriba.
 
 **restore** vuelve a poner una carpeta de copia:
 
