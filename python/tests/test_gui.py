@@ -353,6 +353,53 @@ class GuiTest(unittest.TestCase):
         app.load_csv(CSVS[0])               # back as it was, for the other tests
         self.assertFalse(app.undo.can_undo)
 
+    def test_looking_at_a_button_changes_nothing(self):
+        # A CC with an Off of 128, which shows as empty, and PCs with no Force
+        app = self.app
+        app.load_csv(next(c for c in CSVS if c.endswith("HX_Stomp.csv")))
+        app.update()
+        text = app._config_text()
+        rows = app.df_buttons
+        self.assertTrue((rows["A_OffValue_(CC)"].map(str) == "128").any())
+        for bank in ("0", "1"):
+            app.bank_selector.set(bank)
+            app.on_bank_change(bank)
+            app.enter_bank_selector.set(bank)
+            app._on_enter_bank_change(bank)
+            for button in "1234ABCD":
+                app.button_widgets[button].invoke()
+                app._note_change()
+        self.assertEqual(app._config_text(), text)
+        self.assertFalse(app.undo.can_undo)
+        self.assertEqual(app.lbl_state.cget("text"), "")
+
+        # What is undone can still be redone after looking at another button
+        large = app.bank_widgets[0][0]
+        large.delete(0, "end")
+        large.insert(0, "REDO")
+        app._note_change()
+        app.undo_change()
+        app.button_widgets["1"].invoke()
+        app.button_widgets["2"].invoke()
+        app.redo_change()
+        self.assertEqual(app.bank_widgets[0][0].get(), "REDO")
+
+        # And a value typed over and typed back is as it was written
+        row = next(i for i in rows.index if str(rows.at[i, "A_OffValue_(CC)"]) == "128")
+        app.load_csv(next(c for c in CSVS if c.endswith("HX_Stomp.csv")))
+        bank, button = (str(app.df_buttons.at[row, c]).strip() for c in ("Bank_Number", "Button_Identifier"))
+        app.bank_selector.set(bank)
+        app.on_bank_change(bank)
+        app.button_widgets[button].invoke()
+        off = app.slot_editors[0].widgets["off"]
+        off.insert(0, "5")
+        app._note_change()
+        self.assertEqual(app.df_buttons.at[row, "A_OffValue_(CC)"], "5")
+        off.delete(0, "end")
+        app._note_change()
+        self.assertEqual(app._config_text(), text)
+        app.load_csv(CSVS[0])
+
     def test_changes_not_on_the_pedal(self):
         # #207: after a slot is read or written, the header counts what is not on it
         from types import SimpleNamespace

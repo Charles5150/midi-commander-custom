@@ -32,7 +32,7 @@ from lib.cmdBinaryPacker import (  # noqa: E402
     MMC_COMMANDS, MMC_LOCATE_MAX, SONG_MODES, SONG_POSITION_MAX,
     TEMPO_EXP_MIN, TEMPO_EXP_MAX, VAR_MODES, VAR_RANDOM, VAR_TEMPO, VAR_TEMPO_FROM, VAR_TEMPO_TO, VAR_USE, VAR_USE_INTO, VAR_USE_PLACES, VAR_USE_ZERO, VAR_COUNT, VAR_DEFAULT_TOP, IF_BUTTONS, IF_PROGRAM_NAMES, IF_TESTS, IF_BUTTON_TESTS, IF_VALUE_TESTS, IF_BANK_TESTS,
     SETTING_CONFIGURED_NAME, SETTING_KINDS, SETTING_LEDS, SETTING_STATES, SETTING_THRU_CHANNEL, SETTING_TRANSPOSE, TIMER_MODES,
-    SCENE_BUTTONS, SCENE_MODES, MACRO_LISTS, LISTEN_LOOKS, BUTTON_ACTIONS, BUTTON_STATE_ACTIONS, BUTTON_STATE_MAX, CHAN_OUTPUTS, WAIT_BAR_MAX, NRPN_KINDS, NRPN_MAX, SYSEX_MODES, button_mode, command_type,
+    SCENE_BUTTONS, SCENE_MODES, MACRO_LISTS, LISTEN_LOOKS, BUTTON_ACTIONS, BUTTON_STATE_ACTIONS, BUTTON_STATE_MAX, CHAN_OUTPUTS, WAIT_BAR_MAX, NRPN_KINDS, NRPN_MAX, SYSEX_MODES, button_mode, command_type, pack_row,
 )
 from lib.cheatSheet import cheat_sheet  # noqa: E402
 from lib.blankConfig import blank_sections  # noqa: E402
@@ -674,6 +674,17 @@ class PedalTile(ctk.CTkFrame):
                        border_width=2 if chosen else 1)
 
 
+def same_command(a: dict, b: dict) -> bool:
+    """Whether two commands' fields, written differently, go to the pedal alike."""
+    def packed(fields):
+        labels = []
+        return pack_row({f"A_{f}": v for f, v in fields.items()}, labels, leave=True), labels
+    try:
+        return packed(a) == packed(b)
+    except Exception:  # noqa: BLE001 - what does not pack is shown put right, and saved so
+        return False
+
+
 class SlotEditor:
     """One row of the button editor: command type plus the fields it needs."""
 
@@ -719,6 +730,9 @@ class SlotEditor:
         self.params = ctk.CTkFrame(self.frame, fg_color="transparent", width=10, height=30)
         self.params.pack(side="left")
         self._rebuild(self.type_menu.get())
+        self._opened = {f: str(initial.get(f)) if clean(initial.get(f)) else "" for f in CMD_FIELDS}
+        self._first = self.values()
+        self._as_opened = same_command(self._opened, self._first)
 
     # MIDI learn ------------------------------------------------------------
     def learning(self, on: bool):
@@ -1496,6 +1510,13 @@ class SlotEditor:
         # Start, Stop, Panic and (none) have no parameters
 
     # Read back ------------------------------------------------------------
+    def cells(self) -> dict:
+        """values(), for the configuration: while the command is as it was
+        opened, its cells as they were written, so that looking at a button
+        whose "128" shows as an empty Off is no change to save or undo."""
+        now = self.values()
+        return dict(self._opened) if self._as_opened and now == self._first else now
+
     def values(self) -> dict:
         """Return every per-slot CSV field for this slot ('' = empty cell)."""
         out = {f: "" for f in CMD_FIELDS}
@@ -2142,7 +2163,7 @@ class MidiCommanderGUI(ctk.CTk):
             df, idx = self.df_buttons, self.editing_row
         row = {col: clean(v) for col, v in df.loc[idx].items()} if idx is not None else {}
         for editor in (self.held_editors if press == "Long" else self.slot_editors):
-            for field, val in editor.values().items():
+            for field, val in editor.cells().items():
                 row[f"{editor.slot}_{field}"] = clean(val)
         for col, widget in (("Group", self.group), ("Momentary_Hold", self.momentary_hold),
                             ("Off_After_Hold", self.off_after_hold)):
@@ -2795,7 +2816,7 @@ class MidiCommanderGUI(ctk.CTk):
             return
         row = self.df_power_on.index[0]
         for editor in self.power_on_editors:
-            for field, val in editor.values().items():
+            for field, val in editor.cells().items():
                 self.df_power_on.at[row, f"{editor.slot}_{field}"] = val if val != "" else float("nan")
 
     def _channel_ports_card(self):
@@ -3526,7 +3547,7 @@ class MidiCommanderGUI(ctk.CTk):
 
         def write_list(attr, editors, extra=None):
             """An optional list (#208): its row made only once it holds something."""
-            values = {f"{e.slot}_{field}": val for e in editors for field, val in e.values().items()}
+            values = {f"{e.slot}_{field}": val for e in editors for field, val in e.cells().items()}
             values.update(extra or {})
             row = self._press_row_found(attr, idx)
             if row is None:
@@ -3541,7 +3562,7 @@ class MidiCommanderGUI(ctk.CTk):
             write_list("df_double", self.slot_editors)
         else:
             for editor in self.slot_editors:
-                for field, val in editor.values().items():
+                for field, val in editor.cells().items():
                     self.df_buttons.at[idx, f"{editor.slot}_{field}"] = val if val != "" else float("nan")
         if self.held_editors:
             label = self.long_label_entry.value().strip() if self.long_label_entry is not None else ""
@@ -4343,7 +4364,7 @@ class MidiCommanderGUI(ctk.CTk):
         if not self.enter_editors or self.df_enter is None:
             return
         for editor in self.enter_editors:
-            for field, val in editor.values().items():
+            for field, val in editor.cells().items():
                 self.df_enter.at[self.enter_row, f"{editor.slot}_{field}"] = (
                     val if val != "" else float("nan")
                 )
@@ -4424,7 +4445,7 @@ class MidiCommanderGUI(ctk.CTk):
         if self.bank_switch_hold is not None:
             self.df_bank_switch.at[self.bank_switch_row, "Momentary_Hold"] = self.bank_switch_hold.value()
         for editor in self.bank_switch_editors:
-            for field, val in editor.values().items():
+            for field, val in editor.cells().items():
                 self.df_bank_switch.at[self.bank_switch_row, f"{editor.slot}_{field}"] = (
                     val if val != "" else float("nan")
                 )

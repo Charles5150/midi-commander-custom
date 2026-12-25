@@ -32,7 +32,7 @@ Los atajos se dan como en macOS; en Windows y Linux Ctrl ocupa el lugar de Cmd.
 
 **Edit** (editar)
 
-- **Undo** (Cmd+Z) deshace el último cambio, y **Redo** (Cmd+Shift+Z; Ctrl+Z y Ctrl+Y en Windows y Linux) lo rehace: un campo, un comando, un banco pegado o movido, una canción cargada. El configurador mira si hay cambios cada segundo, más o menos, así que lo que se escribe en ese rato es un solo paso. El banco, el botón y la pestaña que se ven se quedan donde estaban. Deshace hasta 100 cambios; abrir otro archivo empieza de nuevo, y guardar no, así que deshacer más allá de un guardado vuelve a mostrar **Unsaved changes**.
+- **Undo** (Cmd+Z) deshace el último cambio, y **Redo** (Cmd+Shift+Z; Ctrl+Z y Ctrl+Y en Windows y Linux) lo rehace: un campo, un comando, un banco pegado o movido, una canción cargada. Abrir un botón o una pestaña para mirarlos no es un cambio. El configurador mira si hay cambios cada segundo, más o menos, así que lo que se escribe en ese rato es un solo paso. El banco, el botón y la pestaña que se ven se quedan donde estaban. Deshace hasta 100 cambios; abrir otro archivo empieza de nuevo, y guardar no, así que deshacer más allá de un guardado vuelve a mostrar **Unsaved changes**.
 - **Replace Commands…** cambia todos los comandos de un tipo, canal y número por otro, o mueve un canal, en toda la configuración; mira [Muchos bancos a la vez](04-banks.md#muchos-bancos-a-la-vez).
 
 **Pedal** (pedalera), y la cabecera
