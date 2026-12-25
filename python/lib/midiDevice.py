@@ -221,14 +221,10 @@ def parse_self_test(data) -> dict:
 
 
 def version_at_least(version: str, major: int, minor: int) -> bool:
-    """Compare a "0.26" style version string; anything unparsable is old."""
-    try:
-        parts = [int(p) for p in str(version).strip().split(".")[:2]]
-    except ValueError:
-        return False
-    while len(parts) < 2:
-        parts.append(0)
-    return tuple(parts) >= (major, minor)
+    """Compare a "0.26" style version string; "1.45-cfw.1", as a build of this
+    firmware by someone else may say, is 1.45, and anything unparsable is old."""
+    m = re.match(r"\s*v?(\d+)(?:\.(\d+))?", str(version or ""))
+    return bool(m) and (int(m[1]), int(m[2] or 0)) >= (major, minor)
 
 
 # The firmware's USB product name, inside every name the systems give its ports
