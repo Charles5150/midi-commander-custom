@@ -6,6 +6,8 @@ import sys
 import tempfile
 import unittest
 
+import pandas as pd
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
@@ -132,6 +134,67 @@ class SongTest(unittest.TestCase):
         self.assertEqual(commands(row(loaded, "Button_Settings", 31, 4)), commands(row(self.demo, "Button_Settings", 30, 4)))
         combos = loaded["Combo_Settings"]
         self.assertEqual(combos[combos["Bank"] == "5"]["Run_Bank"].tolist(), ["31"])
+
+    def blank_pair(self, *cells):
+        """Two blank configurations with the same cells in bank 30's button 1."""
+        pair = blank_sections("A"), blank_sections("B")
+        for sections in pair:
+            set_cells(sections, sf.BUTTONS, 30, 1, **dict(cells))
+        set_cells(pair[0], sf.BUTTONS, 5, 1, **self.macro(1, 30))
+        return pair
+
+    @staticmethod
+    def macro(button, bank):
+        return {"A_CommandType": "Macro", f"A_{sf.NUM}": str(button), f"A_{sf.ON}": str(bank), f"A_{sf.MODE}": "Short"}
+
+    def test_the_same_list_with_another_string_is_not_the_same(self):
+        a, b = self.blank_pair(("A_CommandType", "SysEx"), (f"A_{sf.NUM}", "3"))
+        for sections, text in ((a, "F0 01 F7"), (b, "F0 02 F7")):
+            strings = sections[sf.SYSEX_SECTION]
+            strings.loc[strings["Index"].astype(str) == "3", "Bytes"] = text
+        loaded, _ = sf.load_song(b, song(a, 5), 7)
+        run = row(loaded, sf.BUTTONS, 7, 1)[f"A_{sf.ON}"]
+        sent = int(row(loaded, sf.BUTTONS, run, 1)[f"A_{sf.NUM}"])
+        self.assertEqual(sf._sysex_table(loaded)[sent], "F0 01 F7")
+        # What was here sends what it did
+        self.assertEqual(sf._sysex_table(loaded)[int(row(loaded, sf.BUTTONS, 30, 1)[f"A_{sf.NUM}"])], "F0 02 F7")
+
+    def test_the_same_list_into_the_songs_own_bank_is_not_the_same(self):
+        a, b = self.blank_pair(*self.macro(2, 5).items())
+        set_cells(b, sf.BUTTONS, 5, 2, **{"A_CommandType": "CC", f"A_{sf.NUM}": "99"})
+        loaded, _ = sf.load_song(b, song(a, 5), 7)
+        run = row(loaded, sf.BUTTONS, 7, 1)[f"A_{sf.ON}"]
+        self.assertEqual(row(loaded, sf.BUTTONS, run, 1)[f"A_{sf.ON}"], "7")
+        self.assertEqual(row(loaded, sf.BUTTONS, 30, 1)[f"A_{sf.ON}"], "5")
+        # Into the same bank it is the same list, and is shared
+        loaded, notes = sf.load_song(b, song(a, 5), 5)
+        self.assertEqual((row(loaded, sf.BUTTONS, 5, 1)[f"A_{sf.ON}"], notes), ("30", []))
+
+    def test_a_list_moved_takes_the_ones_that_run_it(self):
+        """Bank 29's list is the same here, but runs bank 30's, which is not."""
+        a, b = self.blank_pair(("A_CommandType", "CC"), (f"A_{sf.NUM}", "20"))
+        set_cells(b, sf.BUTTONS, 30, 1, **{f"A_{sf.NUM}": "21"})
+        for sections in (a, b):
+            set_cells(sections, sf.BUTTONS, 29, 1, **self.macro(1, 30))
+        set_cells(a, sf.BUTTONS, 5, 1, **self.macro(1, 29))
+        loaded, _ = sf.load_song(b, song(a, 5), 7)
+        run = row(loaded, sf.BUTTONS, 7, 1)[f"A_{sf.ON}"]
+        run = row(loaded, sf.BUTTONS, run, 1)[f"A_{sf.ON}"]
+        self.assertEqual(row(loaded, sf.BUTTONS, run, 1)[f"A_{sf.NUM}"], "20")
+
+    def test_an_empty_bank_is_bank_0(self):
+        a = blank_sections("A")
+        set_cells(a, sf.BUTTONS, 0, 1, **{**self.macro(2, 0), f"A_{sf.ON}": float("nan"), "B_CommandType": "Button",
+                                          f"B_{sf.NUM}": "3"})
+        loaded, _ = sf.load_song(blank_sections("B"), song(a, 0), 7)
+        r = row(loaded, sf.BUTTONS, 7, 1)
+        self.assertEqual((r[f"A_{sf.ON}"], sf._cell(r[f"B_{sf.ON}"])), ("7", ""))    # a Button's is the one showing
+
+    def test_the_name_of_a_program_left_empty(self):
+        a = blank_sections("A")
+        set_cells(a, sf.BUTTONS, 5, 1, A_CommandType="PC")
+        a[sf.PRESET_NAMES_SECTION] = pd.DataFrame([{"Program": "0", "Name": "CLEAN"}])
+        self.assertEqual(song(a, 5)[sf.PRESET_NAMES_SECTION]["Name"].tolist(), ["CLEAN"])
 
     def test_no_free_bank(self):
         with self.assertRaisesRegex(ValueError, "the song runs bank 30 button 4, which holds something else here, "

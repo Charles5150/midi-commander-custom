@@ -6,6 +6,7 @@ its tempos, the expression pedals and the combinations.
 
     python3 Cheat_Sheet.py my-config.csv            # writes my-config.html
     python3 Cheat_Sheet.py my-config.csv --open     # and opens it, to print
+    python3 Cheat_Sheet.py my-config.csv --notes    # with the banks' notes
 
 Exit status: 0 when written, 2 when the configuration has a mistake.
 """
@@ -15,7 +16,7 @@ import sys
 import webbrowser
 
 from lib.cheatSheet import cheat_sheet
-from lib.configCsv import read_config_csv
+from lib.configCsv import read_whole_config
 
 
 def device(text: str):
@@ -27,13 +28,17 @@ def device(text: str):
 
 def main(args: argparse.Namespace) -> int:
     try:
-        page = cheat_sheet(read_config_csv(args.config), dict(args.device or []))
+        page = cheat_sheet(read_whole_config(args.config), dict(args.device or []), notes=args.notes)
     except (OSError, ValueError, KeyError) as e:
         print(f"ERROR: {e}")
         return 2
     out = args.output or os.path.splitext(args.config)[0] + ".html"
-    with open(out, "w", encoding="utf-8") as f:
-        f.write(page)
+    try:
+        with open(out, "w", encoding="utf-8") as f:
+            f.write(page)
+    except OSError as e:
+        print(f"ERROR: {e}")
+        return 2
     print(f"Written {out}: open it in a browser and print it.")
     if args.open:
         webbrowser.open("file://" + os.path.abspath(out))
@@ -47,5 +52,8 @@ if __name__ == "__main__":
     p.add_argument("--device", action="append", type=device, metavar="CHANNEL=NAME",
                    help="the device on a channel, from the configurators' Device menu, when the configuration "
                         "does not say it by itself; can be given more than once")
+    p.add_argument("--notes", action="store_true",
+                   help="show the banks' notes, those of the Stage view, from the start; without it a "
+                        "box in the page shows them")
     p.add_argument("--open", action="store_true", help="open the page in the browser")
     sys.exit(main(p.parse_args()))
