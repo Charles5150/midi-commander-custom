@@ -189,7 +189,7 @@ La pedalera vuelve a la normalidad sola tres segundos después de que el configu
 
 ## Monitor
 
-Todos los mensajes MIDI que llegan al ordenador, según llegan: lo que envía la pedalera y lo que trae cualquier otra entrada, un aparato USB o el puerto virtual de un DAW. Para averiguar qué envía de verdad un aparato, y para ver de un vistazo que un botón envía lo que querías.
+Todos los mensajes MIDI que llegan al ordenador, según llegan: lo que envía la pedalera y lo que trae cualquier otra entrada, un aparato USB o el puerto virtual de un DAW. Para averiguar qué envía de verdad un aparato, y para ver de un vistazo que un botón envía lo que querías. También oye una entrada que se enchufa mientras escucha, o la pedalera cuando vuelve de reiniciarse, sin volver a pulsar **Start**.
 
 Pulsa **Start** y cada mensaje ocupa una fila:
 

@@ -187,7 +187,7 @@ The pedal goes back to normal by itself three seconds after the configurator sto
 
 ## Monitor
 
-Every MIDI message arriving at the computer, as it arrives: what the pedal sends, and what any other input brings, a USB device, a DAW's virtual port. For working out what a device actually sends, and for seeing at a glance that a button sends what you meant.
+Every MIDI message arriving at the computer, as it arrives: what the pedal sends, and what any other input brings, a USB device, a DAW's virtual port. For working out what a device actually sends, and for seeing at a glance that a button sends what you meant. An input plugged in while it listens, or the pedal back from a restart, is heard too, with no need to press **Start** again.
 
 Press **Start** and each message gets a row:
 
