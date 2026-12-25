@@ -391,6 +391,13 @@ def clean(val) -> str:
     return s
 
 
+def clean_name(val) -> str:
+    """A name's cell -> string, as written: clean() makes "2.0" the number 2,
+    and a name set to the right with spaces keeps them."""
+    text = clean(val)
+    return str(val).rstrip() if text else ""
+
+
 def to_int(val, default=0) -> int:
     try:
         return int(float(clean(val)))
@@ -449,8 +456,7 @@ class TextEntry(ctk.CTkEntry):
         vcmd = (master.register(lambda t: len(t) <= max_len), "%P")
         super().__init__(master, width=width, validate="key", validatecommand=vcmd)
         self.max_len, self.display = max_len, display
-        value = clean(value)
-        value = (display_text(value) if display else value)[:max_len]
+        value = (display_text(clean_name(value)) if display else clean(value))[:max_len]
         if value:
             self.insert(0, value)
         if display:
@@ -2177,13 +2183,13 @@ class MidiCommanderGUI(ctk.CTk):
         df = self.df_preset_names
         if df is None or "Program" not in df.columns:
             return {}
-        return {clean(r.get("Program")): clean(r.get("Name")) for _, r in df.iterrows() if clean(r.get("Name"))}
+        return {clean(r.get("Program")): clean_name(r.get("Name")) for _, r in df.iterrows() if clean(r.get("Name"))}
 
     def _bank_titles(self) -> dict:
         df = self.df_banks
         if df is None or "Bank_Number" not in df.columns:
             return {}
-        return {clean(r.get("Bank_Number")): (clean(r.get("Bank_Name_Large")), clean(r.get("Bank_Info_Small")))
+        return {clean(r.get("Bank_Number")): (clean_name(r.get("Bank_Name_Large")), clean_name(r.get("Bank_Info_Small")))
                 for _, r in df.iterrows()}
 
     # --- Header, tabs and menus --------------------------------------------------
@@ -2671,11 +2677,11 @@ class MidiCommanderGUI(ctk.CTk):
             r = rows.get(str(b))
             row = {
                 "Bank_Number": str(b),
-                "Bank_Name_Large": clean(r["Bank_Name_Large"]) if r is not None else "",
-                "Bank_Info_Small": clean(r["Bank_Info_Small"]) if r is not None else "",
+                "Bank_Name_Large": clean_name(r["Bank_Name_Large"]) if r is not None else "",
+                "Bank_Info_Small": clean_name(r["Bank_Info_Small"]) if r is not None else "",
             }
             if notes:
-                row["Notes"] = clean(r["Notes"]) if r is not None else ""
+                row["Notes"] = clean_name(r["Notes"]) if r is not None else ""
             out.append(row)
         return pd.DataFrame(out)
 
@@ -2910,7 +2916,7 @@ class MidiCommanderGUI(ctk.CTk):
             if btn_id not in BUTTON_IDS:
                 continue
             pos = BUTTON_IDS.index(btn_id)
-            label = clean(row_data.get("Label"))
+            label = clean_name(row_data.get("Label"))
             b = PedalTile(self.button_matrix, btn_id, label, tile_summary(row_data), kind_of(row_data.get("A_CommandType")),
                           command=lambda rid=idx, bid=btn_id: self.load_button_commands(rid, bid))
             b.grid(row=pos // 4, column=pos % 4, padx=(0, 8), pady=(0, 8))
@@ -3179,7 +3185,7 @@ class MidiCommanderGUI(ctk.CTk):
         Rebuilding the Banks tab takes seconds, and a move changes values only.
         """
         def put(w, value):
-            value = clean(value)
+            value = clean_name(value) if isinstance(w, TextEntry) else clean(value)
             if isinstance(w, ctk.CTkOptionMenu):
                 values = w.cget("values")
                 w.set(value if value in values else values[0])
@@ -3364,7 +3370,7 @@ class MidiCommanderGUI(ctk.CTk):
             ctk.CTkFrame(self.cmd_editor, height=1, fg_color=CARD_EDGE).pack(fill="x", padx=10, pady=(10, 8))
             ctk.CTkLabel(self.cmd_editor, text=title, font=BOLD).pack(anchor="w", padx=10, pady=(0, 6))
 
-        shown = clean(current.get("Label"))
+        shown = clean_name(current.get("Label"))
         heading = ctk.CTkFrame(self.cmd_editor, fg_color="transparent")
         heading.pack(anchor="w", padx=10, pady=(6, 4))
         self._editor_heading = heading
@@ -4593,7 +4599,7 @@ class MidiCommanderGUI(ctk.CTk):
         names = {}
         if self.df_banks is not None:
             for _, r in self.df_banks.iterrows():
-                names[clean(r.get("Bank_Number"))] = clean(r.get("Bank_Name_Large"))
+                names[clean(r.get("Bank_Number"))] = clean_name(r.get("Bank_Name_Large"))
         return [NO_COMMAND] + [f"{b} {names.get(str(b), '')}".strip() for b in range(NUM_BANKS)]
 
     def populate_setlist(self):
@@ -4910,7 +4916,7 @@ class MidiCommanderGUI(ctk.CTk):
         self.preset_name_widgets = {}
         names = {}
         if self.df_preset_names is not None:
-            names = {clean(r.get("Program")): clean(r.get("Name")) for _, r in self.df_preset_names.iterrows()}
+            names = {clean(r.get("Program")): clean_name(r.get("Name")) for _, r in self.df_preset_names.iterrows()}
         columns = 4
         rows = (PRESET_NAME_COUNT + columns - 1) // columns
         for p in range(PRESET_NAME_COUNT):
