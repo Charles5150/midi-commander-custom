@@ -40,7 +40,7 @@ static bool switch_down(GPIO_TypeDef *port, uint16_t pin);
 
 // Command lists and the pauses inside them, see run_cmd_list further down
 #define PENDING_OWNER_NONE	(0xFF)	// a list with no button to release
-#define PENDING_OWNER_COMBO	(MIDI_NUM_SWITCHES)	// the list of a combination of two
+#define PENDING_OWNER_COMBO	(MIDI_NUM_SWITCHES)	// the list of the first combination, the others after it
 #define LIST_SKIP_BANK		(0x01)	// bank change commands are ignored in this list
 #define LIST_UP_AFTER		(0x02)	// the release pass follows the press pass
 #define LIST_KEY_WAITED		(0x04)	// resumed at a Key whose delay is already over
@@ -77,7 +77,7 @@ static void ramp_stop(uint8_t channel, uint8_t cc);
 static void lfo_stop(uint8_t channel, uint8_t cc);
 static void lfo_stop_all(void);
 static void lfo_restart_all(void);
-static void seq_stop(uint8_t channel, uint8_t number);
+static void seq_stop(uint8_t channel, uint8_t number, bool note);
 static void seq_stop_all(void);
 
 /*
@@ -2161,6 +2161,7 @@ static void ramp_cc(const uint8_t *ramp, const uint8_t *pRom, uint8_t on){
 	bool has_off = pRom[3] <= 0x7F;
 	if(!on && !has_off) return;
 	lfo_stop(channel, cc);	// the ramp takes over the CC
+	seq_stop(channel, cc, false);
 	uint8_t to = on ? (pRom[2] & 0x7F) : pRom[3];
 	uint8_t from = on ? (has_off ? pRom[3] : 0) : (pRom[2] & 0x7F);
 
@@ -2426,6 +2427,7 @@ static void lfo_start(const uint8_t *lfo, const uint8_t *pRom){
 		return;
 	}
 	ramp_stop(channel, cc);
+	seq_stop(channel, cc, false);
 
 	uint32_t ms;
 	tempo_beat_now(&l->start_beat, &ms);
@@ -2592,7 +2594,7 @@ static void seq_start(const uint8_t *seq, uint8_t cmds, const uint8_t *pRom){
 	uint8_t number = pRom[1] & 0x7F;
 	seq_t *s = NULL;
 	for(uint8_t i=0; i<SEQ_SLOTS; i++){
-		if(seqs[i].active && seqs[i].channel == channel && seqs[i].number == number){
+		if(seqs[i].active && seqs[i].channel == channel && seqs[i].number == number && seqs[i].note == note){
 			s = &seqs[i];	// the same command again: start over
 			break;
 		}
@@ -2621,6 +2623,7 @@ static void seq_start(const uint8_t *seq, uint8_t cmds, const uint8_t *pRom){
 		if(done) break;
 	}
 	if(count == 0) return;	// a run with no steps plays nothing
+	if(s->active) seq_release(s);	// the note it was on
 
 	if(!note){
 		ramp_stop(channel, number);	// the sequence takes over the CC
@@ -2642,9 +2645,9 @@ static void seq_start(const uint8_t *seq, uint8_t cmds, const uint8_t *pRom){
 	seq_send(s, seq_step_now(s));
 }
 
-static void seq_stop(uint8_t channel, uint8_t number){
+static void seq_stop(uint8_t channel, uint8_t number, bool note){
 	for(uint8_t i=0; i<SEQ_SLOTS; i++){
-		if(seqs[i].active && seqs[i].channel == channel && seqs[i].number == number){
+		if(seqs[i].active && seqs[i].channel == channel && seqs[i].number == number && seqs[i].note == note){
 			seq_release(&seqs[i]);
 		}
 	}
@@ -3131,7 +3134,7 @@ static bool run_list_stack(frame_t *st, uint8_t depth, uint8_t toggle,
 				seq_start(seq_run, seq_run_cmds, pRom);
 				continue;
 			}
-			seq_stop(pRom[0] & 0x0F, pRom[1] & 0x7F);	// switched off: then its Off value
+			seq_stop(pRom[0] & 0x0F, pRom[1] & 0x7F, (*pRom & 0xF0) == CMD_NOTE_NIBBLE);	// switched off: then its Off value
 		}
 		cc_param = nrpn_cmd;
 		force_pc = (flags & LIST_FORCE_PC) != 0;
@@ -3231,7 +3234,7 @@ static void run_list_up(uint8_t *base, uint8_t first, uint8_t toggle, uint8_t fl
 			lfo_stop(pRom[0] & 0x0F, pRom[1] & 0x7F);	// released: then its Off value
 		}
 		if(seq_above && cmd_takes_steps(pRom) && !midiCmd_get_cmd_toggle(pRom)){
-			seq_stop(pRom[0] & 0x0F, pRom[1] & 0x7F);	// released: then its Off value
+			seq_stop(pRom[0] & 0x0F, pRom[1] & 0x7F, (*pRom & 0xF0) == CMD_NOTE_NIBBLE);	// released: then its Off value
 		}
 		if((flags & LIST_SKIP_CC_OFF) && (*pRom & 0xF0) == CMD_CC_NIBBLE) continue;
 		if((flags & LIST_SKIP_BANK) && (*pRom & 0xF0) == CMD_BANK_NIBBLE) continue;
@@ -3549,8 +3552,7 @@ static bank_press_t bank_up_press = { .state = PRESS_IDLE };
 
 // Two switch combinations, see combo_press()
 static uint16_t combo_toggle = 0;		// bit per combination
-static uint8_t combo_held = 0xFF;		// the combination fired and still down
-static uint8_t *combo_held_list = NULL;
+static uint16_t combo_held = 0;		// those fired and still down, a bit each
 
 static uint8_t bank_switch_mode(void){
 	uint8_t v = pGlobalSettings[GLOBAL_SETTINGS_BANK_SWITCH_MODE];
@@ -3852,7 +3854,7 @@ static void switch_config(uint8_t target){
 	memset(cycle_pos, CYCLE_NONE, sizeof(cycle_pos));
 	memset(bank_switch_toggle, 0, sizeof(bank_switch_toggle));
 	combo_toggle = 0;
-	combo_held = 0xFF;
+	combo_held = 0;
 	locked = false;		// the new one may hold no Lock to undo it
 	setlist_active = 0;	// its shows are others
 	pending_bank = 0xFF;
@@ -4526,20 +4528,24 @@ static void fire_combo_down(uint8_t n, uint8_t i, uint8_t j){
 	a_sw_obj[j].press_state = PRESS_COMBO;
 	set_momentary_led(i, 1);
 	set_momentary_led(j, 1);
-	pending_flush_owner(PENDING_OWNER_COMBO);
+	pending_flush_owner(PENDING_OWNER_COMBO + n);
 	combo_toggle ^= (uint16_t)(1U << n);
-	combo_held = n;
-	combo_held_list = combo_list(n);
-	if(combo_held_list == NULL) return;
-	run_cmd_list(combo_held_list, 0, 0, (combo_toggle >> n) & 1U, PENDING_OWNER_COMBO, 0, true);
+	combo_held |= (uint16_t)(1U << n);
+	uint8_t *list = combo_list(n);
+	if(list == NULL) return;
+	run_cmd_list(list, 0, 0, (combo_toggle >> n) & 1U, PENDING_OWNER_COMBO + n, 0, true);
 }
 
-static void fire_combo_up(void){
-	uint8_t n = combo_held;
-	combo_held = 0xFF;
-	if(n == 0xFF || combo_held_list == NULL) return;
-	if(pending_defer_release(PENDING_OWNER_COMBO, 0)) return;
-	run_list_up(combo_held_list, 0, (combo_toggle >> n) & 1U, 0);
+// Switch i of a combination let go: the first of its two ends it
+static void fire_combo_up(uint8_t i){
+	for(uint8_t n=0; n<COMBO_COUNT; n++){
+		if(!((combo_held >> n) & 1U) || !combo_has(n, i)) continue;
+		combo_held &= (uint16_t)~(1U << n);
+		uint8_t *list = combo_list(n);
+		if(list == NULL || pending_defer_release(PENDING_OWNER_COMBO + n, 0)) return;
+		run_list_up(list, 0, (combo_toggle >> n) & 1U, 0);
+		return;
+	}
 }
 
 // A switch of a combination going down: the pair fires if its partner is
@@ -4912,7 +4918,7 @@ void handle_switches(void){
 					break;
 				case PRESS_COMBO:
 					set_momentary_led(i, 0);
-					fire_combo_up();	// the first of the two to let go ends it
+					fire_combo_up((uint8_t)i);	// the first of the two to let go ends it
 					break;
 				default:
 					break;
