@@ -413,6 +413,22 @@ class BackupSlotsTest(unittest.TestCase):
         self.assertEqual(bytes(target.flash[0]), bytes(source.flash[0]))
         self.assertIn("Left as they are: slot 2, 3, 4", out)
 
+    def test_a_folder_used_before_brings_nothing_old_back(self):
+        """Slot 3 was full at the first backup and is empty at the second."""
+        import tempfile
+        target = self.pedal_with({0: "OLD ONE", 2: "KEEP ME"})
+        keep = bytes(target.flash[2])
+        with tempfile.TemporaryDirectory() as tmp:
+            for _ in range(2):
+                self.run_tool(self.pedal_with({0: "DEMO ONE", 2: "DEMO THREE"}), "backup", tmp)
+                code, out = self.run_tool(self.pedal_with({0: "DEMO ONE"}), "backup", tmp)
+                self.assertEqual(code, 0)
+                self.assertIn("slot3.csv from an earlier backup", out)
+            self.assertEqual(sorted(os.listdir(tmp)),
+                             ["backup.txt", "slot1.csv", "slot3-earlier-2.csv", "slot3-earlier.csv"])
+            self.assertEqual(self.run_tool(target, "restore", tmp)[0], 0)
+        self.assertEqual(bytes(target.flash[2]), keep)
+
     def test_bad_file_writes_nothing(self):
         import tempfile
         source = self.pedal_with({0: "DEMO ONE", 1: "DEMO TWO"})

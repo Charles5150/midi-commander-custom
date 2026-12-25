@@ -171,6 +171,37 @@ class GuiTest(unittest.TestCase):
                          f"\u2022 Timer needs 1.66: Global\n{ADVICE}\n\n"
                          "Slot 2 holds no configuration: writing puts all of it there.")
 
+    def test_a_bank_cut_for_want_of_its_msb(self):
+        # #283: beside the command as it is typed, and before a write
+        from unittest import mock
+        import gui_configurator as g
+        app = self.app
+        win = g.ctk.CTkToplevel(app)
+        ed = g.SlotEditor(win, "A", {"CommandType": "PC", "BankSelect_(PC)": "300"})
+        text = lambda: ed.bank_note.cget("text")
+        self.assertEqual(text(), "(only 44 is sent: tick Send bank MSB for 300)")
+        ed.widgets["force"].toggle()
+        self.assertIn("Force goes without", text())
+        ed.widgets["force"].toggle()
+        ed.widgets["bank_msb"].toggle()
+        self.assertEqual(text(), "")
+        win.destroy()
+
+        app.load_csv(CSVS[0])
+        row = app.df_buttons.index[0]
+        app.df_buttons = app.df_buttons.astype(object)
+        for col, value in (("A_CommandType", "PC"), ("A_BankSelect_(PC)", "300"), ("A_BankSelectHighByte_(PC)", "N"),
+                           ("A_KeyMode_(Key)", ""), ("A_Off", "")):
+            app.df_buttons.at[row, col] = value
+        with mock.patch.object(app, "_collect"), mock.patch.object(app, "_changes_on_pedal", return_value="CHANGES"), \
+                mock.patch.object(app, "_run_tool") as run, \
+                mock.patch.object(g.messagebox, "askyesno", return_value=False) as ask:
+            app.flash_device()
+        run.assert_not_called()
+        self.assertIn("300 goes out as 44", ask.call_args.args[1])
+        self.assertIn("\n\nCHANGES", ask.call_args.args[1])
+        app.load_csv(CSVS[0])               # back as it was, for the other tests
+
     def test_a_calibration_sweep_is_checked(self):
         # Readings as the live view would bring them in, without a pedal
         app = self.app
@@ -624,11 +655,36 @@ class GuiTest(unittest.TestCase):
                               ("A_OnValue_(CC/PB)", "12"), ("A_KeyMode_(Key)", "Short")):
             app.df_power_on.at[0, column] = value
         app._fill_power_on()
+        off = app.df_global.index[app.df_global["Label"] == "Clock_Off_Banks"][0]
+        app.global_widgets[off].delete(0, "end")
+        app.global_widgets[off].insert(0, "12")
         app.move_bank(12, 3)
+        self.assertEqual(str(app.df_global.at[off, "Value"]), "3")
+        self.assertEqual(app.global_widgets[off].get(), "3")
         self.assertEqual(str(app.df_power_on.at[0, "A_OnValue_(CC/PB)"]), "3")
         # Its editors show it too, and do not write the old bank back
         app._collect()
         self.assertEqual(str(app.df_power_on.at[0, "A_OnValue_(CC/PB)"]), "3")
+
+    def test_a_file_that_is_no_configuration_is_refused(self):
+        from unittest import mock
+        import gui_configurator as g
+        from lib.songFile import save_song
+        app = self.app
+        app.load_csv(CSVS[1])
+        app.update()
+        text, name, path = app._config_text(), app.loaded_name, app.current_csv_path
+        with tempfile.TemporaryDirectory() as folder:
+            for file, content in (("other.csv", "Date,Amount\n1/1/2026,20\n"),
+                                  ("a.song.csv", save_song(read_config_csv(CSVS[0]), 12))):
+                with open(os.path.join(folder, file), "w", encoding="utf-8") as f:
+                    f.write(content)
+                with self.subTest(file), mock.patch.object(g, "messagebox") as box:
+                    app.load_csv(os.path.join(folder, file))
+                    self.assertIn("this is", box.showerror.call_args[0][1])
+                    # Or Save would write what is open over that file
+                    self.assertEqual((app._config_text(), app.loaded_name, app.current_csv_path), (text, name, path))
+        app.load_csv(CSVS[0])               # back as it was, for the other tests
 
     def test_a_power_on_list(self):
         app = self.app
@@ -847,6 +903,25 @@ class GuiTest(unittest.TestCase):
         self.assertEqual(at("5", "3", "A_Channel_(PC/CC/Note/PB)"), "6")
         app.undo_change()                       # the replace, as one step
         self.assertEqual(at("5", "3", "A_Channel_(PC/CC/Note/PB)"), "5")
+        # A channel's output goes with it (#282), and undo takes both back
+        def outputs():
+            app._collect()
+            return dict(zip(app.df_channel_ports["Channel"].astype(str), app.df_channel_ports["Port"]))
+        app.channel_port_widgets[5].set("DIN")
+        app._note_change()
+        app.replace_commands()
+        win = app.bulk_window
+        win.channel.set("5")
+        win.new_channel.set("14")
+        with mock.patch.object(g.messagebox, "showinfo") as info:
+            win.ok()
+        app.update()
+        self.assertIn("The output moved too: channel 14 goes to DIN alone.", info.call_args.args[1])
+        self.assertEqual(outputs(), {"14": "DIN"})
+        app.undo_change()
+        self.assertEqual(outputs(), {"5": "DIN"})
+        app.undo_change()
+        self.assertEqual(outputs(), {})
         app.undo_change()                       # and the copy
         self.assertEqual([at(b, "3", "A_CommandType") for b in ("4", "5", "6")], before)
         app.load_csv(CSVS[0])               # back as it was, for the other tests
@@ -994,6 +1069,33 @@ class GuiTest(unittest.TestCase):
         self.assertEqual((v["CommandType"], v["Number_(PC/CC/Note)"], v["OnValue_(CC/PB)"], v["OffValue_(CC)"]),
                          ("CC", "104", "127", ""))
         self.assertEqual(editor.name_label.cget("text"), "Tone Master Pro: Looper PLAY/STOP")
+
+    def test_names_are_kept_as_written(self):
+        app = self.app
+        sections = read_config_csv(CSVS[0])
+        places = (("Bank_Naming", "Bank_Name_Large"), ("Bank_Naming", "Bank_Info_Small"), ("Button_Settings", "Label"),
+                  ("Button_Settings", "On_Label"), ("LongPress_Settings", "Long_Label"), ("BankSwitch_Settings", "Label"),
+                  ("Preset_Names", "Name"))
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "names.csv")
+            for name in ("2.0", " FX"):         # not the number 2, nor set to the left
+                with self.subTest(name):
+                    for section, column in places:
+                        df = sections[section] = sections[section].astype(object)
+                        df.loc[df.index[0], column] = name
+                    settings = sections["Global_Settings"] = sections["Global_Settings"].astype(object)
+                    settings.loc[settings["Label"] == "ConfigName", "Value"] = name
+                    write_sections(path, sections, "")
+                    app.load_csv(path)
+                    app.bank_selector.set("0")
+                    app.on_bank_change("0")
+                    app.button_widgets["1"].invoke()
+                    app.update()
+                    app.move_bank(0, 5)         # shown again where it goes
+                    app.move_bank(5, 0)
+                    packed = [bytes(part) for part in pack_sections(app._sections())]
+                    self.assertEqual(packed, [bytes(part) for part in pack_sections(read_config_csv(path))])
+        app.load_csv(CSVS[0])                   # back as it was, for the other tests
 
     def test_stage_notes_are_kept(self):
         # The web configurator's notes per bank: not edited here, but kept

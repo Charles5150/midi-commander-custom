@@ -50,6 +50,33 @@ class CheatSheetTest(unittest.TestCase):
                 self.assertTrue(page.startswith("<!doctype html>"))
                 self.assertIn("<h2>Banks</h2>", page)
 
+    def test_the_banks_notes(self):
+        sections = blank_sections()
+        buttons = sections["Button_Settings"] = sections["Button_Settings"].astype(object)
+        buttons.loc[buttons.index[0], "Label"] = "SOLO"
+        naming = sections["Bank_Naming"] = sections["Bank_Naming"].astype(object)
+        plain = cheat_sheet(sections)
+        self.assertNotIn("Bank notes</label>", plain)
+        naming["Notes"] = ""
+        self.assertEqual(cheat_sheet(sections), plain, "an empty column is no note")
+        self.assertEqual(cheat_sheet(sections, notes=True), plain)
+
+        # Bank 0 has a button in use; bank 31 a note and nothing else
+        empty = 31
+        naming.loc[naming["Bank_Number"].astype(str) == "0", "Notes"] = "Capo 2, <Am>\\n  C:\\\\new & old"
+        naming.loc[naming["Bank_Number"].astype(str) == str(empty), "Notes"] = "Speech"
+        page = cheat_sheet(sections)
+        self.assertIn('<p class="notes">Capo 2, &lt;Am&gt;\n  C:\\new &amp; old</p>', page)
+        self.assertRegex(page, rf'<section class="bank only-notes"><h3>Bank {empty} .*</h3>\n<p class="notes">Speech</p>\n</section>')
+        self.assertIn("Bank notes</label>", page)
+        self.assertIn("\n<body>\n", page)           # hidden until its box is ticked
+        page = cheat_sheet(sections, notes=True)
+        self.assertIn('\n<body class="with-notes">\n', page)
+        self.assertIn('autocomplete="off" checked ', page)
+        # From the page they come through its bridge
+        text = bridge._to_json(sections)
+        self.assertIn('<p class="notes">Speech</p>', bridge.cheat_sheet(text))
+
     def test_the_power_on_list(self):
         sections = template("HX_Stomp")
         self.assertNotIn("<td>At power on</td>", cheat_sheet(sections))
