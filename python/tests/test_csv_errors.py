@@ -184,6 +184,48 @@ class ValueTest(unittest.TestCase):
                         self.pack_one(**fields, **{column: value})
                     self.assertIn(f"0-{top}, not '{value}'", str(e.exception))
 
+    def test_a_word_written_wrong_is_not_the_first_of_its_list(self):
+        # `Clok` was a Tap, a bank by its name was bank 0
+        mode, on, number = "KeyMode_(Key)", "OnValue_(CC/PB)", "Number_(PC/CC/Note)"
+        for kind, column, good, bad, more in (
+                ("Tap", mode, "Clock", "Clok", {}), ("Bank", mode, "Next", "Nxt", {}), ("Key", mode, "Down", "Dwn", {}),
+                ("CCInc", mode, "down repeat", "Dn", {}), ("PCInc", mode, "Up", "Forward", {}),
+                ("Song", mode, "Pos", "Place", {}), ("Bank", on, "31", "HOME", {}), ("Bank", on, "0", "S01", {}),
+                ("Bank", on, "4", "LIVE", {mode: "Config"}), ("Macro", on, "31", "HOME", {}), ("Button", on, "This bank", "x", {}),
+                ("Macro", number, "D", "E", {}), ("Button", number, "8", "9", {}), ("Value", number, "8", "9", {}),
+                ("If", number, "a", "Z", {mode: "Button on"}), ("If", on, "31", "HOME", {mode: "Bank is"}),
+                ("CC", "Toggle_(CC/PB/Note)", "TRUE", "maybe", {})):
+            fields = {"CommandType": kind, "Channel_(PC/CC/Note/PB)": "1", number: "1", "OffValue_(CC)": "0", **more}
+            if (kind, column) != ("PCInc", mode) and kind in ("Tap", "Bank", "Key", "Song"):
+                fields[number] = ""
+            with self.subTest(kind=kind, column=column):
+                self.pack_one(**{**fields, column: good})
+                with self.assertRaises(ValueError) as e:
+                    self.pack_one(**{**fields, column: bad})
+                self.assertIn(bad, str(e.exception))
+        self.assertEqual(self.pack_one(**cc(**{"Toggle_(CC/PB/Note)": "TRUE"})), self.pack_one(**cc(**{"Toggle_(CC/PB/Note)": "Y"})))
+
+    def test_a_setting_written_wrong(self):
+        on = packer.pack_config(set_global(demo(), Gig_View="Y", Setlist_Mode="Y", Edit_Lock="Y"))
+        self.assertEqual(packer.pack_config(set_global(demo(), Gig_View="TRUE", Setlist_Mode="yes", Edit_Lock="1")), on)
+        self.assertEqual(packer.pack_config(set_global(demo(), Bank_Change_Mode="Song_CC")),
+                         packer.pack_config(set_global(demo(), Bank_Change_Mode="Song CC")))
+        for label, value in (("Gig_View", "maybe"), ("Clock_Follow", "ja"), ("Bank_Change_Mode", "Song"),
+                             ("Bank_Switch_Mode", "Setlist"), ("Bank_Up_LED_Mode", "Dim"),
+                             ("Bank_Change_Channel", "17"), ("Bank_Change_CC", "128")):
+            with self.subTest(label=label), self.assertRaises(ValueError) as e:
+                packer.pack_config(set_global(demo(), **{label: value}))
+            self.assertIn(label, str(e.exception))
+        for column, value in (("Curve", "Round"), ("Invert", "maybe"), ("Channel", "17"),
+                              ("Send_On_Bank", "maybe")):
+            sections = demo()
+            e1 = sections["Expression_Settings"] = sections["Expression_Settings"].astype(object)
+            e1.loc[e1.index[0], column] = value
+            with self.subTest(column=column), self.assertRaises(ValueError) as e:
+                packer.pack_flash_image(sections)
+                packer.pack_config(sections)
+            self.assertIn(f"{column}", str(e.exception))
+
     def test_a_key_written_wrong(self):
         for kind, good in (("Key", {"a": 4, "Enter": 40, "40": 40, "": 0}),
                            ("Media", {"play_pause": 0xCD, "Play Pause": 0xCD, "0xCD": 0xCD, "205": 0xCD, "": 0})):

@@ -746,7 +746,8 @@ def expression_send_on_bank(df) -> int:
     if df is not None:
         for _, row in df.iterrows():
             pedal = _pedal(row)
-            if pedal in ("1", "2") and str(row.get("Send_On_Bank", "")).strip().upper().startswith("Y"):
+            if pedal in ("1", "2") and cbp.yes_no(
+                    cbp.cell_text(row.get("Send_On_Bank")), f"Expression pedal {pedal}: Send_On_Bank"):
                 bits |= sbp.EXP_SEND_ON_BANK << (int(pedal) - 1)
     return bits
 
@@ -875,11 +876,14 @@ def pack_expression_settings(df) -> bytes:
         lo = max(0, min(4095, _to_int(get("Min_ADC"), 80)))
         hi = max(0, min(4095, _to_int(get("Max_ADC"), 3900)))
         # Linear, Log or Logarithmic, Exp or Exponential
-        c = str(get("Curve")).strip().upper()
+        c = cbp.cell_text(get("Curve")).upper()
+        if not c.startswith(("LIN", "LOG", "EXP")) and c != "":
+            raise ValueError(f"Expression pedal {i + 1}: Curve must be Linear, Log or Exp, not {get('Curve')!r}")
         curve = EXP_CURVES["LOG"] if c.startswith("LOG") else EXP_CURVES["EXP"] if c.startswith("EXP") else EXP_CURVES["LINEAR"]
-        invert = 1 if str(get("Invert")).strip().upper().startswith("Y") else 0
-        ch_text = str(get("Channel")).strip()
-        channel = 0 if ch_text.upper().startswith("G") or ch_text == "" else max(0, min(16, _to_int(ch_text, 0)))
+        invert = 1 if cbp.yes_no(cbp.cell_text(get("Invert")), f"Expression pedal {i + 1}: Invert") else 0
+        ch_text = cbp.cell_text(get("Channel"))
+        channel = 0 if ch_text.upper().startswith("G") or ch_text in ("", "0") else cbp.ranged_int(
+            ch_text, 1, 16, f"Expression pedal {i + 1}: Channel, when not Global,")
 
         # Switch behaviour: a button per direction (0xFF when unused) and levels
         def button(key):
@@ -1200,7 +1204,7 @@ def pack_config(sections: dict, has_double=None) -> bytes:
                                          cbp.reset_on_bank_value(row.get("Reset_On_Bank", "")),
                                          cbp.instant_press_value(row.get("Instant_Press", "")),
                                          cbp.reload_when_lit_value(row.get("Reload_When_Lit", "")),
-                                         cbp._yes_no(row.get("Off_After_Hold"), "Off_After_Hold"))
+                                         cbp.yes_no(row.get("Off_After_Hold"), "Off_After_Hold"))
     out += cbp.pack_button_led_modes(light_modes, groups, holds, flashes, globals_)
     out += list(labels)
 

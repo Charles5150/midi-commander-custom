@@ -432,13 +432,50 @@ def channel_nibble(val) -> int:
     return ranged_int(val, 1, 16, "Channel", 1) - 1
 
 
+def yes_no(value, column) -> bool:
+    """A Y/N cell: Y/Yes/1/True is on, empty, N or None is off."""
+    s = str(value).strip().upper()
+    if s in ("", "NAN", "NONE", "N", "NO", "0", "0.0", "FALSE"):
+        return False
+    if s in ("Y", "YES", "1", "1.0", "TRUE"):
+        return True
+    raise ValueError(f"{column} must be empty, Y or N, not {value!r}")
+
+
 def get_toggle_bit(toggle_str):
-    if not isinstance(toggle_str, str):
-        return 0
-    if "Y" in toggle_str:
-        return 0x80
-    else:
-        return 0
+    return 0x80 if yes_no(toggle_str, "Toggle") else 0
+
+
+def keyword(cmd, column, what, *words) -> str:
+    """The word of ``words`` a column of ``cmd`` starts with, whatever its case
+    and spaces, or is short for, as Next is for NextConfig; the first when it
+    is empty. Any other is an error, not the first."""
+    text = cell_text(cmd.get(column))
+    if text == "":
+        return words[0]
+    plain = text.upper().replace(" ", "")
+    for word in words:
+        if plain.startswith(word.upper()):
+            return word
+    for word in words:
+        if len(plain) > 2 and word.upper().startswith(plain):
+            return word
+    raise ValueError(f"{what} must be one of {', '.join(words)}, not {text!r}")
+
+
+def limited(cmd, column, low, high, what, default) -> int:
+    """A number that goes to the nearest end of its range when it is past it;
+    ``default`` when empty, and an error when it is not a number."""
+    text = cell_text(cmd.get(column))
+    try:
+        return max(low, min(high, int(float(text)))) if text else default
+    except (ValueError, OverflowError):
+        raise ValueError(f"{what} must be {low}-{high}, not {text!r}") from None
+
+
+def bank_number(cmd, what) -> int:
+    """A bank 0-31 in OnValue, 0 when it is empty."""
+    return limited(cmd, "OnValue_(CC/PB)", 0, 31, what, 0)
 
 
 # Program Change (or patch change) command, including back select
@@ -465,8 +502,7 @@ def cmd_pc(cmd):
     bank_select = ranged_int(cmd["BankSelect_(PC)"], 0, 16383, "PC BankSelect", 0)
     bank_select_low = bank_select & 0x7F
 
-    bs_high_str = str(cmd["BankSelectHighByte_(PC)"])
-    if "Y" in bs_high_str:
+    if yes_no(cmd["BankSelectHighByte_(PC)"], "BankSelectHighByte"):
         if force:
             raise ValueError("A PC with Force cannot send the Bank Select MSB")
         bank_select_high = bank_select >> 7
@@ -564,24 +600,14 @@ def cmd_start(cmd):
 
 # Helper to get Key Mode Nibble from string
 # Normal (0), Down (1), Up (2)
-def _get_key_mode_nibble(mode_str):
-    if not isinstance(mode_str, str):
-        return 0
-    s = mode_str.lower()
-    if "down" in s:
-        return 1
-    elif "up" in s:
-        return 2
-    return 0
+def _get_key_mode_nibble(cmd):
+    return ("Normal", "Down", "Up").index(keyword(cmd, "KeyMode_(Key)", "Key KeyMode", "Normal", "Down", "Up"))
 
 
 def cmd_key(cmd):
     """A key press: the key mode (press and release, Down or Up) in the low
     nibble of byte 0, the modifiers, the key, then the duration and hold bit."""
-    mode_nibble = 0
-    # CSVs without the column press and release the key
-    if "KeyMode_(Key)" in cmd:
-        mode_nibble = _get_key_mode_nibble(str(cmd["KeyMode_(Key)"]))
+    mode_nibble = _get_key_mode_nibble(cmd)      # CSVs without the column press and release the key
     duration = duration_byte(cmd, "Key")
     # Toggle Y holds the key down until the next press
     toggle_bit = get_toggle_bit(str(cmd["Toggle_(CC/PB/Note)"]))
@@ -629,7 +655,8 @@ def cmd_tap(cmd):
     Save writes the tempo into the bank's enter list (1.26). Scale sets the
     tempo to OnValue percent of itself (200 when empty: double time, 50 half
     time); as a toggle the next press puts it back (1.58)."""
-    text = str(cmd.get("KeyMode_(Key)", "")).strip().upper()
+    text = keyword(cmd, "KeyMode_(Key)", "Tap KeyMode", "Tap", "Clock", "Set", "Up", "Down", "Record", "Playback",
+                   "Erase", "Out", "Save", "Scale").upper()
     if text.startswith("SCALE"):
         pct = max(TAP_SCALE_MIN, min(TAP_SCALE_MAX, safe_int(cmd.get("OnValue_(CC/PB)", ""), TAP_SCALE_DEFAULT)))
         toggle = get_toggle_bit(str(cmd.get("Toggle_(CC/PB/Note)", "")))
@@ -662,8 +689,8 @@ def cmd_tap(cmd):
 def inc_mode(cmd):
     """Direction and auto-repeat of a CCInc or PCInc, from KeyMode such as
     "Up", "Down" or "Down Repeat"."""
-    text = str(cmd.get("KeyMode_(Key)", "")).strip().upper()
-    return text.startswith("DOWN"), "REPEAT" in text
+    way = keyword(cmd, "KeyMode_(Key)", f"{cmd.get('CommandType', 'CCInc')} KeyMode", "Up", "Down")
+    return way == "Down", "REPEAT" in cell_text(cmd.get("KeyMode_(Key)")).upper()
 
 
 def cmd_ccinc(cmd):
@@ -738,7 +765,8 @@ def cmd_bank(cmd):
     Setlist: follow setlist 1-4 of OnValue from its first song, or with Next
     the next one holding songs (firmware 1.33).
     """
-    mode_text = str(cmd.get("KeyMode_(Key)", "")).strip().upper().replace(" ", "")
+    mode_text = keyword(cmd, "KeyMode_(Key)", "Bank KeyMode", "GoTo", "Up", "Down", "Config", "NextConfig", "PageHold",
+                        "Page", "Back", "Reveal", "Direct", "Lock", "GigView", "Setlist").upper()
     if mode_text.startswith("SETLIST"):
         value = str(cmd.get("OnValue_(CC/PB)", "") or "").strip()
         if value.lower() == "next":
@@ -758,19 +786,18 @@ def cmd_bank(cmd):
     if mode_text.startswith("BACK"):
         return [CMD_BANK_NIBBLE | 6, 0, 0, 0]
     if mode_text.startswith("PAGE"):
-        bank = max(0, min(31, safe_int(cmd.get("OnValue_(CC/PB)", 0))))
+        bank = bank_number(cmd, "Bank Page OnValue")
         return [CMD_BANK_NIBBLE | 5, bank, 1 if mode_text.startswith("PAGEHOLD") else 0, 0]
     if mode_text.startswith("NEXT"):
         return [CMD_BANK_NIBBLE | 4, 0, 0, 0]
     if mode_text.startswith("CONFIG"):
-        slot = max(1, min(4, safe_int(cmd.get("OnValue_(CC/PB)", 1)) or 1))
+        slot = limited(cmd, "OnValue_(CC/PB)", 1, 4, "Bank Config OnValue", 1)
         return [CMD_BANK_NIBBLE | 3, slot - 1, 0, 0]
     mode = 1 if mode_text.startswith("UP") else 2 if mode_text.startswith("DOWN") else 0
-    value = safe_int(cmd.get("OnValue_(CC/PB)", 0))
     if mode == 0:
-        value = max(0, min(31, value))       # absolute bank number
+        value = bank_number(cmd, "Bank GoTo OnValue")
     else:
-        value = max(1, min(31, value or 1))  # relative step
+        value = max(1, min(31, safe_int(cmd.get("OnValue_(CC/PB)", 0)) or 1))  # relative step
     return [CMD_BANK_NIBBLE | mode, value, 0, 0]
 
 
@@ -1027,8 +1054,8 @@ def cmd_song(cmd):
     KeyMode picks which: Select sends the song number in OnValue, 0-127;
     Position sends where to start it, in sixteenth notes from the beginning.
     """
-    text = str(cmd.get("KeyMode_(Key)", "")).strip().upper()
-    which = SONG_POSITION if text.startswith("POS") else SONG_SELECT
+    text = keyword(cmd, "KeyMode_(Key)", "Song KeyMode", "Select", "Position")
+    which = SONG_POSITION if text == "Position" else SONG_SELECT
     top = SONG_POSITION_MAX if which == SONG_POSITION else 127
     value = max(0, min(top, safe_int(cmd.get("OnValue_(CC/PB)", 0))))
     return [CMD_NO_CMD_NIBBLE | CMD_SONG_MODE, which, value & 0x7F, (value >> 7) & 0x7F]
@@ -1171,7 +1198,10 @@ def button_index(val) -> int:
         return 0
     if text in SCENE_BUTTONS:
         return SCENE_BUTTONS.index(text)
-    return max(0, min(len(SCENE_BUTTONS) - 1, safe_int(text, 1) - 1))
+    try:
+        return ranged_int(val, 1, len(SCENE_BUTTONS), "Button") - 1
+    except ValueError:
+        raise ValueError(f"Number must be a button, one of {', '.join(SCENE_BUTTONS)}, not {cell_text(val)!r}") from None
 
 
 def button_name(index: int) -> str:
@@ -1196,7 +1226,7 @@ def cmd_var(cmd):
     """
     number = cell_text(cmd.get("Number_(PC/CC/Note)"))
     place = next((i for i, n in enumerate(VAR_USE_PLACES) if n.upper() == number.upper()), None)
-    which = max(1, min(VAR_COUNT, safe_int(number or 1))) - 1
+    which = 0 if place is not None else ranged_int(number, 1, VAR_COUNT, "Value Number", 1) - 1
     mode_text = str(cmd.get("KeyMode_(Key)", "")).strip()
     if mode_text in ("", "nan"):
         mode_text = VAR_MODES[0]
@@ -1254,10 +1284,10 @@ def cmd_if(cmd):
         else:
             test = switch_test
     elif test in IF_VALUE_TESTS:
-        what = max(1, min(VAR_COUNT, safe_int(cmd.get("Number_(PC/CC/Note)", 1) or 1))) - 1
+        what = ranged_int(cmd.get("Number_(PC/CC/Note)"), 1, VAR_COUNT, "If Number, a stored value,", 1) - 1
         value = max(0, min(127, safe_int(cmd.get("OnValue_(CC/PB)", 0))))
     elif test in IF_BANK_TESTS:
-        value = max(0, min(31, safe_int(cmd.get("OnValue_(CC/PB)", 0))))
+        value = bank_number(cmd, "If Bank OnValue")
     elif test in IF_PROGRAM_TESTS:
         what = channel_nibble(cmd.get("Channel_(PC/CC/Note/PB)", ""))
         value = ranged_int(cmd.get("OnValue_(CC/PB)"), 0, 127, "If Program", 0)
@@ -1274,7 +1304,7 @@ def cmd_macro(cmd):
     a list already running is never called again, so one cannot go round for
     ever.
     """
-    bank = max(0, min(31, safe_int(cmd.get("OnValue_(CC/PB)", 0))))
+    bank = bank_number(cmd, "Macro OnValue, the bank,")
     button = button_index(cmd.get("Number_(PC/CC/Note)", "1"))
     list_text = str(cmd.get("KeyMode_(Key)", "")).strip()
     if list_text in ("", "nan"):
@@ -1327,7 +1357,7 @@ def cmd_button(cmd):
     if bank_text.lower() in ("", "nan", "this bank"):
         bank = BUTTON_THIS_BANK
     else:
-        bank = max(0, min(31, safe_int(bank_text)))
+        bank = bank_number(cmd, "Button OnValue, the bank,")
     button = button_index(cmd.get("Number_(PC/CC/Note)", "1"))
     action, which = button_mode(cmd.get("KeyMode_(Key)", ""))
     name = BUTTON_ACTIONS[action]
@@ -1477,7 +1507,9 @@ def led_mode_value(name) -> int:
         return 1
     if "ALWAYS" in s:
         return 2
-    return LED_MODE_VALUES.get(s, 0)
+    if s not in LED_MODE_VALUES:
+        raise ValueError(f"LED mode must be one of {', '.join(LED_MODE_NAMES.values())}, not {str(name).strip()!r}")
+    return LED_MODE_VALUES[s]
 
 
 # The top bits of the same byte hold the button's exclusive group, 0 for none:
@@ -1508,7 +1540,7 @@ BUTTON_TEMPO_FLASH = 0x04
 
 def tempo_flash_value(value) -> bool:
     """Tempo_Flash cell: Y/Yes/1/True is on, empty, N or None is off."""
-    return _yes_no(value, "Tempo_Flash")
+    return yes_no(value, "Tempo_Flash")
 
 
 # Bit 3: global. The button takes its three command lists, its label and its
@@ -1519,22 +1551,12 @@ BUTTON_GLOBAL = 0x08
 
 def button_global_value(value) -> bool:
     """Global cell: Y/Yes/1/True is on, empty, N or None is off."""
-    return _yes_no(value, "Global")
+    return yes_no(value, "Global")
 
 
 # Bit 7: momentary when held. A toggle button held past Long_Press_ms goes
 # back to its previous state when released; a tap still latches it.
 BUTTON_MOMENTARY_HOLD = 0x80
-
-
-def _yes_no(value, column) -> bool:
-    """A Y/N cell: Y/Yes/1/True is on, empty, N or None is off."""
-    s = str(value).strip().upper()
-    if s in ("", "NAN", "NONE", "N", "NO", "0", "0.0", "FALSE"):
-        return False
-    if s in ("Y", "YES", "1", "1.0", "TRUE"):
-        return True
-    raise ValueError(f"{column} must be empty, Y or N, not {value!r}")
 
 
 # The per-command column that turns a command off without deleting it: Y is off
@@ -1543,30 +1565,30 @@ OFF_FIELD = "Off"
 
 def command_off(value) -> bool:
     """True for a command turned off: its Off cell holds Y."""
-    return _yes_no(value, OFF_FIELD)
+    return yes_no(value, OFF_FIELD)
 
 
 def momentary_hold_value(value) -> bool:
     """Momentary_Hold cell: Y/Yes/1/True is on, empty, N or None is off."""
-    return _yes_no(value, "Momentary_Hold")
+    return yes_no(value, "Momentary_Hold")
 
 
 def reset_on_bank_value(value) -> bool:
     """Reset_On_Bank cell: Y/Yes/1/True is on, empty, N or None is off. Kept
     in the button's label, see configPacker.LABEL_RESET_BIT."""
-    return _yes_no(value, "Reset_On_Bank")
+    return yes_no(value, "Reset_On_Bank")
 
 
 def instant_press_value(value) -> bool:
     """Instant_Press cell: Y/Yes/1/True is on, empty, N or None is off. Kept
     in the button's label, see configPacker.LABEL_INSTANT_BIT."""
-    return _yes_no(value, "Instant_Press")
+    return yes_no(value, "Instant_Press")
 
 
 def reload_when_lit_value(value) -> bool:
     """Reload_When_Lit cell: Y/Yes/1/True is on, empty, N or None is off. Kept
     in the button's label, see configPacker.LABEL_RELOAD_BIT."""
-    return _yes_no(value, "Reload_When_Lit")
+    return yes_no(value, "Reload_When_Lit")
 
 
 def pack_button_led_modes(light_modes, groups=None, holds=None, flashes=None,
