@@ -27,6 +27,7 @@ LIST_SECTIONS = {
     "DoublePress_Settings": ("Bank_Number", "Button_Identifier"),
     "BankEnter_Settings": ("Bank_Number",),
     "BankSwitch_Settings": ("Switch", "Press"),
+    "PowerOn_Settings": ("List",),
 }
 # The commands that go out on a channel
 ON_A_CHANNEL = {"PC", "CC", "Note", "PB", "Pressure", "CCInc", "PCInc"}

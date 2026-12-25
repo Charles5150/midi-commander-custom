@@ -17,6 +17,7 @@ from in_parts import in_parts  # noqa: E402
 import lib.webBridge as bridge  # noqa: E402
 from lib.cheatSheet import cheat_sheet  # noqa: E402
 from lib.configCsv import read_config_csv  # noqa: E402
+from lib.configPacker import empty_power_on_settings  # noqa: E402
 
 DEMO = os.path.join(ROOT, "demo-all-features.csv")
 CSVS = [DEMO] + sorted(glob.glob(os.path.join(ROOT, "templates", "*.csv")))
@@ -38,6 +39,15 @@ class CheatSheetTest(unittest.TestCase):
                 page = cheat_sheet(read_config_csv(path))
                 self.assertTrue(page.startswith("<!doctype html>"))
                 self.assertIn("<h2>Banks</h2>", page)
+
+    def test_the_power_on_list(self):
+        sections = template("HX_Stomp")
+        self.assertNotIn("<td>At power on</td>", cheat_sheet(sections))
+        power = empty_power_on_settings().astype(object)
+        power.at[0, "A_CommandType"], power.at[0, "A_Channel_(PC/CC/Note/PB)"] = "PC", "9"
+        power.at[0, "A_Number_(PC/CC/Note)"] = "42"
+        sections["PowerOn_Settings"] = power
+        self.assertRegex(cheat_sheet(sections), "<td>At power on</td><td>Program 42[^<]*ch 9")
 
     def test_the_demo(self):
         page = cheat_sheet(read_config_csv(DEMO))

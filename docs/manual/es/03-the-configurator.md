@@ -28,7 +28,7 @@ Los atajos se dan como en macOS; en Windows y Linux Ctrl ocupa el lugar de Cmd.
 - **Save** (Cmd+S) guarda los ajustes actuales en el archivo abierto, y **Save As…** (Cmd+Shift+S) en uno nuevo, que desde entonces pasa a ser el archivo abierto.
 - La demo, el ejemplo y las [plantillas](11-devices.md) vienen con las herramientas y nunca se sobrescriben: al abrirlos son un punto de partida, y el primer **Save** pregunta dónde guardar tu copia.
 - Abrir otro archivo o cerrar el configurador con cambios sin guardar pregunta antes.
-- **Print a Cheat Sheet…** (Cmd+P) abre la configuración en el navegador como una página para imprimir, para el suelo, la banda o el técnico: un bloque por cada banco en uso con sus ocho pulsadores colocados como en la pedalera, sus etiquetas y lo que envía cada pulsación en palabras, con los nombres propios de un equipo conocido (`HX Stomp: Snapshot 1`); después el setlist en su orden con el tempo de cada canción, los pedales de expresión, los pulsadores de banco y las combinaciones. El **Imprimir** del navegador la pasa a papel o a PDF. Enseña los ajustes tal como están, guardados o no, y una configuración con un error no da ninguna. Mira [Cheat_Sheet](13-command-line-tools.md#cheat_sheet-una-página-para-imprimir).
+- **Print a Cheat Sheet…** (Cmd+P) abre la configuración en el navegador como una página para imprimir, para el suelo, la banda o el técnico: un bloque por cada banco en uso con sus ocho pulsadores colocados como en la pedalera, sus etiquetas y lo que envía cada pulsación en palabras, con los nombres propios de un equipo conocido (`HX Stomp: Snapshot 1`); después el setlist en su orden con el tempo de cada canción, los pedales de expresión, la lista de encendido, los pulsadores de banco y las combinaciones. El **Imprimir** del navegador la pasa a papel o a PDF. Enseña los ajustes tal como están, guardados o no, y una configuración con un error no da ninguna. Mira [Cheat_Sheet](13-command-line-tools.md#cheat_sheet-una-página-para-imprimir).
 
 **Edit** (editar)
 
@@ -99,6 +99,7 @@ Todo lo que es del banco se va con él: su nombre, sus botones con sus tres list
 - los comandos `Bank` en modo `GoTo` y `Page` (`Up`, `Down` y `Back` son relativos y se quedan como están);
 - los comandos `If` que miran `Bank is` o `Bank is not`;
 - los comandos `Macro`, que nombran el banco de la lista que ejecutan, y los `Button` que nombran un banco;
+- los mismos comandos en la [lista de encendido](04-banks.md#al-encender);
 - el [setlist](04-banks.md#setlist), el [banco de los botones globales](05-buttons.md#botones-globales) y las [combinaciones](05-buttons.md#dos-pulsadores-a-la-vez).
 
 Un host que cambia de banco por número, con **Change bank from MIDI** (`Bank_Change_Mode`) en la pestaña Global, está fuera de la configuración: si nombra un banco que has movido, cámbialo también allí.
