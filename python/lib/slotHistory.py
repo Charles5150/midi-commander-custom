@@ -2,6 +2,7 @@
 
 Writing a slot reads it first, to say what changes; that reading is kept here
 as a configuration CSV, so one wrong write does not lose what the slot held.
+Restoring a backup keeps the slots it replaces the same way (#281).
 A few are kept per slot, the newest; a reading the same as the newest kept for
 its slot is not kept again.
 

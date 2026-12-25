@@ -354,6 +354,10 @@ class BackupSlotsTest(unittest.TestCase):
         patcher = mock.patch.object(slot_io, "time", mock.Mock(sleep=lambda s: None))
         patcher.start()
         self.addCleanup(patcher.stop)
+        import tempfile
+        kept = tempfile.TemporaryDirectory()
+        self.addCleanup(kept.cleanup)
+        self.kept = os.path.join(kept.name, "kept")
 
     def sections(self, name):
         s = read_config_csv(DEMO_CSV)
@@ -375,7 +379,7 @@ class BackupSlotsTest(unittest.TestCase):
         import contextlib
         import io
         from unittest import mock
-        args = argparse.Namespace(folder=argv[1], yes=True)
+        args = argparse.Namespace(folder=argv[1], yes=True, keep=self.kept)
         with mock.patch.object(self.tool, "MidiCommander", lambda: pedal), \
                 contextlib.redirect_stdout(io.StringIO()) as out:
             code = self.tool.backup(args) if argv[0] == "backup" else self.tool.restore(args)
@@ -412,6 +416,66 @@ class BackupSlotsTest(unittest.TestCase):
         self.assertEqual(bytes(target.flash[1]), keep)
         self.assertEqual(bytes(target.flash[0]), bytes(source.flash[0]))
         self.assertIn("Left as they are: slot 2, 3, 4", out)
+
+    def test_restore_keeps_what_the_slots_held(self):
+        import tempfile
+        from lib.slotHistory import versions
+        source = self.pedal_with({0: "DEMO ONE", 1: "DEMO TWO", 2: "DEMO THREE"})
+        target = self.pedal_with({0: "OLD ONE", 1: "OLD TWO", 3: "NOT TOUCHED"})
+        before = {s: bytes(f) for s, f in target.flash.items()}
+        with tempfile.TemporaryDirectory() as tmp:
+            self.run_tool(source, "backup", tmp)
+            code, out = self.run_tool(target, "restore", tmp)
+            self.assertEqual(code, 0, out)
+            # Slot 3 was empty and slot 4 is not in the backup: neither is kept
+            kept = {v["slot"]: v for v in versions(self.kept)}
+            self.assertEqual({s: v["name"] for s, v in kept.items()}, {0: "OLD ONE", 1: "OLD TWO"})
+            self.assertNotEqual(bytes(target.flash[1]), before[1])
+
+            # Written back, they are what they were
+            for slot, v in kept.items():
+                self.select_slot(target, slot)
+                self.write_image(target, *self.pack_sections(read_config_csv(v["path"])))
+                self.assertEqual(bytes(target.flash[slot]), before[slot], slot)
+
+    def test_restore_writes_nothing_when_a_slot_cannot_be_kept(self):
+        import tempfile
+        from unittest import mock
+        from lib.midiDevice import DeviceTimeout
+        source = self.pedal_with({0: "DEMO ONE", 1: "DEMO TWO"})
+        target = self.pedal_with({0: "OLD ONE", 1: "OLD TWO"})
+        before = {s: bytes(f) for s, f in target.flash.items()}
+        read = self.tool.read_image
+        with tempfile.TemporaryDirectory() as tmp:
+            self.run_tool(source, "backup", tmp)
+            # The second slot stops answering: the first is not written either
+            with mock.patch.object(self.tool, "read_image", side_effect=[read(target, "1.67"), DeviceTimeout("no answer")]):
+                code, out = self.run_tool(target, "restore", tmp)
+            self.assertEqual(code, 3)
+            self.assertIn("Nothing was written", out)
+            self.assertNotIn("Erasing", out)
+            # Nowhere to keep them: a file where the folder should be
+            open(self.kept, "w").close()
+            code, out = self.run_tool(target, "restore", tmp)
+            self.assertEqual(code, 1)
+            self.assertIn("Nothing was written", out)
+        self.assertEqual({s: bytes(f) for s, f in target.flash.items()}, before)
+        self.assertEqual(target.resets, 0)
+
+    def test_restore_mends_a_slot_with_no_readable_configuration(self):
+        import tempfile
+        from unittest import mock
+        import lib.slotHistory as history
+        source = self.pedal_with({0: "DEMO ONE"})
+        target = self.pedal_with({0: "OLD ONE"})
+        with tempfile.TemporaryDirectory() as tmp:
+            self.run_tool(source, "backup", tmp)
+            with mock.patch.object(history, "save_csv", side_effect=ValueError("bad byte")):
+                code, out = self.run_tool(target, "restore", tmp)
+        self.assertEqual(code, 0, out)
+        self.assertIn("WARNING: slot 1 held no readable configuration", out)
+        self.assertEqual(bytes(target.flash[0]), bytes(source.flash[0]))
+        self.assertEqual(os.listdir(self.kept), [])
 
     def test_bad_file_writes_nothing(self):
         import tempfile

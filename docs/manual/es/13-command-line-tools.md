@@ -136,7 +136,10 @@ Si no le das carpeta, crea una con la fecha y la hora como nombre.
 
 1. Comprueba cada archivo antes de tocar la pedalera.
 2. Enumera las ranuras que va a sobrescribir y pregunta antes; `--yes` o `-y` se salta la pregunta.
-3. Escribe cada archivo en su ranura, y reinicia la pedalera una sola vez al final.
+3. Lee las ranuras que va a sobrescribir y guarda lo que tienen en `Midi Commander/Previous versions`, en tu carpeta personal, donde las encuentra [Previous Versions of the Slots…](03-the-configurator.md) del configurador: unas pocas por ranura. Si alguna no se puede leer o guardar, se para ahí y la pedalera se queda como estaba. `--keep carpeta` las guarda en otro sitio, y `--no-keep` se salta este paso.
+4. Escribe cada archivo en su ranura, y reinicia la pedalera una sola vez al final.
+
+Una ranura que quedó a medias por una escritura fallida puede no tener nada que se lea como una configuración. Entonces no hay nada que guardar: lo dice, y la restaura.
 
 Las ranuras sin archivo en la carpeta se quedan como están. Una copia restaurada da los mismos bytes de los que se leyó, salvo que los ajustes que nunca tuvo una configuración de un firmware anterior se escriben con el valor que ya usaba la pedalera para ellos.
 
