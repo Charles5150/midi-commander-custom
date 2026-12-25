@@ -79,7 +79,7 @@ The whole page works from the keyboard and with a screen reader: every field has
 
 ## Undo and redo
 
-**Undo** and **Redo**, under **Edit** in the **File** menu, take back the last change and put it back, with Cmd+Z and Cmd+Shift+Z (Ctrl+Z and Ctrl+Y on Windows and Linux): a field, a command, a combo or a setlist entry added or removed, a loaded song. A field being typed in counts as soon as you press them. What one action changes is one step, and the bank and button on show stay where they were. It goes back up to 100 changes; opening another configuration starts again, and saving does not, so undoing past a save brings **Unsaved changes** back.
+**Undo** and **Redo**, under **Edit** in the **File** menu, take back the last change and put it back, with Cmd+Z and Cmd+Shift+Z (Ctrl+Z and Ctrl+Y on Windows and Linux): a field, a command, a combo or a setlist entry added or removed, a loaded song. A field being typed in counts as soon as you press them. Looking at another tab is not a change. What one action changes is one step, and the bank and button on show stay where they were. It goes back up to 100 changes; opening another configuration starts again, and saving does not, so undoing past a save brings **Unsaved changes** back.
 
 ## Saving and writing
 

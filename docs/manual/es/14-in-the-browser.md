@@ -79,7 +79,7 @@ Toda la página funciona con el teclado y con un lector de pantalla: cada campo 
 
 ## Deshacer y rehacer
 
-**Undo** y **Redo**, en **Edit** dentro del menú **File**, deshacen el último cambio y lo rehacen, con Cmd+Z y Cmd+Shift+Z (Ctrl+Z y Ctrl+Y en Windows y Linux): un campo, un comando, un combo o una entrada del setlist añadidos o quitados, una canción cargada. Un campo que se está escribiendo cuenta en cuanto los pulsas. Lo que cambia una sola acción es un solo paso, y el banco y el botón que se ven se quedan donde estaban. Deshace hasta 100 cambios; abrir otra configuración empieza de nuevo, y guardar no, así que deshacer más allá de un guardado vuelve a mostrar **Unsaved changes**.
+**Undo** y **Redo**, en **Edit** dentro del menú **File**, deshacen el último cambio y lo rehacen, con Cmd+Z y Cmd+Shift+Z (Ctrl+Z y Ctrl+Y en Windows y Linux): un campo, un comando, un combo o una entrada del setlist añadidos o quitados, una canción cargada. Un campo que se está escribiendo cuenta en cuanto los pulsas. Mirar otra pestaña no es un cambio. Lo que cambia una sola acción es un solo paso, y el banco y el botón que se ven se quedan donde estaban. Deshace hasta 100 cambios; abrir otra configuración empieza de nuevo, y guardar no, así que deshacer más allá de un guardado vuelve a mostrar **Unsaved changes**.
 
 ## Guardar y escribir
 
