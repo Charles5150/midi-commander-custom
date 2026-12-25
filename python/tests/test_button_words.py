@@ -101,6 +101,43 @@ class TestWords(unittest.TestCase):
         maybe = {**never, "OnValue_(CC/PB)": "3"}
         self.assertNotIn("light", describe(row(note, maybe, {**note, "Toggle_(CC/PB/Note)": "Y"})))
 
+    def test_an_if_is_said_with_what_it_guards(self):
+        def test(mode, on, number="2"):
+            return {"CommandType": "If", "KeyMode_(Key)": mode, "Number_(PC/CC/Note)": number, "OnValue_(CC/PB)": on}
+        pc = {"CommandType": "PC", "Number_(PC/CC/Note)": "5"}
+        self.assertEqual(describe(row(test("Value =", "3"), pc, cc("6", off=""))),
+                         "Pressed, it loads program 5 (channel 1) if value 2 = 3 and sends 127 on CC 6 (channel 1).")
+        self.assertEqual(describe(row(test("Value =", "3"), test("Bank is", "4"), pc)),
+                         "Pressed, it loads program 5 (channel 1) if value 2 = 3 and the bank is 4.")
+
+    def test_what_drives_the_cc_below_is_said_with_it(self):
+        add = {"CommandType": "Exp", "KeyMode_(Key)": "Add", "OnValue_(CC/PB)": "2"}
+        taps = {"CommandType": "Tap", "KeyMode_(Key)": "Out"}
+        seq = {"CommandType": "Seq", "OnValue_(CC/PB)": "100 -", "KeyMode_(Key)": "1/8"}
+        self.assertEqual(describe(row(add, cc("6"))), "Pressed, it makes expression pedal 2 also send CC 6 (channel 1).")
+        self.assertEqual(describe(row(taps, cc("6"))), "Pressed, it taps CC 6 (channel 1) at the tempo.")
+        self.assertEqual(describe(row(seq, cc("6"))),
+                         "Pressed, it plays the steps 100 -, every 1/8 and sends them on CC 6 (channel 1).")
+        # With no CC below them there is still something to say
+        self.assertEqual(describe(row(add)), "Pressed, it makes expression pedal 2 also send the CC below.")
+        self.assertEqual(describe_each(row(add, cc("6")))[:2], [
+            "Makes expression pedal 2 also send the CC below", "Makes expression pedal 2 also send CC 6 (channel 1)"])
+
+    def test_a_button_of_another_bank_says_which(self):
+        press = {"CommandType": "Button", "Number_(PC/CC/Note)": "3", "KeyMode_(Key)": "On"}
+        self.assertEqual(describe(row(press)), "Pressed, it works button 3 (on).")
+        self.assertEqual(describe(row({**press, "OnValue_(CC/PB)": "7"}), banks={"7": ("SOLO", "")}),
+                         "Pressed, it works button 3 in bank 7, SOLO (on).")
+        self.assertEqual(describe(row({**press, "OnValue_(CC/PB)": "7", "KeyMode_(Key)": "Reset"})),
+                         "Pressed, it starts cycle button 3 in bank 7 again.")
+
+    def test_a_value_says_what_it_does_to_it(self):
+        def said(mode):
+            return describe(row({"CommandType": "Value", "KeyMode_(Key)": mode, "OnValue_(CC/PB)": "5"}))
+        self.assertEqual([said(m) for m in ("", "Set", "Add", "Sub")], [
+            "Pressed, it sets value 1 to 5.", "Pressed, it sets value 1 to 5.",
+            "Pressed, it adds 5 to value 1.", "Pressed, it takes 5 from value 1."])
+
     def test_every_button_of_the_demo_reads(self):
         """No command of the demo falls through to a bare type name."""
         sections = read_config_csv(DEMO)

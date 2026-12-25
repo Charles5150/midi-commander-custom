@@ -65,9 +65,12 @@ def _change(name: str, old: str, new: str, check=False) -> str:
 def _fields(kind: str, cmd: dict) -> list:
     """(label, text, is a check box) of the fields a command of this type shows."""
     out = []
-    for f in COMMAND_SPECS.get(kind, {}).get("fields", []):
+    fields = COMMAND_SPECS.get(kind, {}).get("fields", [])
+    # What an empty cell stands for, as Time in a Wait's
+    blanks = {f["col"]: f["blank"] for f in fields if "blank" in f}
+    for f in fields:
         when = f.get("when")
-        if when and not all(cmd.get(c, "") in values or (cmd.get(c, "") == "" and f.get("blank") in values)
+        if when and not all(cmd.get(c, "") in values or (cmd.get(c, "") == "" and blanks.get(c) in values)
                             for c, values in when.items()):
             continue
         out.append((f["label"], cmd.get(f["col"], ""), f["kind"] == "check"))

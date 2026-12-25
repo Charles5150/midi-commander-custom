@@ -669,7 +669,7 @@ En la demo, mantener 2 en HOME ejecuta la lista guardada en el botón WAIT del b
 
 | Campo | Significado |
 |---|---|
-| `OnValue` | El banco de ese botón, de 0 a 31, o vacío para el banco que se esté viendo |
+| `OnValue` | El banco de ese botón, de 0 a 31, o vacío, o `This bank`, para el banco que se esté viendo |
 | `Number` | El botón, `1`–`4` o `A`–`D` |
 | `KeyMode` | Qué hacer, `Press` si está vacío, seguido de `Long` o `Double` para accionar esa lista en vez de la de pulsación corta: `On Long`, `Set Off Double` |
 | `OffValue` | Para `Go To` y `Set To`, el estado, de 1 a 10 (1 si está vacío) |

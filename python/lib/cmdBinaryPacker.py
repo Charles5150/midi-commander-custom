@@ -1299,7 +1299,7 @@ def cmd_button(cmd):
     """Work another button as a foot would, with its toggle state and LED.
 
     Number is the button ("1"-"4", "A"-"D"), OnValue its bank 0-31, the bank
-    showing when empty, and KeyMode what to do (BUTTON_ACTIONS, Press when
+    showing when empty or "This bank", and KeyMode what to do (BUTTON_ACTIONS, Press when
     empty) with "Long" or "Double" after it to work that list instead of the
     short press one. Press toggles it and sends its list, On and Off only
     press it when it is not already there, Set On and Set Off change its state
@@ -1311,7 +1311,7 @@ def cmd_button(cmd):
     Reset puts it back before its first state, so its next press sends state 1.
     """
     bank_text = str(cmd.get("OnValue_(CC/PB)", "")).strip()
-    if bank_text in ("", "nan"):
+    if bank_text.lower() in ("", "nan", "this bank"):
         bank = BUTTON_THIS_BANK
     else:
         bank = max(0, min(31, safe_int(bank_text)))

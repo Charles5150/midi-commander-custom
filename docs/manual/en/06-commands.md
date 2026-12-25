@@ -669,7 +669,7 @@ In the demo, holding 2 on HOME runs the list stored on bank 11's WAIT button, pa
 
 | Field | Meaning |
 |---|---|
-| `OnValue` | The bank that button is in, 0 to 31, or empty for whichever bank is showing |
+| `OnValue` | The bank that button is in, 0 to 31, or empty, or `This bank`, for whichever bank is showing |
 | `Number` | The button, `1`–`4` or `A`–`D` |
 | `KeyMode` | What to do, `Press` when empty, followed by `Long` or `Double` to work that list instead of the short press one: `On Long`, `Set Off Double` |
 | `OffValue` | For `Go To` and `Set To`, the state, 1 to 10 (1 when empty) |

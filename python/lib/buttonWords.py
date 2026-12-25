@@ -186,15 +186,17 @@ class _Words:
         if kind == "Macro":
             return f"runs the {(mode or 'Short').lower()} list of button {number} in bank {on or 'this'}".replace("bank this", "this bank")
         if kind == "Button":
+            number = number or "1"
+            where = "" if on.lower() in ("", "this bank") else f" in {self.bank(on)}"
             if mode in ("Go To", "Set To"):
                 state = cmd.get("OffValue_(CC)", "").strip() or "1"
-                return f"{'sends' if mode == 'Go To' else 'puts'} cycle button {number} " \
+                return f"{'sends' if mode == 'Go To' else 'puts'} cycle button {number}{where} " \
                        f"{'state' if mode == 'Go To' else 'at state'} {state}"
             if mode == "Back":
-                return f"sends the state before on cycle button {number}"
+                return f"sends the state before on cycle button {number}{where}"
             if mode == "Reset":
-                return f"starts cycle button {number} again"
-            return f"works button {number}" + (f" ({mode.lower()})" if mode else "")
+                return f"starts cycle button {number}{where} again"
+            return f"works button {number}{where}" + (f" ({mode.lower()})" if mode else "")
         if kind == "Exp":
             pedal = on or "1"
             if mode == "Off":
@@ -209,7 +211,7 @@ class _Words:
                 return f"records expression pedal {pedal} for {number or '1/1'} and loops it"
             return {
                 "Speed": f"makes expression pedal {pedal} set the speed of the LFOs",
-                "Add": f"makes expression pedal {pedal} send CC {number} too",
+                "Add": f"makes expression pedal {pedal} also send the CC below",
                 "Wheel": f"makes expression pedal {pedal} scroll the computer",
                 "Arrows": f"makes expression pedal {pedal} press the arrow keys",
             }.get(mode, f"changes what expression pedal {pedal} sends")
@@ -258,7 +260,11 @@ class _Words:
                 return f"sets value {number or 1} from the tempo, 0 at {on or '60'} BPM to 127 at {off or '180'}"
             if mode.lower() == "random":
                 return f"sets value {number or 1} to a random one from {on or '0'} to {off or '127'}"
-            return f"changes value {number or 1}"
+            if mode.lower() == "add":
+                return f"adds {on or 0} to value {number or 1}"
+            if mode.lower() == "sub":
+                return f"takes {on or 0} from value {number or 1}"
+            return f"sets value {number or 1} to {on or 0}"
         return f"sends {kind}"
 
     def condition(self, cmd: dict) -> str:
@@ -310,8 +316,7 @@ class _Words:
                 if not button:
                     text = text.replace(" while held", "")
             if text and not _yes(cmd["Off"]) and kind not in ("Listen", "If"):
-                swing = {"LFO": ("swings", f" every {on}" if on else " in time"),
-                         "Ramp": ("ramps", f" over {ms} ms" if ms else "")}.get(kind)
+                swing = _driven(cmd)
             out.append(text[:1].upper() + text[1:])
         return out
 
@@ -328,11 +333,11 @@ class _Words:
         off_after_hold = short and _yes(row.get("Off_After_Hold"))
         listens = [c for c in cmds if c["CommandType"].strip() == "Listen"]
         parts, states, swing = [], [], None
-        held_back, follows = False, None
-        for cmd in cmds:
+        held_back, follows, asked = False, None, []
+        for i, cmd in enumerate(cmds):
             kind = cmd["CommandType"].strip()
             if held_back:           # behind an If that never holds: never sent
-                held_back = False
+                held_back, asked = False, []
                 if kind in ("Note", "CC") and _yes(cmd.get("Toggle_(CC/PB/Note)")):
                     follows = follows or self.followed(cmd)
                 continue
@@ -345,15 +350,19 @@ class _Words:
                 states.append(parts)
                 parts = []
                 continue
-            if kind in ("If", "Leave"):
+            if kind == "If":          # asked of the command right below
+                asked.append(self.condition(cmd))
                 continue
-            if kind in ("LFO", "Ramp"):     # moves the CC that follows
-                every = cmd.get("OnValue_(CC/PB)", "").strip()
-                ms = cmd.get("Duration_(Note/PB)", "").strip()
-                swing = ("swings", f" every {every}" if every else " in time") if kind == "LFO" else ("ramps", f" over {ms} ms" if ms else "")
+            if kind == "Leave":
                 continue
-            parts.append(self.clause(cmd, off_after_hold, swing))
-            swing = None
+            driven = _driven(cmd)
+            before_cc = i + 1 < len(cmds) and cmds[i + 1]["CommandType"].strip() == "CC"
+            if kind in ("LFO", "Ramp") or (driven and kind != "Seq" and before_cc):    # said with the CC below
+                swing = driven
+                continue
+            text = self.clause(cmd, off_after_hold, swing)
+            parts.append(text + (f"{',' if ',' in text else ''} if {' and '.join(asked)}" if asked else ""))
+            swing, asked = driven, []
         states.append(parts)
         states = [s for s in states if s]
         if not states:
@@ -376,6 +385,25 @@ class _Words:
             if _yes(row.get("Momentary_Hold")):
                 extras.append("Held, it stays on only while held.")
         return " ".join([out] + extras).strip()
+
+
+def _driven(cmd: dict):
+    """How the CC below an LFO, a Ramp, a Seq, a Tap Out or an Exp Add goes
+    out, as (verb, the rest) around its number; None for any other command."""
+    kind, mode = cmd.get("CommandType", "").strip(), cmd.get("KeyMode_(Key)", "").strip()
+    on = cmd.get("OnValue_(CC/PB)", "").strip()
+    ms = cmd.get("Duration_(Note/PB)", "").strip()
+    if kind == "LFO":
+        return "swings", f" every {on}" if on else " in time"
+    if kind == "Ramp":
+        return "ramps", f" over {ms} ms" if ms else ""
+    if kind == "Seq":
+        return "sends them on", ""
+    if kind == "Tap" and mode == "Out":
+        return "taps", " at the tempo"
+    if kind == "Exp" and mode == "Add":
+        return f"makes expression pedal {on or 1} also send", ""
+    return None
 
 
 def _never(cmd: dict) -> bool:
