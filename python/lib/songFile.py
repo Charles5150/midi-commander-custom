@@ -189,7 +189,7 @@ def save_song(sections: dict, bank) -> str:
                 if kind == "SysEx":
                     strings.add(_int(number or "0"))
                 elif kind == "PC":
-                    programs.add(_int(number))
+                    programs.add(_int(number or "0"))
     sysex = sections.get(SYSEX_SECTION)
     sysex_rows = []
     if sysex is not None:
@@ -350,7 +350,7 @@ def _named_banks(sections) -> set:
                 m = mode.upper().replace(" ", "")
                 if (kind in ("Macro", "Button") or (kind == "Bank" and (m in ("", "GOTO") or m.startswith("PAGE")))
                         or (kind == "If" and mode.upper() in ("BANK IS", "BANK IS NOT"))):
-                    named.add(_int(on))
+                    named.add(_int(on or ("0" if kind != "Button" else "")))
     for name, cols in ((COMBO_SECTION, ("Bank", "Run_Bank")), ("Setlist", (BANK,)), ("MidiMap_Settings", ("Run_Bank",))):
         df = sections.get(name)
         if df is not None:
@@ -373,6 +373,8 @@ def _renumber(df, strings, moves, s, t):
             for idx in df.index:
                 kind = _cell(df.at[idx, f"{p}_CommandType"])
                 on = _cell(df.at[idx, f"{p}_{ON}"]) if f"{p}_{ON}" in df.columns else ""
+                if kind == "Macro":
+                    on = on or "0"
                 if kind in ("Macro", "Button") and on and _bank(on) in moves:
                     df.at[idx, f"{p}_{ON}"] = moves[_bank(on)]
     # Moved banks are never s, so this leaves them be
@@ -389,42 +391,11 @@ def load_song(sections: dict, song: dict, bank):
     out = dict(sections)
     notes = []
 
-    # The lists the song runs in other banks: at the same place here when it
-    # is free or holds the same, or else, with the rest of that bank's, in a
-    # bank nothing here uses
-    units = {}
-    for name in LISTS:
-        for row in [r for _, r in song[name].iterrows()] if name in song else []:
-            b = _bank(row.get(BANK))
-            if b != s:
-                units.setdefault(b, []).append((name, _button(row.get(BUTTON)), row.to_dict()))
-    moves = {}
-    spare = None
-    carried = []
-    for b, rows in sorted(units.items(), key=lambda u: _int(u[0])):
-        heres = [_row(sections.get(name), b, btn) for name, btn, _ in rows]
-        fits = b != t and all(here is None or _empty(here, name) or _same(here, row, name)
-                              for (name, _, row), here in zip(rows, heres))
-        if not fits:
-            if spare is None:
-                spare = _unused_banks(sections, {t, s, *units})
-            if not spare:
-                name, btn, _ = rows[0]
-                raise ValueError(f"the song runs {_where(name, b, btn)}, which holds something else here, "
-                                 f"and no bank here is free to take it: free one, or load the song into "
-                                 f"another configuration")
-            moves[b] = spare.pop(0)
-            notes.append(f"what the song runs in bank {b} is in bank {moves[b]} here, which was empty")
-        for (name, btn, row), here in zip(rows, heres):
-            if b in moves or here is None or _empty(here, name):
-                carried.append((name, moves.get(b, b), btn, row))
-                if b not in moves:
-                    notes.append(f"{_where(name, b, btn)} was empty here and now holds what the song runs there")
-
     # Its SysEx strings: the same number where it is free or holds the same bytes
     table = _sysex_table(sections)
     used, only_there = _used_strings(sections, t)
     mapping = {}
+    renumbered = []
     if SYSEX_SECTION in song:
         wanted = {_int(_cell(r.get("Index"))): " ".join(_cell(r.get("Bytes")).upper().split())
                   for _, r in song[SYSEX_SECTION].iterrows()}
@@ -448,9 +419,56 @@ def load_song(sections: dict, song: dict, bank):
             table[j] = text
             if j != i:
                 mapping[i] = j
-                notes.append(f"its SysEx string {i} is string {j} here")
+                renumbered.append(f"its SysEx string {i} is string {j} here")
         rows = [{"Index": str(i), "Bytes": table[i]} for i in range(SYSEX_STRING_COUNT)]
         out[SYSEX_SECTION] = pd.DataFrame(rows, columns=["Index", "Bytes"]).astype(object).replace("", float("nan"))
+
+    # The lists the song runs in other banks: at the same place here when it
+    # is free or holds the same, or else, with the rest of that bank's, in a
+    # bank nothing here uses
+    units = {}
+    for name in LISTS:
+        for row in [r for _, r in song[name].iterrows()] if name in song else []:
+            b = _bank(row.get(BANK))
+            if b != s:
+                units.setdefault(b, []).append((name, _button(row.get(BUTTON)), row.to_dict()))
+    units = sorted(units.items(), key=lambda u: _int(u[0]))
+    found = {b: [_row(sections.get(name), b, btn) for name, btn, _ in rows] for b, rows in units}
+    moves = {}
+    spare = None
+
+    def goes_in(row):
+        return _renumber(pd.DataFrame([row]), mapping, moves, s, t).iloc[0].to_dict()
+
+    # What is here is the same only if it runs and sends the same as the song's
+    # does once in, so a list moved can move the ones that run it: until none does
+    settled = False
+    while not settled:
+        settled = True
+        for b, rows in units:
+            if b in moves or (b != t and all(here is None or _empty(here, name) or _same(here, goes_in(row), name)
+                                             for (name, _, row), here in zip(rows, found[b]))):
+                continue
+            settled = False
+            if spare is None:
+                spare = _unused_banks(sections, {t, s, *found})
+            if not spare:
+                name, btn, _ = rows[0]
+                raise ValueError(f"the song runs {_where(name, b, btn)}, which holds something else here, "
+                                 f"and no bank here is free to take it: free one, or load the song into "
+                                 f"another configuration")
+            moves[b] = spare.pop(0)
+    carried = []
+    for b, rows in units:
+        if b in moves:
+            notes.append(f"what the song runs in bank {b} is in bank {moves[b]} here, which was empty")
+        for (name, btn, row), here in zip(rows, found[b]):
+            if b in moves or here is None or _empty(here, name):
+                carried.append((name, moves.get(b, b), btn, row))
+                if b not in moves:
+                    notes.append(f"{_where(name, b, btn)} was empty here and now holds what the song runs there")
+
+    notes += renumbered
 
     # The bank itself, its own bank number made the new one
     for name in BANK_SECTIONS:
@@ -468,7 +486,7 @@ def load_song(sections: dict, song: dict, bank):
         out[name] = _replace(target, rows, t)
 
     for name, b, btn, row in carried:
-        row = _renumber(pd.DataFrame([row]), mapping, moves, s, t).iloc[0].to_dict()
+        row = goes_in(row)
         target = out.get(name)
         if target is None:
             target = pd.DataFrame(columns=list(row.keys()))

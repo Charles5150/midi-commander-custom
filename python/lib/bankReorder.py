@@ -90,7 +90,10 @@ def remap_commands(df, mapping):
             cmd_type = _cell(df.at[idx, f"{p}_CommandType"])
             key_mode = _cell(df.at[idx, mode_col]) if mode_col in df.columns else ""
             if _names_a_bank(cmd_type, key_mode):
-                df.at[idx, value_col] = _renumber(df.at[idx, value_col], mapping)
+                value = df.at[idx, value_col]
+                if not _cell(value) and cmd_type != "Button" and mapping.get(0, 0) != 0:
+                    value = "0"         # what an empty bank is, but in a Button, where it is the one showing
+                df.at[idx, value_col] = _renumber(value, mapping)
     return df
 
 

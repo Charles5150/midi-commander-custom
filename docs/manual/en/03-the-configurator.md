@@ -20,7 +20,7 @@ The shortcuts are given as on macOS; on Windows and Linux Ctrl takes the place o
 
 **File**
 
-- **Open a CSV File…** (Cmd+O) opens a configuration file. `python/demo-all-features.csv` is loaded at start, so every feature is there to look at straight away.
+- **Open a CSV File…** (Cmd+O) opens a configuration file; any other CSV is refused, and what is open stays. `python/demo-all-features.csv` is loaded at start, so every feature is there to look at straight away.
 - **Start from Your Rig…** makes a configuration for the devices on your board, up to four, each on its MIDI channel, from their templates, then lists what to set on each device; see [Your rig](11-devices.md#your-rig-several-devices-at-once).
 - **Start Empty** begins a configuration with nothing on its buttons and the settings at their usual values.
 - **Save** (Cmd+S) writes the current settings to the open file, and **Save As…** (Cmd+Shift+S) to a new one, which stays the open file from then on.

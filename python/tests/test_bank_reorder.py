@@ -154,6 +154,17 @@ class MoveBankTest(unittest.TestCase):
         self.assertEqual(out.at[idx, "B_OnValue_(CC/PB)"], "5")
         self.assertEqual(out.at[idx, "C_OnValue_(CC/PB)"], "5")
 
+    def test_an_empty_bank_is_bank_0_and_follows_it(self):
+        df = self.frames["buttons"].copy().astype(object)
+        idx = df.index[0]
+        for slot, kind, mode in (("A", "Macro", "Short"), ("B", "Bank", "GoTo"), ("C", "Button", ""), ("D", "Bank", "Up")):
+            df.at[idx, f"{slot}_CommandType"], df.at[idx, f"{slot}_KeyMode_(Key)"] = kind, mode
+            df.at[idx, f"{slot}_OnValue_(CC/PB)"] = float("nan")
+        out = br.remap_commands(df, br.move_map(0, 3)).loc[idx]
+        self.assertEqual([br._cell(out[f"{s}_OnValue_(CC/PB)"]) for s in "ABCD"], ["3", "3", "", ""])
+        # Bank 0 staying where it is, the cell stays empty
+        self.assertEqual(br._cell(br.remap_commands(df, br.move_map(5, 2)).at[idx, "A_OnValue_(CC/PB)"]), "")
+
     def test_moving_in_place_changes_nothing(self):
         same = br.move_bank(self.frames, 4, 4)
         self.assertEqual(pack_config(sections_of(self.sections, same)), self.packed)
