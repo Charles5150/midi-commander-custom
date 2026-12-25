@@ -60,6 +60,42 @@ class CommandTypeTest(unittest.TestCase):
             self.assertEqual(cbp.command_type(name.lower()), name)
             self.assertEqual(cbp.command_type(name.upper()), name)
 
+    def test_every_tool_reads_any_case(self):
+        # The demo with its types in lower case, as a file written by hand has them
+        with open(DEMO_CSV, encoding="utf-8") as f:
+            lines = f.read().splitlines()
+        types = {name: name.lower() for name in cbp.COMMAND_TYPES.values()}
+        header = []
+        for i, line in enumerate(lines):
+            cells = line.split(",")
+            if any(c.endswith("CommandType") for c in cells):
+                header = cells
+            elif line.startswith("*"):
+                header = []
+            else:
+                lines[i] = ",".join(types.get(c, c) if n < len(header) and header[n].endswith("CommandType") else c
+                                    for n, c in enumerate(cells))
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "lower.csv")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("\n".join(lines))
+            self.assertIn(",cc,", "\n".join(lines))
+            lower = read_config_csv(path)
+        for name, df in demo().items():
+            self.assertTrue(df.equals(lower[name]), name)
+
+    def test_an_old_bank_switch_test_in_lower_case(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "old.csv")
+            old = next(iter(cbp.IF_BANK_SWITCH_FIELDS))
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("* Button_Settings,,\nBank_Number,Button_Identifier,A_CommandType,A_Number_(PC/CC/Note),"
+                        f"A_KeyMode_(Key)\n0,1,if,,{old}\n0,2,Whatever,,\n")
+            df = read_config_csv(path)["Button_Settings"]
+        self.assertEqual(df["A_CommandType"].tolist(), ["If", "Whatever"])     # packing says what is wrong
+        self.assertEqual([df.at[0, "A_KeyMode_(Key)"], df.at[0, "A_Number_(PC/CC/Note)"]],
+                         list(cbp.IF_BANK_SWITCH_FIELDS[old]))
+
     def test_empty_and_none_are_no_command(self):
         for text in ("", None, float("nan"), "None", "none"):
             self.assertEqual(cbp.command_type(text), "")

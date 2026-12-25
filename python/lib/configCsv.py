@@ -12,7 +12,7 @@ import re
 
 import pandas as pd
 
-from lib.cmdBinaryPacker import IF_BANK_SWITCH_FIELDS
+from lib.cmdBinaryPacker import COMMAND_TYPES, IF_BANK_SWITCH_FIELDS
 from lib.configSchema import GLOBAL_GROUPS
 
 PAD = "," * 50
@@ -92,6 +92,11 @@ def read_config_csv(path: str) -> dict:
         if name == "Expression_Settings" and "Display" in df:
             legacy = df["Display"].str.strip().str.casefold().eq("details")
             df.loc[legacy, "Display"] = "Bar+Label"
+        # A type written by hand in any case, "cc", is CC to every tool, and not
+        # only to the one that packs it. One there is not stays, to be reported
+        for command in (col for col in df.columns if col.endswith("CommandType")):
+            as_named = df[command].str.strip().str.lower().map(COMMAND_TYPES)
+            df[command] = df[command].where(as_named.isna(), as_named)
         # Older CSVs put the bank switch and its state together in KeyMode.
         for mode in (col for col in df.columns if col.endswith("KeyMode_(Key)")):
             prefix = mode[:-len("KeyMode_(Key)")]
