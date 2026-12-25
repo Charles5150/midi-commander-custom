@@ -594,7 +594,7 @@ So one button counts with `Add 1` and a top of 3, and another sends `PC` 10, 11,
 
 **The bank as a value.** With `Bank` in `Number` (**Value** in the configurator), a `Use` puts in the number of the bank the command is in, 0 to 31, instead of a stored value; with `Setlist`, the song's place in the setlist, counted from 1. So one list, `Value Bank, Use` above a `PC`, loads program 5 in bank 5 and program 6 in bank 6, and [copies as it is to every bank](04-banks.md#the-same-list-in-many-banks). `OnValue` moves it: 10 sends program 15 in bank 5, and −1 with `Setlist` sends program 0 for the first song.
 
-- `Setlist` is the place in the setlist being followed: 0 when the pedal does not follow one, or when the bank is not in it. A bank that is in it twice counts at its first place.
+- `Setlist` is the place in the setlist being followed: 0 when the pedal does not follow one, or when the bank is not in it. A bank that is in it twice counts at the place the pedal is at (before firmware 1.68, at its first).
 - In a list of a [page](04-banks.md#second-page), `Bank` is the page's own number and `Setlist` the place of the bank it was opened from.
 - A note held while the bank changes is let go on the number it was played with.
 - The sum stays within 0–127, and only a `Use` takes `Bank` and `Setlist`.
