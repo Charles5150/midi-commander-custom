@@ -138,7 +138,7 @@ Todo sobre los dos pedales de expresión, pedal a pedal: extremos, curva de resp
 - Cómo recoge un CC que se quedó en otro valor, `Jump`, `CatchUp` o `Scaled`; mira [Recoger un CC sin saltos](08-expression.md#recoger-un-cc-sin-saltos).
 - Su valor en la pantalla mientras se mueve, `Off`, `Number`, `Bar` o `Bar+Label`; mira [Su valor en la pantalla](08-expression.md#su-valor-en-la-pantalla).
 
-**Connect live view** enseña la posición del pedal y el CC que se está enviando, leídos de la pedalera en tiempo real.
+**Connect live view** enseña la posición del pedal y el CC que se está enviando, leídos de la pedalera en tiempo real. Si la pedalera se desenchufa o deja de contestar, la vista en vivo se desconecta a los dos segundos, más o menos, y lo dice.
 
 Para calibrar un pedal:
 
