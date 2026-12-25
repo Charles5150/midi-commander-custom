@@ -13,7 +13,7 @@ import lib.flashLayout as layout  # noqa: E402
 import lib.cmdBinaryPacker as cbp  # noqa: E402
 import lib.configPacker as packer  # noqa: E402
 import lib.webBridge as bridge  # noqa: E402
-from lib.configCsv import read_config_csv  # noqa: E402
+from lib.configCsv import read_config_csv, write_sections  # noqa: E402
 
 DEMO_CSV = os.path.join(os.path.dirname(HERE), "demo-all-features.csv")
 
@@ -225,6 +225,23 @@ class ValueTest(unittest.TestCase):
                 packer.pack_flash_image(sections)
                 packer.pack_config(sections)
             self.assertIn(f"{column}", str(e.exception))
+
+    def test_true_and_false_are_read_as_the_y_and_n_the_editors_show(self):
+        # as a spreadsheet writes them: they packed as yes, with the boxes clear
+        sections = demo()
+        buttons, lines = sections["Button_Settings"].astype(object), sections["Global_Settings"]
+        buttons.loc[0, ["Global", "Instant_Press", "A_Off", "A_Toggle_(CC/PB/Note)", "Label"]] = ["TRUE", "false", "True", "1", "TRUE"]
+        sections = {**sections, "Button_Settings": buttons}
+        set_global({**sections, "Global_Settings": lines}, Gig_View="TRUE", ConfigName="TRUE", Bank_Jump_Step="1")
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "c.csv")
+            write_sections(path, sections, "test")
+            back = read_config_csv(path)
+        row = back["Button_Settings"].iloc[0]
+        self.assertEqual([row[c] for c in ("Global", "Instant_Press", "A_Off", "A_Toggle_(CC/PB/Note)", "Label")],
+                         ["Y", "N", "Y", "Y", "TRUE"])
+        values = back["Global_Settings"].set_index("Label")["Value"]
+        self.assertEqual([values[k] for k in ("Gig_View", "ConfigName", "Bank_Jump_Step")], ["Y", "TRUE", "1"])
 
     def test_a_key_written_wrong(self):
         for kind, good in (("Key", {"a": 4, "Enter": 40, "40": 40, "": 0}),

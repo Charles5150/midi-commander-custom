@@ -355,10 +355,10 @@ def pack_combos(df) -> bytes:
         except ValueError:
             bank = -1
         if not 0 <= bank < NUM_BANKS:
-            raise ValueError(f"Combination {switches}: Run_Bank must be a bank 0-31, not {row.get('Run_Bank')!r}")
+            raise ValueError(f"Combination {switches}: Run_Bank must be a bank 0-31, not {_cell(row.get('Run_Bank'))!r}")
         button = _cell(row.get("Run_Button")).upper()
         if button not in BUTTON_IDS:
-            raise ValueError(f"Combination {switches}: Run_Button must be one of {', '.join(BUTTON_IDS)}, not {row.get('Run_Button')!r}")
+            raise ValueError(f"Combination {switches}: Run_Button must be one of {', '.join(BUTTON_IDS)}, not {_cell(row.get('Run_Button'))!r}")
         list_text = _cell(row.get("Run_List")) or cbp.MACRO_LISTS[0]
         lists = {m.upper(): i for i, m in enumerate(cbp.MACRO_LISTS)}
         if list_text.upper() not in lists:
@@ -437,7 +437,7 @@ def pack_midi_map(df) -> bytes:
                     raise ValueError(f"Run_Bank must be a bank 0-{NUM_BANKS - 1}")
                 button = _cell(row.get("Run_Button")).upper()
                 if button not in BUTTON_IDS:
-                    raise ValueError(f"Run_Button must be one of {', '.join(BUTTON_IDS)}, not {row.get('Run_Button')!r}")
+                    raise ValueError(f"Run_Button must be one of {', '.join(BUTTON_IDS)}, not {_cell(row.get('Run_Button'))!r}")
                 lists = {m.upper(): i for i, m in enumerate(cbp.MACRO_LISTS)}
                 list_text = (_cell(row.get("Run_List")) or cbp.MACRO_LISTS[0]).upper()
                 if list_text not in lists:
@@ -453,7 +453,7 @@ def pack_midi_map(df) -> bytes:
                 out_min = _map_number(lo_text or hi_text, "Out_Min", 0xFF)
                 out_max = _map_number(hi_text or lo_text, "Out_Max", 0xFF)
                 entry += [out_channel, out_number, out_min, out_max]
-            keep = 1 if _cell(row.get("Keep")).upper().startswith("Y") else 0
+            keep = 1 if cbp.yes_no(_cell(row.get("Keep")), "Keep") else 0
             entry += [keep, 0xFF]
         out[(n - 1) * MIDI_MAP_STRIDE : n * MIDI_MAP_STRIDE] = bytes(entry)
     return bytes(out)

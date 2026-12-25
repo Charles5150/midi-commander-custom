@@ -4888,7 +4888,12 @@ class MidiCommanderGUI(ctk.CTk):
                 message.pack(side="left")
             w["Keep"].pack(side="left", padx=(12, 0))
 
-        w["Out_Type"].configure(command=show)
+        def picked(kind):
+            if kind == "Run" and not w["Run_Bank"].value():
+                w["Run_Bank"].insert(0, "0")    # a Run needs a bank, and an entry that was not one has none
+            show(kind)
+
+        w["Out_Type"].configure(command=picked)
         show(out_type)
         self.midi_map_widgets.append(w)
 
