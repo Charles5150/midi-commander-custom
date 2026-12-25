@@ -1364,7 +1364,7 @@ test("a note with a Duration ends on time with the editor open (before 1.68, onc
     "b = d['Button_Settings']",
     "at = (b.Bank_Number.astype(str) == '0') & (b.Button_Identifier.astype(str) == 'A')",
     "b.loc[at, [c for c in b.columns if c[1:2] == '_']] = float('nan')",
-    "b.loc[at, ['A_CommandType', 'A_Channel_(PC/CC/Note/PB)', 'A_Number_(PC/CC/Note)', 'A_Velocity_(Note)', 'A_Duration_(Note/PB)']] = ['Note', '1', '60', '100', '1000']",
+    "b.loc[at, ['A_CommandType', 'A_Channel_(PC/CC/Note/PB)', 'A_Number_(PC/CC/Note)', 'A_Velocity_(Note)', 'A_Duration_(Note/PB)']] = ['Note', '1', '60', '100', '100']",
   ].join("\n")));
   const sim = simWithDemo(flash);
   sim.run(10000);
