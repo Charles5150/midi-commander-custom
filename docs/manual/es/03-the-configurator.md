@@ -100,7 +100,7 @@ Todo lo que es del banco se va con él: su nombre, sus botones con sus tres list
 - los comandos `If` que miran `Bank is` o `Bank is not`;
 - los comandos `Macro`, que nombran el banco de la lista que ejecutan, y los `Button` que nombran un banco;
 - los mismos comandos en la [lista de encendido](04-banks.md#al-encender);
-- el [setlist](04-banks.md#setlist), el [banco de los botones globales](05-buttons.md#botones-globales) y las [combinaciones](05-buttons.md#dos-pulsadores-a-la-vez).
+- el [setlist](04-banks.md#setlist), el [banco de los botones globales](05-buttons.md#botones-globales), los [bancos sin reloj](07-tempo.md#adónde-va-el-reloj) y las [combinaciones](05-buttons.md#dos-pulsadores-a-la-vez).
 
 Un host que cambia de banco por número, con **Change bank from MIDI** (`Bank_Change_Mode`) en la pestaña Global, está fuera de la configuración: si nombra un banco que has movido, cámbialo también allí.
 

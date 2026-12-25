@@ -624,7 +624,12 @@ class GuiTest(unittest.TestCase):
                               ("A_OnValue_(CC/PB)", "12"), ("A_KeyMode_(Key)", "Short")):
             app.df_power_on.at[0, column] = value
         app._fill_power_on()
+        off = app.df_global.index[app.df_global["Label"] == "Clock_Off_Banks"][0]
+        app.global_widgets[off].delete(0, "end")
+        app.global_widgets[off].insert(0, "12")
         app.move_bank(12, 3)
+        self.assertEqual(str(app.df_global.at[off, "Value"]), "3")
+        self.assertEqual(app.global_widgets[off].get(), "3")
         self.assertEqual(str(app.df_power_on.at[0, "A_OnValue_(CC/PB)"]), "3")
         # Its editors show it too, and do not write the old bank back
         app._collect()
