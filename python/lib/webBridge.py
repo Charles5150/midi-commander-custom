@@ -14,6 +14,7 @@ from math import ceil
 import pandas as pd
 
 import lib.binaryUnpacker as unpacker
+import lib.bankSelect as bank_select
 import lib.bulkEdit as bulk
 from lib.blankConfig import blank_sections
 from lib.configCsv import SECTION_ARGS, read_config_csv, write_config_csv
@@ -193,6 +194,17 @@ def firmware_needs(text: str, version: str) -> str:
     """What a pedal on this firmware is too old for in sections JSON, as a
     JSON list of lines (lib/firmwareNeeds.py); [] when it knows it all."""
     return json.dumps(warning(config_sections(_from_json(text)), version))
+
+
+def bank_note(cmd: str) -> str:
+    """What to say beside a command, as JSON fields, whose bank is cut (lib/bankSelect.py); ""."""
+    return bank_select.note(json.loads(cmd))
+
+
+def bank_warning(text: str) -> str:
+    """The Program Changes of sections JSON whose bank is cut, as a JSON list
+    of lines; [] when there are none."""
+    return json.dumps(bank_select.warning(_from_json(text)))
 
 
 def on_pedal(text: str) -> str:
