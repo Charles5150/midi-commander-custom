@@ -2048,6 +2048,10 @@ test("takeover: a CC a button left past the pedal's range is caught at the end o
       assert.ok(Math.abs(cc1(below.seen).at(-1) - 60) <= 1, `${output} ${ends}: 0, with the foot already at 20, at once`);
     }
   }
+  // The foot settling a step short of the end, as the configurators' virtual pedal does
+  const short = await open("CC", ["20", "100"], 127, 2000);
+  move(short.sim, 3965);
+  assert.equal(cc1(short.seen).at(-1), 99, "at 99 it is there");
 });
 
 // Text in the 7x10 font with its top left corner at x, y

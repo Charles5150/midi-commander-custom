@@ -892,9 +892,9 @@ static bool takeover(exp_pedal_t *p, uint32_t i, send_kind_t kind, uint8_t cc,
   int32_t v = p->pickup_value, from = p->pickup_from, o = out;
 
   if (mode == EXP_TAKEOVER_CATCH) {
-      // Within a step of 7 bits is there: v is known no finer, and the foot
-      // may settle a little short of an end
-      int32_t near = seven ? 0 : 127;
+      // Within a step of 7 bits is there: v is known no finer with 14, and the
+      // foot may settle a little short of an end
+      int32_t near = seven ? 1 : 127;
       if ((o - v <= near && v - o <= near) || from == v || (o > v) != (from > v)) {
           p->pickup = false;
           return true;
