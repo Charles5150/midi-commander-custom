@@ -164,7 +164,7 @@ Song banks are nearly alike, and a common change, a new pedal in the loop or a d
 - CC 64 on channel 3 to CC 65: type CC, channel 3, number 64, new number 65.
 - The amp moved from channel 2 to channel 5: any type, channel 2, new channel 5.
 
-A command with no channel written is on channel 1. Only commands that go out on a channel are looked at (PC, CC, Note, PB, Pressure, CCInc and PCInc); Bank, Macro, SysEx and the rest are left as they are. It says how many commands it changed, or that none matches.
+A command with no channel written is on channel 1. Only commands that go out on a channel are looked at (PC, CC, Note, PB, Pressure, CCInc and PCInc), and those that name one: an `If` on the program last sent on it counts as a PC, an `Exp` that points a pedal at a CC on a channel of its own as a CC, and a `Chan` list changes its channel when the command below it is one looked for; Bank, Macro, SysEx and the rest are left as they are. It says how many commands it changed, or that none matches.
 
 ## Bank preview
 

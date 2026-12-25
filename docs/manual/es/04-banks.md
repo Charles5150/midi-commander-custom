@@ -164,7 +164,7 @@ Los bancos de las canciones se parecen mucho, y un cambio corriente, un pedal nu
 - CC 64 en el canal 3 a CC 65: tipo CC, canal 3, número 64, número nuevo 65.
 - El ampli pasa del canal 2 al 5: cualquier tipo, canal 2, canal nuevo 5.
 
-Un comando sin canal escrito está en el canal 1. Solo se miran los comandos que salen por un canal (PC, CC, Note, PB, Pressure, CCInc y PCInc); Bank, Macro, SysEx y los demás se quedan como están. Dice cuántos comandos ha cambiado, o que no coincide ninguno.
+Un comando sin canal escrito está en el canal 1. Solo se miran los comandos que salen por un canal (PC, CC, Note, PB, Pressure, CCInc y PCInc) y los que nombran uno: un `If` sobre el último programa enviado por él cuenta como un PC, un `Exp` que lleva un pedal a un CC en un canal propio cuenta como un CC, y una lista de `Chan` cambia su canal cuando el comando de debajo es de los buscados; Bank, Macro, SysEx y los demás se quedan como están. Dice cuántos comandos ha cambiado, o que no coincide ninguno.
 
 ## Vista previa de banco
 
