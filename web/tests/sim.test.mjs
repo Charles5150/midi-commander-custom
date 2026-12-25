@@ -2009,6 +2009,47 @@ test("takeover: back on a CC it left at another value, the pedal catches up with
   assert.ok(Math.abs(cc11(scaled.seen).at(-1) - 64) <= 1, "the foot's own from there");
 });
 
+test("takeover: a CC a button left past the pedal's range is caught at the end of it (before 1.68, never)", async () => {
+  // Pedal 1 is CC 1 from 20 to 100 in FX, or from 100 to 20; REC, in LOOP, leaves CC 1 at 127 or 0
+  const cc1 = (seen) => seen.splice(0).filter((m) => m.startsWith("USB b0 01 ")).map((m) => parseInt(m.slice(-2), 16));
+  const move = (sim, value) => { sim.pedal(0, value); sim.run(400); };
+  const open = async (output, ends, value, foot) => {
+    const sim = simWithDemo(await flashWith(packDemo([
+      "e = d['Expression_Settings']",
+      "e.loc[e.Pedal == '1', ['Min_ADC', 'Max_ADC', 'Toe_Button', 'Auto_Button', 'Takeover', 'Output']] = ['0', '4000', '', '', 'CatchUp', '" + output + "']",
+      "b = d['BankExpression_Settings']",
+      "b.loc[b.Bank_Number == '2', ['Exp1_Min', 'Exp1_Max']] = " + JSON.stringify(ends),
+    ].join("\n"))));
+    const seen = watch(sim);
+    move(sim, foot);
+    sim.usbIn([0xb0, 32, 1]);
+    sim.run(300);
+    tap(sim, 0);
+    if (value === 0) tap(sim, 0);
+    assert.equal(cc1(seen).at(-1), value, "REC sends CC 1");
+    sim.usbIn([0xb0, 32, 2]);
+    sim.run(300);
+    cc1(seen);
+    return { sim, seen };
+  };
+  for (const output of ["CC", "CC14"]) {
+    for (const [ends, heel, toe] of [[["20", "100"], 0, 4095], [["100", "20"], 4095, 0]]) {
+      // `heel` and `toe` are where the foot is for 20 and for 100
+      const above = await open(output, ends, 127, 2000);
+      move(above.sim, heel);
+      assert.deepEqual(cc1(above.seen), [], `${output} ${ends}: 127, nothing going away from it`);
+      move(above.sim, toe);
+      assert.ok(cc1(above.seen).at(-1) >= 99, `${output} ${ends}: at 100, the nearest there is, it takes over`);
+      move(above.sim, 2000);
+      assert.ok(Math.abs(cc1(above.seen).at(-1) - 60) <= 1, "and follows the foot");
+
+      const below = await open(output, ends, 0, heel);
+      move(below.sim, 2000);
+      assert.ok(Math.abs(cc1(below.seen).at(-1) - 60) <= 1, `${output} ${ends}: 0, with the foot already at 20, at once`);
+    }
+  }
+});
+
 // Text in the 7x10 font with its top left corner at x, y
 function bigTextAt(sim, x, y, text) {
   for (let i = 0; i < text.length; i++) {

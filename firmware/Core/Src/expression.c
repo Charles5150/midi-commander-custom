@@ -858,7 +858,9 @@ static void zones(exp_pedal_t *p, uint32_t i, uint8_t v)
  *
  *   Jump      the pedal sends where the foot is, from its next movement
  *   Catch-up  it sends nothing until the foot reaches the value, or crosses
- *             it, and follows the foot from there
+ *             it, and follows the foot from there. A value past the ends of the
+ *             pedal's own range counts as the end nearest to it: the foot
+ *             would never get there
  *   Scaled    it goes from the value to the end the foot heads for, the
  *             travel left shared out, and is the foot's own again at that end
  *
@@ -877,6 +879,11 @@ static bool takeover(exp_pedal_t *p, uint32_t i, send_kind_t kind, uint8_t cc,
   bool seven = (kind == SEND_CC7);
   if (!p->pickup) {
       uint8_t had = midiCmd_cc_sent(midiCmd_channel(channel), cc);
+      if (mode == EXP_TAKEOVER_CATCH && had != 0xFFU) {
+          uint8_t low = (lo < hi) ? lo : hi, high = (lo < hi) ? hi : lo;
+          if (had < low) had = low;
+          else if (had > high) had = high;
+      }
       if (had == 0xFFU || p->last_sent_midi == 0xFFU || had == p->last_sent_midi) return true;
       p->pickup = true;
       p->pickup_value = seven ? had : (uint16_t)had << 7;
@@ -885,7 +892,10 @@ static bool takeover(exp_pedal_t *p, uint32_t i, send_kind_t kind, uint8_t cc,
   int32_t v = p->pickup_value, from = p->pickup_from, o = out;
 
   if (mode == EXP_TAKEOVER_CATCH) {
-      if (o == v || from == v || (o > v) != (from > v)) {
+      // Within a step of 7 bits is there: v is known no finer, and the foot
+      // may settle a little short of an end
+      int32_t near = seven ? 0 : 127;
+      if ((o - v <= near && v - o <= near) || from == v || (o > v) != (from > v)) {
           p->pickup = false;
           return true;
       }
