@@ -18,6 +18,7 @@ import pandas as pd
 
 from lib.bankClipboard import _bank, _button, _replace, _snapshot
 from lib.bankReorder import copy_button, paste_button
+from lib.channelPorts import follow
 from lib.cmdBinaryPacker import IF_PROGRAM_NAMES, channel_list_text, parse_channel_list
 
 ENTER_SECTION = "BankEnter_Settings"
@@ -198,6 +199,7 @@ def _commands(df, kind, channel, number, new_channel, new_number):
     prefixes = [c[: -len(TYPE)] for c in df.columns if c.endswith("_" + TYPE)]
     count = 0
     for idx in df.index:
+        cc_changed = False
         for p, below in zip(prefixes, prefixes[1:] + [None]):
             cmd_type = _cell(df.at[idx, p + TYPE])
             ch_col, num_col = p + CHANNEL, p + NUMBER
@@ -218,6 +220,21 @@ def _commands(df, kind, channel, number, new_channel, new_number):
                 df.at[idx, ch_col] = str(new_channel)
             if new_number is not None:
                 df.at[idx, num_col] = str(new_number)
+            cc_changed = cc_changed or cmd_type in ("CC", "CCInc")
+            count += 1
+        if cc_changed and number is not None and new_number is not None:
+            count += _listens(df, idx, prefixes, number, new_number)
+    return count
+
+
+def _listens(df, idx, prefixes, number, new_number):
+    """The Listens of a list whose CC `number` was changed, moved with it: they
+    wait for the device to report that CC, on the list's own channel."""
+    count = 0
+    for p in prefixes:
+        if (_cell(df.at[idx, p + TYPE]) == "Listen" and p + NUMBER in df.columns
+                and (_int(df.at[idx, p + NUMBER]) or 0) == number):
+            df.at[idx, p + NUMBER] = str(new_number)
             count += 1
     return count
 
@@ -275,7 +292,8 @@ def replace_commands(sections, kind="Any", channel=None, number=None, new_channe
 
     With them go the commands that name such a channel: an If on the program
     last sent on it, an Exp that points a pedal at a CC on it and a Chan that
-    sends the command below on it.
+    sends the command below on it. A Listen on a CC whose number changes in its
+    own list changes with it.
 
     Looked through: the command lists of every bank and button press, the
     commands on entering a bank, the global buttons, the power on list and the
@@ -303,3 +321,11 @@ def replace_commands(sections, kind="Any", channel=None, number=None, new_channe
             out[name] = df
             count += n
     return out, count
+
+
+def replace_everywhere(sections, kind="Any", channel=None, number=None, new_channel=None, new_number=None):
+    """(sections, changed, what to say of the outputs): replace_commands, and
+    the output of a channel that moved whole (Channel_Ports) moved with it."""
+    out, count = replace_commands(sections, kind, channel, number, new_channel, new_number)
+    out, said = follow(sections, out, new_channel)
+    return out, count, said

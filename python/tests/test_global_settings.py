@@ -1075,6 +1075,14 @@ class MidiMapTest(unittest.TestCase):
         self.assertEqual(m["In_Type"].tolist(), ["PC", "PC", "CC", "Note", "PitchBend"])
         self.assertEqual(m["Out_Type"].tolist(), ["CC", "CC", "CC", "Run", "CC"])
 
+    def test_versions_as_the_builds_say_them(self):
+        from lib.midiDevice import version_at_least as at_least
+
+        for version in ("0.90", "1.0", "1.45-cfw.1", "1.45.4", "v0.90", " 1.67\n", "1"):
+            self.assertTrue(at_least(version, 0, 90), version)
+        for version in ("0.89", "0.9", "0.89-cfw.1", "", None, "unknown", "cfw 1.45"):
+            self.assertFalse(at_least(version, 0, 90), version)
+
     def test_write_and_read_back(self):
         from unittest import mock
 
@@ -1087,6 +1095,12 @@ class MidiMapTest(unittest.TestCase):
             slot_io.write_image(pedal, config, image)
             data, back = slot_io.read_image(pedal, "0.90")
             self.assertEqual(back, image)
+            # Someone else's build, 1.45 with a suffix, has it all too
+            logged = []
+            pedal = FakePedal(version="1.45-cfw.1")
+            slot_io.write_image(pedal, config, image, log=logged.append)
+            self.assertFalse(any("WARNING" in line for line in logged), logged)
+            self.assertEqual(slot_io.read_image(pedal, "1.45-cfw.1")[1], image)
             # Older firmware: everything else is written, the map is not
             logged = []
             pedal = FakePedal(version="0.89")

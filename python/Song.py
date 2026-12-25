@@ -13,12 +13,12 @@ import argparse
 import os
 import sys
 
-from lib.configCsv import read_config_csv, write_sections
+from lib.configCsv import read_config_csv, read_whole_config, write_sections
 import lib.songFile as songs
 
 
 def save(args) -> int:
-    sections = read_config_csv(args.config)
+    sections = read_whole_config(args.config)
     text = songs.save_song(sections, args.bank)
     out = args.output or songs.file_name(sections, args.bank)
     with open(out, "w", encoding="utf-8", newline="") as f:
@@ -28,7 +28,7 @@ def save(args) -> int:
 
 
 def load(args) -> int:
-    sections = read_config_csv(args.config)
+    sections = read_whole_config(args.config)
     loaded, notes = songs.load_song(sections, read_config_csv(args.song), args.bank)
     write_sections(args.output, loaded, f"Bank {args.bank} loaded from {os.path.basename(args.song)}")
     print(f"Written {args.output}: {os.path.basename(args.song)} in bank {args.bank}.")

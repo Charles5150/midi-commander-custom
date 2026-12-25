@@ -131,6 +131,18 @@ class MoveBankTest(unittest.TestCase):
         # the MIDI map's pad runs the tuner in the global bank, wherever it goes
         self.assertEqual(list(moved["midi_map"]["Run_Bank"])[3], "0")
 
+    def test_the_banks_with_no_clock_follow(self):
+        def moved(text, src, dst):
+            glob = self.frames["global"].copy().astype(object)
+            glob.loc[glob["Label"] == "Clock_Off_Banks", "Value"] = text
+            out = br.move_bank({**self.frames, "global": glob}, src, dst)["global"].set_index("Label")
+            return out.loc["Clock_Off_Banks", "Value"]
+        self.assertEqual(moved("5", 5, 2), "2")
+        self.assertEqual(moved("3 5-7", 6, 0), "0 4 6-7")
+        self.assertEqual(moved("9", 5, 2), "9")
+        self.assertEqual(moved("", 5, 2), "")
+        self.assertEqual(moved("5 forty", 5, 2), "5 forty")     # not one to read: left for packing to refuse
+
     def test_if_bank_tests_follow_and_others_stay(self):
         df = self.frames["buttons"].copy().astype(object)
         idx = df.index[0]
@@ -141,6 +153,17 @@ class MoveBankTest(unittest.TestCase):
         self.assertEqual(out.at[idx, "A_OnValue_(CC/PB)"], "2")
         self.assertEqual(out.at[idx, "B_OnValue_(CC/PB)"], "5")
         self.assertEqual(out.at[idx, "C_OnValue_(CC/PB)"], "5")
+
+    def test_an_empty_bank_is_bank_0_and_follows_it(self):
+        df = self.frames["buttons"].copy().astype(object)
+        idx = df.index[0]
+        for slot, kind, mode in (("A", "Macro", "Short"), ("B", "Bank", "GoTo"), ("C", "Button", ""), ("D", "Bank", "Up")):
+            df.at[idx, f"{slot}_CommandType"], df.at[idx, f"{slot}_KeyMode_(Key)"] = kind, mode
+            df.at[idx, f"{slot}_OnValue_(CC/PB)"] = float("nan")
+        out = br.remap_commands(df, br.move_map(0, 3)).loc[idx]
+        self.assertEqual([br._cell(out[f"{s}_OnValue_(CC/PB)"]) for s in "ABCD"], ["3", "3", "", ""])
+        # Bank 0 staying where it is, the cell stays empty
+        self.assertEqual(br._cell(br.remap_commands(df, br.move_map(5, 2)).at[idx, "A_OnValue_(CC/PB)"]), "")
 
     def test_moving_in_place_changes_nothing(self):
         same = br.move_bank(self.frames, 4, 4)
