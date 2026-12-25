@@ -398,6 +398,56 @@ class GuiTest(unittest.TestCase):
         app.slot_selector.set("Active")
         app.load_csv(CSVS[0])               # back as it was, for the other tests
 
+    def test_what_the_pedal_holds_is_forgotten_once_erased(self):
+        from types import SimpleNamespace
+        from unittest import mock
+        import gui_configurator as g
+        app = self.app
+        erased = "Erasing Flash Settings\nErase Complete\n"
+
+        def tool(code, said):
+            return mock.patch.object(app, "_run_tool", return_value=SimpleNamespace(
+                returncode=code, stdout=said, stderr=""))
+
+        def flash(code, said):
+            app.load_csv(CSVS[0])
+            app._pedal_holds("Active")
+            with tool(code, said), mock.patch.object(app, "_changes_on_pedal", return_value=""), \
+                    mock.patch.object(g.messagebox, "askyesno", return_value=True), \
+                    mock.patch.object(g, "HERE", self.folder), \
+                    mock.patch.object(g.messagebox, "showerror") as error:
+                app.flash_device()
+            error.assert_called_once()
+
+        def restore(code, said):
+            app._pedal_holds("Active")
+            with tool(code, said), mock.patch.object(g.messagebox, "askyesno", return_value=True), \
+                    mock.patch.object(g.filedialog, "askdirectory", return_value=self.folder), \
+                    mock.patch.object(g.messagebox, "showerror"), \
+                    mock.patch.object(g.messagebox, "showwarning") as warning, \
+                    mock.patch.object(g.messagebox, "showinfo") as info:
+                app.restore_slots()
+            return warning, info
+
+        with tempfile.TemporaryDirectory() as self.folder:
+            open(os.path.join(self.folder, "slot1.csv"), "w").close()
+            flash(1, "No matching MIDI device found: none\n")
+            self.assertIsNotNone(app.on_pedal)          # nothing was touched
+            flash(3, erased + "Device stopped responding: none\n")
+            self.assertIsNone(app.on_pedal)
+            self.assertIsNone(app.not_on_pedal)
+
+            restore(1, "No matching MIDI device found: none\n")
+            self.assertIsNotNone(app.on_pedal)
+            _, info = restore(0, erased + "Restored 1 configuration(s)\n")
+            self.assertIsNone(app.on_pedal)
+            self.assertEqual(info.call_args.args[1], "Restored 1 configuration(s)")
+            # What an older firmware left out is said, and once
+            old = "  WARNING: double press needs firmware 0.26 or later; writing everything else\n"
+            warning, info = restore(0, old + erased + old + erased + "Restored 2 configuration(s)\n")
+            info.assert_not_called()
+            self.assertEqual(warning.call_args.args[1].count("needs firmware 0.26"), 1)
+
     def test_a_pedal_in_zones(self):
         app = self.app
         app.load_csv(CSVS[0])

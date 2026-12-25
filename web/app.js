@@ -2480,6 +2480,7 @@ async function writeToPedal(preset) {
     if (notKept) warning = (warning ? warning + "; and " : "") + `what the slot held could not be kept (${notKept})`;
     toast(warning ? `Written to slot ${slot + 1}, but ${warning}` : `Written to slot ${slot + 1}; the pedal restarts`, warning ? "error" : undefined);
   } catch (e) {
+    if (erased) { state.onPedal = null; recount(); }
     toast(erased ? `Writing failed: ${e.message}. The slot is incomplete: write it again.` : `Writing failed: ${e.message}. Nothing was changed.`, "error");
   } finally {
     setBusy(null);
