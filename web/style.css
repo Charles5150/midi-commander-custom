@@ -558,7 +558,8 @@ footer a { color: inherit; }
   .editor { padding-left: 12px; padding-right: 12px; }
   .song-buttons { margin-left: 0; }
   .file { flex-basis: 100%; order: 3; }
-  .bank-list { flex-direction: row; overflow-x: auto; max-height: none; }
+  /* The room under the banks is for the scroll bar, which would lie over them and take their clicks */
+  .bank-list { flex-direction: row; overflow-x: auto; max-height: none; padding: 0 0 14px; }
   .pedal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .subtabs { margin-left: 0; }
   main { margin: 12px 8px 8px; padding: 14px; }
