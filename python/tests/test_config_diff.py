@@ -112,6 +112,13 @@ class DiffTest(unittest.TestCase):
             s["Button_Settings"].loc[i, "A_Number_(PC/CC/Note)"] = "99"
         self.assertEqual(changed(edit), [])
 
+    def test_a_name_moved_with_spaces(self):
+        old, new = demo(), demo()
+        for sections, name in ((old, "FX"), (new, " FX")):
+            naming = sections["Bank_Naming"] = sections["Bank_Naming"].astype(object)
+            naming.loc[naming.index[0], "Bank_Name_Large"] = name
+        self.assertEqual(diff(config_sections(old), config_sections(new)), ['Bank 0: name: FX -> " FX"'])
+
     def test_global_setting_by_its_name(self):
         def edit(s):
             g = s["Global_Settings"]

@@ -63,6 +63,8 @@ Así pillas la ranura equivocada o un archivo viejo antes de un concierto, y ves
 
 Escribe la configuración como una página para imprimir, `mi-config.html` junto al CSV salvo que `-o` diga otra: las etiquetas de cuatro caracteres dicen poco a la banda o al técnico. Un bloque por cada banco en uso, con sus pulsadores colocados como en la pedalera, 1–4 arriba y A–D abajo, cada uno con su etiqueta, su etiqueta de pulsación larga y lo que envían sus pulsaciones corta, larga y doble en palabras; un comando que entiende un equipo conocido va con el nombre que le da el equipo, como `HX Stomp: Snapshot 1`. Debajo de un banco, lo que envía al entrar y adónde apuntan sus pedales. Antes de los bancos, el setlist en su orden con el tempo de cada canción, sacado de un **Tap Set** en la lista de entrada de su banco, los pedales de expresión, la lista de encendido, los pulsadores de banco y las combinaciones. `--open` la abre en el navegador, cuyo **Imprimir** la pasa a papel o a PDF. El equipo de cada canal se deduce de los comandos, como hacen los configuradores; `--device CANAL=NOMBRE` indica uno que no encuentran, cualquier nombre de su menú **Device**, y puede repetirse. Antes se empaqueta tal como lo guarda la pedalera, y una configuración con un error no da página y termina con 2. Los dos configuradores hacen la misma página: **Print a Cheat Sheet…** en el [menú File](03-the-configurator.md#la-cabecera-y-la-barra-de-menús) y **Print a cheat sheet** [en el navegador](14-in-the-browser.md#guardar-y-escribir).
 
+Las notas de cada banco de la [vista Stage](14-in-the-browser.md) del navegador, tono, cejilla, avisos o letra, también se imprimen si se marca **Bank notes**, arriba en la página: bajo el nombre de cada banco, con sus saltos de línea, y también los bancos que solo tienen una nota. La casilla sale cuando la configuración tiene alguna nota, y empieza sin marcar, porque una letra larga añade páginas. `--notes` la marca desde el principio.
+
 Con un [`Global_Channel`](06-commands.md#un-canal-o-varios) puesto, todo aparece en ese canal, tal como sale. Un comando con un `Chan` encima muestra los canales y la salida que elige el `Chan`, como `CC Ch 1 2 3` o `(DIN only)`.
 
 ## Song: un banco como archivo
@@ -130,7 +132,7 @@ Rehace `python/lib/openmidi.json`, los equipos de **More devices** en los config
 - `slot1.csv` a `slot4.csv`, cada uno una configuración normal que se puede abrir en el configurador o cargar por separado;
 - `backup.txt`, con la fecha, el firmware y el nombre de cada ranura.
 
-Si no le das carpeta, crea una con la fecha y la hora como nombre.
+Si no le das carpeta, crea una con la fecha y la hora como nombre. En una carpeta que ya tiene una copia, los archivos de las ranuras guardadas se sustituyen, y el de una ranura que ahora está vacía cambia de nombre, `slot3-earlier.csv`, para que al restaurar no se escriba.
 
 **restore** vuelve a poner una carpeta de copia:
 
