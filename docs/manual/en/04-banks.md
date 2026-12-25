@@ -164,7 +164,9 @@ Song banks are nearly alike, and a common change, a new pedal in the loop or a d
 - CC 64 on channel 3 to CC 65: type CC, channel 3, number 64, new number 65.
 - The amp moved from channel 2 to channel 5: any type, channel 2, new channel 5.
 
-A command with no channel written is on channel 1. Only commands that go out on a channel are looked at (PC, CC, Note, PB, Pressure, CCInc and PCInc), and those that name one: an `If` on the program last sent on it counts as a PC, an `Exp` that points a pedal at a CC on a channel of its own as a CC, and a `Chan` list changes its channel when the command below it is one looked for; Bank, Macro, SysEx and the rest are left as they are. It says how many commands it changed, or that none matches.
+A command with no channel written is on channel 1. Only commands that go out on a channel are looked at (PC, CC, Note, PB, Pressure, CCInc and PCInc), and those that name one: an `If` on the program last sent on it counts as a PC, an `Exp` that points a pedal at a CC on a channel of its own as a CC, and a `Chan` list changes its channel when the command below it is one looked for. A `Listen` changes its number with a CC of its own list on that same number. Bank, Macro, SysEx and the rest are left as they are. It says how many commands it changed, or that none matches.
+
+A device's [output by channel](06-commands.md#a-whole-channel-to-one-output) goes with it: with the amp's channel 2 set to DIN alone, moving it to channel 5 sets channel 5 to DIN alone and channel 2 back to both. That is done when no command is left on the old channel and the new one had neither commands nor an output of its own. If not, the outputs are left as they are, since changing them would change another device's too, and the result says where each channel goes, to set them by hand.
 
 ## Bank preview
 

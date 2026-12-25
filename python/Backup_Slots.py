@@ -19,7 +19,7 @@ import os
 import re
 import sys
 
-from lib.configCsv import read_config_csv
+from lib.configCsv import read_whole_config
 from lib.midiDevice import (
     SYSEX_CMD_RESET,
     CONFIG_SLOTS,
@@ -45,6 +45,22 @@ def slot_files(folder: str) -> dict:
         if m and 1 <= int(m.group(1)) <= CONFIG_SLOTS:
             found[int(m.group(1)) - 1] = os.path.join(folder, name)
     return found
+
+
+def set_aside(folder: str, saved) -> list:
+    """Rename the slotN.csv an earlier backup left in `folder` for slots that
+    were not saved now, so a restore does not write them. [(old, new) names]"""
+    moved = []
+    for slot, path in slot_files(folder).items():
+        if slot in saved:
+            continue
+        n, new = 1, f"slot{slot + 1}-earlier.csv"
+        while os.path.exists(os.path.join(folder, new)):
+            n += 1
+            new = f"slot{slot + 1}-earlier-{n}.csv"
+        os.rename(path, os.path.join(folder, new))
+        moved.append((os.path.basename(path), new))
+    return moved
 
 
 def backup(args: argparse.Namespace) -> int:
@@ -87,6 +103,9 @@ def backup(args: argparse.Namespace) -> int:
         print(f"ERROR: {e}")
         return 1
 
+    for old, new in set_aside(folder, dict(saved)):
+        print(f"The folder had a {old} from an earlier backup, and that slot is empty now: renamed {new}")
+
     with open(os.path.join(folder, "backup.txt"), "w", encoding="utf-8") as f:
         f.write(f"Midi Commander backup, {datetime.datetime.now():%Y-%m-%d %H:%M}\n")
         f.write(f"Firmware {version}, running slot {active + 1}\n\n")
@@ -112,7 +131,7 @@ def restore(args: argparse.Namespace) -> int:
     packed = {}
     for slot, path in files.items():
         try:
-            sections = read_config_csv(path)
+            sections = read_whole_config(path)
             packed[slot] = pack_sections(sections)
         except Exception as e:  # noqa: BLE001
             print(f"ERROR: {path}: {e}")

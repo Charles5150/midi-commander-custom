@@ -22,7 +22,7 @@ import argparse
 import os
 import sys
 
-from lib.configCsv import read_config_csv
+from lib.configCsv import read_whole_config
 from lib.setlistImport import midi_text, read_songs, setlist_songs, song_midi
 
 
@@ -30,8 +30,11 @@ def main(args: argparse.Namespace) -> int:
     if not args.setlist and not args.csv:
         print("error: give a setlist, a configuration (--csv) or both", file=sys.stderr)
         return 2
+    if not 1 <= args.list <= 4:
+        print(f"error: the setlist must be 1-4, not {args.list}", file=sys.stderr)
+        return 2
     try:
-        sections = read_config_csv(args.csv) if args.csv else {}
+        sections = read_whole_config(args.csv) if args.csv else {}
         banks = None
         if args.setlist:
             with open(args.setlist, "rb") as f:
@@ -46,8 +49,12 @@ def main(args: argparse.Namespace) -> int:
         return 2
     text = midi_text(rows)
     if args.output:
-        with open(args.output, "w", encoding="utf-8") as f:
-            f.write(text)
+        try:
+            with open(args.output, "w", encoding="utf-8") as f:
+                f.write(text)
+        except OSError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 2
         print(f"{len(rows)} songs written to {args.output}")
     else:
         print(text, end="")
