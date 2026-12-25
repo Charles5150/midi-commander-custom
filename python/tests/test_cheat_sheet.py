@@ -91,10 +91,27 @@ class CheatSheetTest(unittest.TestCase):
         self.assertIn("CC Ch 1, ", cheat_sheet(sections))
         set_global(sections, "Global_Channel", "9")
         page = cheat_sheet(sections)
-        said = set(re.findall(r"\b[Cc]h (\d+)", page))
-        self.assertEqual(said, {"9"})
+        said = set(re.findall(r"\b[Cc]h (\d+(?: \d+)*)", page))
+        self.assertEqual(said, {"9", "1 2 3"})              # but for the one a Chan sends on three
         self.assertIn("CC 11, ch 9, 0 to 127", page)        # a pedal
         self.assertIn("pedal 2 CC 7 ch 9, 40 to max", page)  # and in a bank
+
+    def test_a_chan_is_said_with_the_command_it_reaches(self):
+        page = cheat_sheet(read_config_csv(DEMO))
+        self.assertIn("Program 10 VERSE, ch 1 (DIN only); CC Ch 1, CC# 70, On 127, Off 0 (USB only)", page)
+        self.assertNotIn("Chan ", page)
+        chan = {"CommandType": "Chan", "Channel_(PC/CC/Note/PB)": "2 3"}
+        cc = {"CommandType": "CC", "Channel_(PC/CC/Note/PB)": "1", "Number_(PC/CC/Note)": "20", "OnValue_(CC/PB)": "127"}
+        test = {"CommandType": "If", "KeyMode_(Key)": "Value =", "Number_(PC/CC/Note)": "1", "OnValue_(CC/PB)": "0"}
+        use = {"CommandType": "Value", "KeyMode_(Key)": "Use", "Number_(PC/CC/Note)": "1", "OffValue_(CC)": "Number"}
+        for between, says in ((None, "2 3"), (test, "2 3"), (use, "2 3"), ({**cc, "Off": "Y"}, "1")):
+            with self.subTest(between):
+                sections = blank_sections()
+                buttons = sections["Button_Settings"] = sections["Button_Settings"].astype(object)
+                for slot, cmd in zip("ABC", [c for c in (chan, between, cc) if c]):
+                    for field, value in cmd.items():
+                        buttons.loc[buttons.index[0], f"{slot}_{field}"] = value
+                self.assertIn(f"CC Ch {says}, CC# 20", cheat_sheet(sections))
 
     def test_a_box_of_switches_on_a_jack(self):
         sections = read_config_csv(DEMO)

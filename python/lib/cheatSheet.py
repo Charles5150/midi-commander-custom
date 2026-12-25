@@ -23,6 +23,8 @@ from lib.flashLayout import BUTTON_IDS, LABEL_SOURCES
 
 ROWS = (BUTTON_IDS[:4], BUTTON_IDS[4:])     # the pedal's top row, then the bottom one
 CHANNEL = "Channel_(PC/CC/Note/PB)"
+ON_A_CHANNEL = ("PC", "CC", "Note", "PB", "Pressure", "CCInc", "PCInc")
+SENDS = ON_A_CHANNEL + ("SysEx", "MMC", "Song", "Start", "Stop", "Panic")     # what a Chan's output is for
 PRESSES = (("Button_Settings", "Press"), ("LongPress_Settings", "Long"), ("DoublePress_Settings", "Double"))
 
 STYLE = """
@@ -77,12 +79,13 @@ class _Sheet:
         return everything if everything.isdigit() else own
 
     # --- commands in words -------------------------------------------------------
-    def words(self, cmd: dict) -> str:
+    def words(self, cmd: dict, chans: str = "") -> str:
         kind = cmd.get("CommandType", "")
-        channel = self.channel(cmd.get(CHANNEL, ""))
-        if cmd.get(CHANNEL) and kind != "Chan":     # a Chan names its channels on purpose
+        # A Chan above it beats its own channel and the global one
+        channel = chans or self.channel(cmd.get(CHANNEL, ""))
+        if cmd.get(CHANNEL):
             cmd = {**cmd, CHANNEL: channel}
-        named = devices.describe(self.devices, channel, kind, cmd.get("Number_(PC/CC/Note)"),
+        named = devices.describe({} if " " in channel else self.devices, channel, kind, cmd.get("Number_(PC/CC/Note)"),
                                  cmd.get("OnValue_(CC/PB)"), cmd.get("Toggle_(CC/PB/Note)"))
         number, on, mode = cmd.get("Number_(PC/CC/Note)", ""), cmd.get("OnValue_(CC/PB)", ""), cmd.get("KeyMode_(Key)", "")
         if kind == "PC":
@@ -113,19 +116,28 @@ class _Sheet:
 
     def commands(self, row: dict, split: str = "") -> list:
         """The words of a row's commands A-J; a Cycle or Leave in the list
-        starts a new part, as "then LABEL:" or "on leaving:"."""
-        out = []
+        starts a new part, as "then LABEL:" or "on leaving:". A Chan is said
+        with the command it reaches, the one right below it or past an If, a
+        Listen or a Value put to use."""
+        out, chans, output = [], "", ""
         for slot in SLOTS:
             cmd = {f: (row or {}).get(f"{slot}_{f}", "") for f in CMD_FIELDS}
             kind = cmd["CommandType"]
             if not kind or kind == NO_COMMAND or _yes(cmd["Off"]):   # turned off: not sent
+                chans = output = ""
+                continue
+            if kind == "Chan":
+                chans, output = cmd[CHANNEL], cmd["KeyMode_(Key)"]
                 continue
             if kind == "Cycle":
                 out.append(f"then {cmd['OnValue_(CC/PB)'] or (row or {}).get('Label', '')}:")
             elif kind == "Leave":
                 out.append("on leaving:")
             else:
-                out.append(self.words(cmd))
+                out.append(self.words(cmd, chans if kind in ON_A_CHANNEL else "")
+                           + (f" ({output} only)" if output in ("USB", "DIN") and kind in SENDS else ""))
+            if kind not in ("If", "Listen") and (kind, cmd["KeyMode_(Key)"]) != ("Value", "Use"):
+                chans = output = ""
         text = "; ".join(out).replace(":; ", ": ")
         return [text] if text else []
 
