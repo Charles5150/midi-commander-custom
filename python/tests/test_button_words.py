@@ -7,7 +7,9 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
+from lib.binaryUnpacker import unpack_command  # noqa: E402
 from lib.buttonWords import describe, describe_each  # noqa: E402
+from lib.cmdBinaryPacker import pack_row  # noqa: E402
 from lib.configCsv import read_config_csv  # noqa: E402
 from lib.configSchema import CMD_FIELDS, COMMAND_TYPES, SLOTS  # noqa: E402
 
@@ -46,10 +48,32 @@ class TestWords(unittest.TestCase):
         self.assertEqual(said("CC"), "Pressed, it sends 0 on CC 0 (channel 1).")
         self.assertEqual(said("Note"), "Pressed, it plays note C-1 (channel 1) while held.")
         self.assertEqual(said("CCInc"), "Pressed, it steps CC 0 (channel 1) up.")
-        self.assertEqual(said("Pressure"), "Pressed, it sends aftertouch 0 (channel 1).")
+        self.assertEqual(said("Pressure"), "Pressed, it sends aftertouch 127 (channel 1).")
+        mode = "KeyMode_(Key)"
+        self.assertEqual(said("Macro", **{mode: "Long"}), "Pressed, it runs the long list of button 1 in bank 0.")
+        self.assertEqual(said("Tap", **{mode: "Set"}), "Pressed, it sets the tempo to 120 BPM.")
+        self.assertEqual(said("Bank", **{mode: "Setlist"}), "Pressed, it picks setlist 1.")
         self.assertEqual(said("Seq"), "Pressed, it plays no steps yet.")
         self.assertEqual(said("Exp"), "Pressed, it needs a CC for expression pedal 1.")
         self.assertEqual(said("NRPN"), "Pressed, it needs a parameter number.")
+
+    def test_an_empty_field_is_said_as_the_pedal_takes_it(self):
+        # Packed and read back, the fields hold what the pedal takes for an empty one
+        for kind, mode in (("PC", ""), ("Pressure", ""), ("Macro", ""), ("Macro", "Double"), ("Tap", "Set"),
+                           ("Tap", "Scale"), ("Bank", "Setlist"), ("Bank", "Config"), ("Bank", "Up"), ("Bank", "GoTo")):
+            cmd = {"CommandType": kind, "KeyMode_(Key)": mode}
+            packed = pack_row({f"A_{f}": v for f, v in cmd.items()})
+            read = unpack_command(bytes(packed[:4]))
+            with self.subTest(kind, mode=mode):
+                self.assertEqual(describe(row(cmd)), describe(row(read)))
+
+    def test_what_is_picked_by_name(self):
+        mode, on = "KeyMode_(Key)", "OnValue_(CC/PB)"
+        self.assertEqual(describe(row({"CommandType": "Bank", mode: "Setlist", on: "Next"})),
+                         "Pressed, it picks the next setlist.")
+        self.assertEqual(describe(row({"CommandType": "Chan", mode: "Both"})),
+                         "Pressed, it sends what follows to both outputs.")
+        self.assertIn("DIN", describe(row({"CommandType": "Chan", mode: "DIN"})))
 
     def test_a_note_s_duration_is_in_steps_of_10_ms(self):
         note = {"CommandType": "Note", "Number_(PC/CC/Note)": "60", "Duration_(Note/PB)": "50"}

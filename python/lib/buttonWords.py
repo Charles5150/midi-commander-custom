@@ -72,6 +72,8 @@ class _Words:
         toggle = _yes(cmd.get("Toggle_(CC/PB/Note)"))
         if kind in ("PC", "CC", "CCInc", "Note"):
             number = number or "0"      # what an empty cell sends
+        if kind == "Macro":
+            number, on = number or "1", on or "0"
         named = dictionary.describe(self.devices, ch, kind, number, on, "Y" if toggle else "N")
 
         if kind == "PC":
@@ -110,7 +112,7 @@ class _Words:
         if kind == "PB":
             return f"bends the pitch to {on or '0'} (channel {ch})"
         if kind == "Pressure":
-            return f"sends aftertouch {on or '0'} (channel {ch})"
+            return f"sends aftertouch {on or '127'} (channel {ch})"
         if kind == "Bank":
             if mode in ("", "GoTo"):
                 return f"goes to {self.bank(on or '0')}"
@@ -123,7 +125,7 @@ class _Words:
                 "PageHold": f"shows {self.bank(on or '0')} as a page while held",
                 "NextConfig": "switches to the next configuration",
                 "Config": f"switches to configuration {on or '1'}",
-                "Setlist": f"picks setlist {on}" if on else "picks the next setlist",
+                "Setlist": f"picks setlist {on or 1}" if on.lower() != "next" else "picks the next setlist",
                 "Reveal": "shows the long press labels while held",
                 "Direct": "picks a bank with the next two presses",
                 "Lock": "locks the switches",
@@ -133,7 +135,7 @@ class _Words:
             return {
                 "": "taps the tempo", "Tap": "taps the tempo",
                 "Clock": "starts or stops the MIDI clock",
-                "Set": f"sets the tempo to {on} BPM",
+                "Set": f"sets the tempo to {on or 120} BPM",
                 "Up": "nudges the tempo up", "Down": "nudges the tempo down",
                 "Up Repeat": "nudges the tempo up while held", "Down Repeat": "nudges the tempo down while held",
                 "Record": "records a run of presses", "Playback": "plays the recorded run back",
@@ -141,7 +143,7 @@ class _Words:
                 "Out": "taps a device's tempo" + (f" every {number}" if number not in ("", "1/4") else ""),
                 "Save": "saves the tempo with the bank",
                 "Scale": {"200": "doubles the tempo", "50": "halves the tempo"}.get(
-                    on, f"sets the tempo to {on or 200}% of itself"),
+                    on or "200", f"sets the tempo to {on}% of itself"),
             }.get(mode, "taps the tempo")
         if kind == "Key":
             bits = _int(number) or 0
@@ -247,7 +249,7 @@ class _Words:
         if kind == "Scene":
             return "saves a scene" if mode.startswith("Save") else "recalls a scene"
         if kind == "Chan":
-            return f"sends what follows to the {mode or 'both'} output" if mode else "sends what follows to both outputs"
+            return "sends what follows to " + ("both outputs" if mode.lower() in ("", "both") else f"the {mode} output")
         if kind == "Value":
             if mode.lower() == "use":
                 plus = int(on) if on.lstrip("-").isdigit() else 0
