@@ -147,6 +147,68 @@ def test_an_empty_channel_is_channel_1(demo):
     assert row(out, "Button_Settings", 1, "1")["A_Channel_(PC/CC/Note/PB)"] == "4"
 
 
+CH, NUM, ON, MODE = "Channel_(PC/CC/Note/PB)", "Number_(PC/CC/Note)", "OnValue_(CC/PB)", "KeyMode_(Key)"
+
+
+def with_list(demo, *commands):
+    """The demo with bank 1 button 1's pressed list these commands, A first."""
+    sections = dict(demo)
+    df = sections["Button_Settings"].copy().astype(object)
+    idx = df[(df["Bank_Number"] == "1") & (df["Button_Identifier"] == "1")].index[0]
+    for slot, fields in zip("ABCDEFGHIJ", list(commands) + [{}] * 10):
+        for c in df.columns:
+            if c.startswith(slot + "_"):
+                df.at[idx, c] = fields.get(c[2:], float("nan"))
+    sections["Button_Settings"] = df
+    return sections
+
+
+def cells(sections, *names):
+    r = row(sections, "Button_Settings", 1, "1")
+    return [str(r[n[0] + "_" + n[1]]) for n in names]
+
+
+def test_what_names_the_channel_moves_with_it(demo):
+    sections = with_list(
+        demo,
+        {"CommandType": "If", MODE: "Program is", CH: "7", ON: "12"},
+        {"CommandType": "PC", CH: "7", NUM: "13"},
+        {"CommandType": "Chan", CH: "6-8"},
+        {"CommandType": "CC", CH: "1", NUM: "20", ON: "127"},
+        {"CommandType": "Exp", CH: "7", NUM: "11", ON: "1", MODE: "CC"},
+        {"CommandType": "Exp", CH: "7", NUM: "1/4", ON: "2", MODE: "Loop"},
+        {"CommandType": "If", MODE: "Value =", CH: "7", NUM: "1", ON: "12"})
+    out, n = replace_commands(sections, "Any", 7, None, new_channel=3)
+    assert n == 4
+    # Not the channel of a loop or of a test on a value, which use none
+    assert cells(out, *((s, CH) for s in "ABCDEFG")) == ["3", "3", "3 6 8", "1", "3", "7", "7"]
+    pack_sections(out)
+    assert replace_commands(out, "Any", 7, None, new_channel=3)[1] == 0
+
+
+def test_what_names_the_channel_is_of_a_type_too(demo):
+    sections = with_list(
+        demo,
+        {"CommandType": "If", MODE: "Program is not", ON: "12"},
+        {"CommandType": "PC", NUM: "12"},
+        {"CommandType": "Chan", CH: "7 8"},
+        {"CommandType": "CC", NUM: "20", ON: "127"},
+        {"CommandType": "Exp", CH: "7", NUM: "20", ON: "1"},
+        {"CommandType": "Exp", NUM: "20", ON: "1"},
+        {"CommandType": "Chan", CH: "7", MODE: "USB"})
+    out, n = replace_commands(sections, "PC", 7, None, new_channel=3)
+    assert n == 0
+    out, n = replace_commands(sections, "CC", 7, 21, new_channel=3)
+    assert n == 0
+    out, n = replace_commands(sections, "CC", 7, 20, new_channel=3)
+    assert n == 2 and cells(out, ("C", CH), ("E", CH), ("F", CH), ("G", CH)) == ["3 8", "3", "nan", "7"]
+    # The program an If looks for is that of the PC; an empty channel is 1
+    out, n = replace_commands(sections, "PC", None, 12, new_number=40)
+    assert cells(out, ("A", ON), ("B", NUM)) == ["40", "40"]
+    out, _ = replace_commands(sections, "PC", 1, 12, new_channel=5)
+    assert cells(out, ("A", CH), ("B", CH)) == ["5", "5"]
+
+
 @pytest.mark.parametrize("args, message", [
     (("Any", None, None, 3, None), "say what to look for"),
     (("CC", 1, 7, None, None), "say what to change"),
