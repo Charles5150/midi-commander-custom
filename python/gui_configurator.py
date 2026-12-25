@@ -615,11 +615,13 @@ def kind_of(cmd_type) -> str:
 
 
 def with_command_columns(df):
-    """`df` with every command column it lacks, as empty cells, added at once."""
+    """`df` with every command column it lacks, as empty cells, added at once.
+    As objects: a column of numbers would not take the text typed into it."""
     missing = [f"{slot}_{field}" for slot in SLOTS for field in CMD_FIELDS if f"{slot}_{field}" not in df.columns]
     if not missing:
         return df
-    return pd.concat([df, pd.DataFrame(float("nan"), index=df.index, columns=missing)], axis=1).copy()
+    empty = pd.DataFrame(float("nan"), index=df.index, columns=missing, dtype=object)
+    return pd.concat([df, empty], axis=1).copy()
 
 
 def tile_summary(row) -> str:
