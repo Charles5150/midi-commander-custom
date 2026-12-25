@@ -10,6 +10,7 @@ follows it too, so a configuration behaves the same after the move:
 - the If tests "Bank is" and "Bank is not";
 - Macro, which names the bank the called list lives in, and Button, the bank
   of the button it works (unless it works one of the bank showing);
+- the power on list, which can name banks in all of those;
 - the setlist, Global_Bank, and the combinations' bank and Run_Bank.
 
 A host changing banks by Bank_Change_CC names banks by number from outside the
@@ -100,7 +101,7 @@ def move_bank(frames: dict, src: int, dst: int) -> dict:
     """The configuration's frames with bank `src` moved to place `dst`.
 
     `frames` holds the GUI's DataFrames by name (buttons, long, double, enter,
-    banks, bank_exp, bank_switch, setlist, combos, midi_map, global); missing or None
+    banks, bank_exp, bank_switch, power_on, setlist, combos, midi_map, global); missing or None
     ones are passed through.
     """
     if src == dst:
@@ -111,7 +112,8 @@ def move_bank(frames: dict, src: int, dst: int) -> dict:
         out[name] = remap_commands(_move_rows(frames.get(name), mapping), mapping)
     for name in ("banks", "bank_exp"):
         out[name] = _move_rows(frames.get(name), mapping)
-    out["bank_switch"] = remap_commands(frames.get("bank_switch"), mapping)
+    for name in ("bank_switch", "power_on"):
+        out[name] = remap_commands(frames.get(name), mapping)
 
     setlist = frames.get("setlist")
     if setlist is not None:

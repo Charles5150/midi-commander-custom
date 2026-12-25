@@ -13,7 +13,7 @@ from roundtrip_support import DEMO_CSV  # noqa: E402
 import lib.binaryUnpacker as unpacker  # noqa: E402
 import lib.channelPorts as channelPorts  # noqa: E402
 from lib.configCsv import read_config_csv, write_sections  # noqa: E402
-from lib.configPacker import pack_config, pack_flash_image  # noqa: E402
+from lib.configPacker import empty_power_on_settings, pack_config, pack_flash_image  # noqa: E402
 
 
 def ports(*pairs):
@@ -115,8 +115,18 @@ class ConfigurationTest(unittest.TestCase):
         # The sections themselves are as they were
         self.assertEqual(sections["Button_Settings"].iloc[0]["A_CommandType"], "CC")
 
+    def test_the_power_on_list_too(self):
+        power = empty_power_on_settings().astype(object)
+        power.at[0, "A_CommandType"], power.at[0, "A_Channel_(PC/CC/Note/PB)"] = "PC", "3"
+        power.at[0, "A_Number_(PC/CC/Note)"] = "5"
+        sections = dict(self.sections, PowerOn_Settings=power, Channel_Ports=ports(("3", "USB")))
+        back = unpacker.unpack_power_on_settings(pack_flash_image(sections)).iloc[0]
+        self.assertEqual((back["A_CommandType"], back["A_KeyMode_(Key)"]), ("Chan", "USB"))
+        self.assertEqual((back["B_CommandType"], str(back["B_Number_(PC/CC/Note)"])), ("PC", "5"))
+
     def test_every_list_is_covered(self):
-        used = [name for name in channelPorts.LIST_SECTIONS if self._uses(self.sections[name], "1")]
+        used = [name for name in channelPorts.LIST_SECTIONS
+                if name in self.sections and self._uses(self.sections[name], "1")]
         sections = dict(self.sections, Channel_Ports=ports(("1", "USB")))
         placed = channelPorts.apply(sections)
         self.assertGreater(len(used), 1)

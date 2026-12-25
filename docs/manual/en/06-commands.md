@@ -400,7 +400,7 @@ Bits 2 and 3 of the `Chan` command's byte 1: 0x04 turns USB off, 0x08 the DIN ou
 
 #### A whole channel to one output
 
-In most rigs the output follows the device: channel 3 is the amp on the DIN cable, channel 10 the computer on USB. Rather than a `Chan` above every command, say it once: **Output by channel**, at the end of the configurators' Global tab, picks `Both`, `USB` or `DIN` for each of the sixteen channels. When the configuration is written to the pedal, the tools put a `Chan` with that output, and no channel, above every command on such a channel: `PC`, `CC`, `Note`, `PB`, `Pressure`, `CCInc` and `PCInc`, in every list, the buttons', the banks' and the bank switches'.
+In most rigs the output follows the device: channel 3 is the amp on the DIN cable, channel 10 the computer on USB. Rather than a `Chan` above every command, say it once: **Output by channel**, at the end of the configurators' Global tab, picks `Both`, `USB` or `DIN` for each of the sixteen channels. When the configuration is written to the pedal, the tools put a `Chan` with that output, and no channel, above every command on such a channel: `PC`, `CC`, `Note`, `PB`, `Pressure`, `CCInc` and `PCInc`, in every list, the buttons', the banks', the bank switches' and the [power on list](04-banks.md#at-power-on)'s.
 
 - A command with a `Chan` of its own keeps it, so one command can still go its own way: a `Chan` with `Both` sends it on both.
 - With [`Global_Channel`](#one-channel-or-several) set, every command goes out on that channel, so its output is what applies.

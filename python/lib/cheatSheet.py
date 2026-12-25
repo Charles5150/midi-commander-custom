@@ -239,7 +239,7 @@ class _Sheet:
         return "<h2>Expression pedals</h2><table>" + "".join(rows) + "</table>" if rows else ""
 
     def others(self) -> str:
-        rows = []
+        rows = [("At power on", text) for r in self.s.get("PowerOn_Settings", []) for text in self.commands(r)]
         mode = self.settings.get("Bank_Switch_Mode", "Bank")
         for r in self.s.get("BankSwitch_Settings", []):
             text = " ".join(self.commands(r))
@@ -256,7 +256,7 @@ class _Sheet:
                          + ("" if press == "Short" else f", its {press.lower()} press")))
         if not rows:
             return ""
-        return ("<h2>Bank switches and combinations</h2><table>"
+        return ("<h2>Power on, bank switches and combinations</h2><table>"
                 + "".join(f"<tr><td>{escape(a)}</td><td>{escape(b)}</td></tr>" for a, b in rows) + "</table>")
 
     def page(self) -> str:

@@ -485,6 +485,19 @@ class GuiTest(unittest.TestCase):
         self.assertNotIn("timermin", editor.widgets)
         app.load_csv(CSVS[0])               # back as it was, for the other tests
 
+    def test_the_power_on_list_follows_a_moved_bank(self):
+        app = self.app
+        app.load_csv(CSVS[0])
+        for column, value in (("A_CommandType", "Macro"), ("A_Number_(PC/CC/Note)", "1"),
+                              ("A_OnValue_(CC/PB)", "12"), ("A_KeyMode_(Key)", "Short")):
+            app.df_power_on.at[0, column] = value
+        app._fill_power_on()
+        app.move_bank(12, 3)
+        self.assertEqual(str(app.df_power_on.at[0, "A_OnValue_(CC/PB)"]), "3")
+        # Its editors show it too, and do not write the old bank back
+        app._collect()
+        self.assertEqual(str(app.df_power_on.at[0, "A_OnValue_(CC/PB)"]), "3")
+
     def test_a_power_on_list(self):
         app = self.app
         app.load_csv(CSVS[0])

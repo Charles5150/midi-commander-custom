@@ -2783,12 +2783,19 @@ class MidiCommanderGUI(ctk.CTk):
                      "this list. Not in safe mode. Needs firmware 1.47.  \u00b7  " + POWER_ON_SECTION,
                      font=FONT_SMALL, text_color=MUTED, anchor="w", wraplength=760,
                      justify="left").pack(anchor="w", padx=16, pady=(0, 6))
-        table = ctk.CTkFrame(card, fg_color="transparent")
-        table.pack(fill="x", padx=10, pady=(0, 10))
+        self.power_on_table = ctk.CTkFrame(card, fg_color="transparent")
+        self.power_on_table.pack(fill="x", padx=10, pady=(0, 10))
+        self._fill_power_on()
+
+    def _fill_power_on(self):
+        """The power on list's editors, showing df_power_on as it is now."""
+        for w in self.power_on_table.winfo_children():
+            w.destroy()
+        self.power_on_editors = []
         current = self.df_power_on.iloc[0]
         for slot in SLOTS:
             initial = {f: current.get(f"{slot}_{f}") for f in CMD_FIELDS}
-            self.power_on_editors.append(SlotEditor(table, slot, initial))
+            self.power_on_editors.append(SlotEditor(self.power_on_table, slot, initial))
 
     def apply_power_on_changes(self):
         if not self.power_on_editors or self.df_power_on is None:
@@ -3140,11 +3147,15 @@ class MidiCommanderGUI(ctk.CTk):
         frames = {
             "global": self.df_global, "banks": self.df_banks, "buttons": self.df_buttons,
             "long": self.df_long, "double": self.df_double, "enter": self.df_enter,
-            "bank_switch": self.df_bank_switch, "setlist": self.df_setlist,
+            "bank_switch": self.df_bank_switch, "power_on": self.df_power_on, "setlist": self.df_setlist,
             "bank_exp": self.df_bank_exp, "combos": self.df_combos, "midi_map": self.df_midi_map,
         }
         moved = bank_reorder.move_bank(frames, src, dst)
         self.df_midi_map = moved.get("midi_map")
+        power_on_changed = not moved["power_on"].equals(self.df_power_on)
+        self.df_power_on = moved["power_on"]
+        if power_on_changed:                # or its editors would write the old banks back
+            self._fill_power_on()
         (self.df_global, self.df_banks, self.df_buttons, self.df_long, self.df_double, self.df_enter,
          self.df_bank_switch, self.df_setlist, self.df_bank_exp, self.df_combos) = (
             moved["global"], moved["banks"], moved["buttons"], moved["long"], moved["double"],
@@ -3311,7 +3322,8 @@ class MidiCommanderGUI(ctk.CTk):
         """The frames holding command lists, for the device names."""
         return {"Global_Settings": self.df_global, "Button_Settings": self.df_buttons,
                 "LongPress_Settings": self.df_long, "DoublePress_Settings": self.df_double,
-                "BankEnter_Settings": self.df_enter, "BankSwitch_Settings": self.df_bank_switch}
+                "BankEnter_Settings": self.df_enter, "BankSwitch_Settings": self.df_bank_switch,
+                POWER_ON_SECTION: self.df_power_on}
 
     def load_button_commands(self, row_index, btn_id):
         self.apply_button_changes(silent=True)
