@@ -6,7 +6,7 @@ What is read, whatever made it:
 
 - a CSV (comma, semicolon or tab) whose header has a Title, Song or Name
   column, and maybe a Tempo or BPM one; without such a header, the first
-  column is the song;
+  column is the song, or the second when the first only counts them;
 - an HTML song list (OnSong's), the cells of its Title column;
 - plain text, one song a line; a leading number ("1.", "01 -", "3)") and a
   trailing length ("4:05") or tempo ("120 BPM") are taken off, and lines
@@ -16,11 +16,13 @@ Each song goes to the bank whose name it carries: the bank's info line, or its
 large name, starts the song's title, letters and digits compared, case and
 accents ignored. A song no bank carries takes the first free bank, one with no
 name and nothing on its buttons or on entering it, named from the title (its
-large name the first letters, its info line the title cut to fit), unless
-new banks are not wanted. With tempo, a song's BPM becomes the Tap Set its bank
+large name the first letters, its info line the title cut to fit, or shortened
+another way when that would read as another song's), unless new banks are not
+wanted. With tempo, a song's BPM becomes the Tap Set its bank
 sends on entering. The setlist chosen is replaced; the other three are kept.
 """
 
+import codecs
 import csv
 import html
 import io
@@ -81,6 +83,8 @@ def _text_of(data) -> str:
     if isinstance(data, str):
         return data
     data = bytes(data)
+    if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):     # Excel's "Unicode Text"
+        return data.decode("utf-16", errors="replace")
     for codec in ("utf-8-sig", "cp1252"):
         try:
             return data.decode(codec)
@@ -98,7 +102,8 @@ def _from_table(rows) -> list:
     title = next((heads.index(h) for h in TITLE_HEADERS if h in heads), None)
     tempo = next((heads.index(h) for h in TEMPO_HEADERS if h in heads), None)
     if title is None:
-        return [s for s in (_from_line(r[0]) for r in rows) if s]
+        counted = len(rows) > 1 and all(len(r) > 1 and r[0].rstrip(".") == str(n) for n, r in enumerate(rows, 1))
+        return [s for s in (_from_line(r[1 if counted else 0]) for r in rows) if s]
     songs = []
     for r in rows[1:]:
         name = r[title] if title < len(r) else ""
@@ -193,11 +198,21 @@ def _used(sections: dict) -> set:
 
 def match_bank(title: str, names: dict):
     """The bank carrying this song's name, or None: the longest name that
-    starts the title wins, the lower bank on a tie."""
+    starts the title wins, the lower bank on a tie. An info line that is the
+    title shortened (see short_lines) wins over them all, and a large name
+    that only starts its info line, COME over "Come Tog", carries no other
+    song that starts as it does."""
     t = _key(title)
+    short = {_key(s) for s in short_lines(title)}
     best, best_len = None, 0
     for b, (large, small) in sorted(names.items()):
+        info = _key(small)
+        if info and info in short:
+            return b
+        begins_info = info.startswith(_key(large)) and not t.startswith(info)
         for name in (small, large, large + small):
+            if name == large and begins_info:
+                continue
             k = _key(name)
             if len(k) >= 3 or (k and k == t):
                 if t.startswith(k) and len(k) > best_len:
@@ -218,6 +233,28 @@ def large_name(title: str) -> str:
 
 def info_line(title: str) -> str:
     return display_text(title).strip()[:SMALL_LEN].rstrip()
+
+
+def short_lines(title: str) -> list:
+    """Other info lines for a title, when its first letters are another song's
+    too: "SomeTold", then "SomeMe", for Somebody Told Me."""
+    words = [w for w in re.split(r"[^0-9A-Za-z]+", display_text(title)) if w]
+    if len(words) < 2:
+        return []
+    rest = "".join(w[0].upper() + w[1:] for w in words[1:])
+    lines = [(words[0][:4] + rest)[:SMALL_LEN], words[0][:4] + words[-1][0].upper() + words[-1][1:4]]
+    return [s for s in dict.fromkeys(lines) if len(s) >= 5]
+
+
+def _new_name(title: str, bank: int, names: dict, others: dict) -> tuple:
+    """(large, small) for a new bank: the first info line that finds this song
+    in it next time, and still finds each of the others, {title: bank}, in its own."""
+    choices = [(large_name(title), s) for s in dict.fromkeys([info_line(title)] + short_lines(title))]
+    for choice in choices:
+        with_it = {**names, bank: choice}
+        if match_bank(title, with_it) == bank and all(match_bank(t, with_it) == b for t, b in others.items()):
+            return choice
+    return choices[-1]
 
 
 def _set_name(sections: dict, bank: int, large: str, small: str):
@@ -254,9 +291,10 @@ def _set_tempo(sections: dict, bank: int, bpm: int) -> str:
         if kind_col not in df.columns:
             break
         kind = _cell(df.at[i, kind_col])
+        off = f"{slot}_Off" in df.columns and _cell(df.at[i, f"{slot}_Off"]).upper().startswith("Y")
         if kind == "Leave":
             break
-        if kind == "Tap" and _cell(df.at[i, f"{slot}_KeyMode_(Key)"]).lower().startswith("set"):
+        if kind == "Tap" and not off and _cell(df.at[i, f"{slot}_KeyMode_(Key)"]).lower().startswith("set"):
             df.at[i, f"{slot}_OnValue_(CC/PB)"] = str(bpm)
             sections[BANK_ENTER_SECTION] = df
             return ""
@@ -287,12 +325,23 @@ def import_setlist(sections: dict, songs: list, which: int = 1, name: str = None
     used = _used(out)
     free = [b for b in range(NUM_BANKS) if names[b] == ("", "") and b not in used]
     places, notes, banks = [], [], []
+    placed = {}         # {title: bank}, each title once
+    made = {}           # {new bank: the title it was made for, as _key gives it}
+    shared = {}         # {bank there was: the titles found in it}
     for song in songs:
-        bank, how = match_bank(song.title, names), "found"
+        key = _key(song.title)
+        bank, how = next((b for b, k in made.items() if k == key), None), "found"
+        if bank is None:    # a bank made for another song is that song's
+            bank = match_bank(song.title, {b: n for b, n in names.items() if b not in made})
+            if bank is not None and song.title not in shared.setdefault(bank, []):
+                shared[bank].append(song.title)
         if bank is None and new_banks and free:
             bank, how = free.pop(0), "new"
-            names[bank] = (large_name(song.title), info_line(song.title))
+            names[bank] = _new_name(song.title, bank, names, placed)
+            made[bank] = key
             _set_name(out, bank, *names[bank])
+        if bank is not None:
+            placed.setdefault(song.title, bank)
         if bank is None:
             places.append((song, None, ""))
             continue
@@ -308,6 +357,10 @@ def import_setlist(sections: dict, songs: list, which: int = 1, name: str = None
     if missing:
         notes.append(("no bank for " if not new_banks else "no free bank left for ")
                      + ", ".join(missing))
+    for bank, titles in shared.items():
+        if len({_key(t) for t in titles}) > 1:
+            notes.append(f"{' and '.join(titles)} are both in bank {bank}, whose name starts them" if len(titles) == 2
+                         else f"{', '.join(titles)} are all in bank {bank}, whose name starts them")
     if len(banks) > SETLIST_MAX:
         notes.append(f"a setlist holds {SETLIST_MAX} songs: the last {len(banks) - SETLIST_MAX} are left out")
         banks = banks[:SETLIST_MAX]
