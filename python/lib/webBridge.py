@@ -17,7 +17,7 @@ import lib.binaryUnpacker as unpacker
 import lib.bankSelect as bank_select
 import lib.bulkEdit as bulk
 from lib.blankConfig import blank_sections
-from lib.configCsv import SECTION_ARGS, read_config_csv, write_config_csv
+from lib.configCsv import SECTION_ARGS, check_whole, read_config_csv, write_config_csv
 from lib.configDiff import config_sections, diff, image_sections
 from lib.configPacker import pack_config, pack_flash_image, sysex_problem
 from lib.firmwareNeeds import warning
@@ -118,11 +118,7 @@ def _read_csv(data) -> dict:
 
 def csv_to_sections(data: bytes) -> str:
     """A configuration CSV's bytes, as sections JSON."""
-    sections = _read_csv(data)
-    missing = [n for n, _ in SECTION_ARGS[:3] if n not in sections]
-    if missing:
-        raise ValueError(f"this is not a Midi Commander configuration: it has no {', '.join(missing)} section{'s' if len(missing) > 1 else ''}")
-    return _to_json(sections)
+    return _to_json(check_whole(_read_csv(data)))
 
 
 def sections_to_csv(text: str, note: str = "Written by the web configurator") -> str:
@@ -329,9 +325,10 @@ def has_program(text: str, bank: int, button: str) -> bool:
 
 
 def replace_commands(text: str, kind: str, channel, number, new_channel, new_number) -> str:
-    """{"sections", "changed"}: a command replaced everywhere (lib/bulkEdit.py); "" for any."""
+    """{"sections", "changed", "outputs"}: a command replaced everywhere (lib/bulkEdit.py); "" for any."""
     def opt(v):
         v = str(v if v is not None else "").strip()
         return int(v) if v else None
-    sections, changed = bulk.replace_commands(_from_json(text), kind, opt(channel), opt(number), opt(new_channel), opt(new_number))
-    return json.dumps({"sections": json.loads(_to_json(sections)), "changed": changed})
+    sections, changed, outputs = bulk.replace_everywhere(
+        _from_json(text), kind, opt(channel), opt(number), opt(new_channel), opt(new_number))
+    return json.dumps({"sections": json.loads(_to_json(sections)), "changed": changed, "outputs": outputs})

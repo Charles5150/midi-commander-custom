@@ -2120,7 +2120,7 @@ async function replaceCommands() {
     h("div", { class: "replace-grid" },
       h("span", { class: "field-label" }, "Find"), kind, channel, number,
       h("span", { class: "field-label" }, "Change to"), h("span", {}), newChannel, newNumber),
-    h("p", { class: "hint" }, "To move a device to another channel: Any type, its channel, and the new channel. An empty channel in a command is channel 1. Undo takes it all back."),
+    h("p", { class: "hint" }, "To move a device to another channel: Any type, its channel, and the new channel. Its output by channel moves too when nothing else uses either channel. An empty channel in a command is channel 1. Undo takes it all back."),
   ], "Replace");
   if (!ok) return;
   let done;
@@ -2134,7 +2134,9 @@ async function replaceCommands() {
   state.config = done.sections;
   changed();
   render();
-  toast(`${done.changed} ${done.changed === 1 ? "command" : "commands"} changed`);
+  const said = `${done.changed} ${done.changed === 1 ? "command" : "commands"} changed`;
+  if (done.outputs) notice(said, `${done.outputs}.`);
+  else toast(said);
 }
 
 // The configuration as a page to print, in a tab of its own

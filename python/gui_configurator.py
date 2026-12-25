@@ -36,7 +36,7 @@ from lib.cmdBinaryPacker import (  # noqa: E402
 )
 from lib.cheatSheet import cheat_sheet  # noqa: E402
 from lib.blankConfig import blank_sections  # noqa: E402
-from lib.configCsv import read_config_csv, write_config_csv  # noqa: E402
+from lib.configCsv import read_config_csv, read_whole_config, write_config_csv  # noqa: E402
 from lib.configDiff import config_sections, diff  # noqa: E402
 from lib.displayText import display_text  # noqa: E402
 from lib.flashLayout import GLOBAL_DEFAULTS, NUM_BANKS, BUTTON_IDS, PRESET_NAME_COUNT, PRESET_NAME_LEN  # noqa: E402
@@ -1918,9 +1918,9 @@ class MidiCommanderGUI(ctk.CTk):
             if not path:
                 return
         try:
-            data = read_config_csv(path)
+            data = read_whole_config(path)
         except Exception as e:  # noqa: BLE001
-            messagebox.showerror("Error", f"Failed to load CSV: {e}")
+            messagebox.showerror("Error", f"Failed to load {os.path.basename(path)}: {e}")
             return
 
         self._load(data)
@@ -2615,7 +2615,8 @@ class MidiCommanderGUI(ctk.CTk):
         numbered(kind.get())
         ctk.CTkLabel(
             win, font=FONT_SMALL, text_color=MUTED, justify="left", wraplength=440,
-            text="To move a device to another channel: Any type, its channel, and the new channel. An "
+            text="To move a device to another channel: Any type, its channel, and the new channel. Its "
+                 "output by channel moves too when nothing else uses either channel. An "
                  "empty channel in a command is channel 1. Undo takes it all back.",
         ).pack(padx=16, pady=(4, 0), anchor="w")
 
@@ -2629,7 +2630,7 @@ class MidiCommanderGUI(ctk.CTk):
 
         def replace():
             try:
-                done, changed = bulk_edit.replace_commands(
+                done, changed, outputs = bulk_edit.replace_everywhere(
                     sections, "Any" if kind.get() == "Any type" else kind.get(),
                     None if channel.get() == "Any channel" else int(channel.get()), opt(number.get()),
                     None if new_channel.get() == "Keep channel" else int(new_channel.get()), opt(new_number.get()))
@@ -2642,7 +2643,7 @@ class MidiCommanderGUI(ctk.CTk):
             win.destroy()
             self._apply_bulk(done)
             self.bulk_said = f"{changed} command{'s' if changed != 1 else ''} changed"
-            messagebox.showinfo("Replace Commands", self.bulk_said + ".")
+            messagebox.showinfo("Replace Commands", self.bulk_said + "." + (f"\n\n{outputs}." if outputs else ""))
 
         self._dialog_buttons(win, "Replace", replace)
         win.kind, win.channel, win.number, win.new_channel, win.new_number, win.ok = (
@@ -3214,7 +3215,7 @@ class MidiCommanderGUI(ctk.CTk):
                     value = "Default"
                 put(w, value)
         for idx, w in self.global_widgets.items():
-            if clean(self.df_global.at[idx, "Label"]) == "Global_Bank":
+            if clean(self.df_global.at[idx, "Label"]) in ("Global_Bank", "Clock_Off_Banks"):
                 put(w, self.df_global.at[idx, "Value"])
 
         # The bank names in the choices moved with the banks

@@ -655,11 +655,36 @@ class GuiTest(unittest.TestCase):
                               ("A_OnValue_(CC/PB)", "12"), ("A_KeyMode_(Key)", "Short")):
             app.df_power_on.at[0, column] = value
         app._fill_power_on()
+        off = app.df_global.index[app.df_global["Label"] == "Clock_Off_Banks"][0]
+        app.global_widgets[off].delete(0, "end")
+        app.global_widgets[off].insert(0, "12")
         app.move_bank(12, 3)
+        self.assertEqual(str(app.df_global.at[off, "Value"]), "3")
+        self.assertEqual(app.global_widgets[off].get(), "3")
         self.assertEqual(str(app.df_power_on.at[0, "A_OnValue_(CC/PB)"]), "3")
         # Its editors show it too, and do not write the old bank back
         app._collect()
         self.assertEqual(str(app.df_power_on.at[0, "A_OnValue_(CC/PB)"]), "3")
+
+    def test_a_file_that_is_no_configuration_is_refused(self):
+        from unittest import mock
+        import gui_configurator as g
+        from lib.songFile import save_song
+        app = self.app
+        app.load_csv(CSVS[1])
+        app.update()
+        text, name, path = app._config_text(), app.loaded_name, app.current_csv_path
+        with tempfile.TemporaryDirectory() as folder:
+            for file, content in (("other.csv", "Date,Amount\n1/1/2026,20\n"),
+                                  ("a.song.csv", save_song(read_config_csv(CSVS[0]), 12))):
+                with open(os.path.join(folder, file), "w", encoding="utf-8") as f:
+                    f.write(content)
+                with self.subTest(file), mock.patch.object(g, "messagebox") as box:
+                    app.load_csv(os.path.join(folder, file))
+                    self.assertIn("this is", box.showerror.call_args[0][1])
+                    # Or Save would write what is open over that file
+                    self.assertEqual((app._config_text(), app.loaded_name, app.current_csv_path), (text, name, path))
+        app.load_csv(CSVS[0])               # back as it was, for the other tests
 
     def test_a_power_on_list(self):
         app = self.app
@@ -878,6 +903,25 @@ class GuiTest(unittest.TestCase):
         self.assertEqual(at("5", "3", "A_Channel_(PC/CC/Note/PB)"), "6")
         app.undo_change()                       # the replace, as one step
         self.assertEqual(at("5", "3", "A_Channel_(PC/CC/Note/PB)"), "5")
+        # A channel's output goes with it (#282), and undo takes both back
+        def outputs():
+            app._collect()
+            return dict(zip(app.df_channel_ports["Channel"].astype(str), app.df_channel_ports["Port"]))
+        app.channel_port_widgets[5].set("DIN")
+        app._note_change()
+        app.replace_commands()
+        win = app.bulk_window
+        win.channel.set("5")
+        win.new_channel.set("14")
+        with mock.patch.object(g.messagebox, "showinfo") as info:
+            win.ok()
+        app.update()
+        self.assertIn("The output moved too: channel 14 goes to DIN alone.", info.call_args.args[1])
+        self.assertEqual(outputs(), {"14": "DIN"})
+        app.undo_change()
+        self.assertEqual(outputs(), {"5": "DIN"})
+        app.undo_change()
+        self.assertEqual(outputs(), {})
         app.undo_change()                       # and the copy
         self.assertEqual([at(b, "3", "A_CommandType") for b in ("4", "5", "6")], before)
         app.load_csv(CSVS[0])               # back as it was, for the other tests
