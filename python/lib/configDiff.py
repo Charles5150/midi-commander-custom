@@ -31,7 +31,7 @@ def _text(value) -> str:
         return ""
     if isinstance(value, float) and value.is_integer():
         return str(int(value))
-    return str(value).strip()
+    return str(value).rstrip()      # spaces before a name move it on the display
 
 
 def _rows(df) -> list:
@@ -55,6 +55,8 @@ def config_sections(sections: dict) -> dict:
 def _value(text: str, check: bool) -> str:
     if check:
         return "on" if text.upper().startswith("Y") else "off"
+    if text.startswith(" "):
+        return f'"{text}"'
     return text if text else "(empty)"
 
 
@@ -137,7 +139,7 @@ def diff(old: dict, new: dict) -> list:
     banks.update({r["Bank_Number"]: r.get("Bank_Name_Large", "") for r in new.get("Bank_Naming", [])})
 
     def bank(number: str) -> str:
-        name = banks.get(number, "")
+        name = banks.get(number, "").strip()
         return f"Bank {number} {name}".rstrip()
 
     def pairs(section, key):
