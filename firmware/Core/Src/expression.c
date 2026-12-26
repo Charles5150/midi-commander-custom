@@ -671,12 +671,21 @@ void expression_loop(uint8_t pedal, uint16_t len)
   loop_message(pedal, len ? "REC" : "LIVE");
 }
 
+// Beats a recording may fall behind with the pedal busy, a flash write
+#define LOOP_BEATS_LATE (4)
+
 // How many clocks into the loop, or -1 before its first beat
-static int32_t loop_clock(const exp_loop_t *l)
+static int32_t loop_clock(exp_loop_t *l)
 {
   uint32_t beat, ms;
   tempo_beat_now(&beat, &ms);
-  int32_t beats = (int32_t)(beat - l->start);
+  int32_t beats = (int32_t)(beat - l->start), done = l->rec / 24;
+  // The host's clock came or went, and its beats have another count: carry on
+  // from this beat, or the loop would wait for its own, or record in one go
+  if (beats < -1 || (l->rec < l->len && beats > done + LOOP_BEATS_LATE)) {
+      l->start = beat - (uint32_t)done;
+      beats = done;
+  }
   if (beats < 0) return -1;
   uint32_t f = (ms > 60000U ? 60000U : ms) * tempo_get_bpm() / 2500U;	// ms * bpm * 24 / 60000
   return beats * 24 + (int32_t)(f > 23U ? 23U : f);
@@ -803,8 +812,8 @@ static bool sends_on_bank(uint32_t i)
  * and heel switches do: a Program Change picking one of four delay times, or
  * a scene. Nothing else is sent.
  *
- * A zone counts once the pedal is ZONE_MARGIN into it, so resting on an edge
- * does not go back and forth, and once two readings running agree, so a
+ * A zone counts once the pedal is ZONE_MARGIN away from the one it was in, so
+ * resting on an edge does not go back and forth, and once two readings running agree, so a
  * sweep from heel to toe taps the last zone only, not each on the way. The
  * first reading taps nothing: the pedal is where it was left. With Send on
  * entering a bank, entering one taps the zone the pedal is in, after the
@@ -824,7 +833,8 @@ static void zones(exp_pedal_t *p, uint32_t i, uint8_t v)
   const exp_cal_t *c = &p->cal;
   uint8_t z = zone_of(c, v);
   if (p->zone != 0xFFU && z != p->zone
-      && zone_of(c, (int32_t)v - ZONE_MARGIN) != zone_of(c, (int32_t)v + ZONE_MARGIN)) {
+      && (zone_of(c, (int32_t)v - ZONE_MARGIN) == p->zone
+          || zone_of(c, (int32_t)v + ZONE_MARGIN) == p->zone)) {
       z = p->zone;   // not far enough in yet
   }
 

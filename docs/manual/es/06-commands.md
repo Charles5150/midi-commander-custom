@@ -559,7 +559,7 @@ Un wah que no para de mecerse, un filtro que se abre a lo largo de dos compases,
 
 - La grabación empieza en el siguiente tiempo y dura lo indicado; mientras, mueve el pedal como quieres que vaya. Lo que tocas se oye como siempre mientras graba.
 - Después el pedal lo repite solo, una y otra vez, como si lo hiciera tu pie: con su curva, su destino, los CC de un `Exp` `Add`, sus interruptores de punta y talón y su auto-engage. Mientras, tu pie no cuenta.
-- El bucle sigue el tempo: un nuevo tap o el reloj del ordenador lo aceleran o lo frenan, como a los LFO.
+- El bucle sigue el tempo: un nuevo tap o el reloj del ordenador lo aceleran o lo frenan, como a los LFO. Cuando el reloj del ordenador llega o se va, el bucle sigue (antes del firmware 1.68 se callaba, a veces durante minutos).
 - Cada pulsación graba de nuevo; como toggle, la pulsación que apaga el botón para el bucle. Un `Panic` también lo para.
 - La pantalla dice `EXP1 REC` al pulsar, `EXP1 LOOP` cuando empieza a repetir y `EXP1 LIVE` cuando para.
 - Sigue tras un cambio de banco, como un LFO. Entrar en un banco, o encender la pedalera, nunca empieza uno: solo graba una pulsación.
