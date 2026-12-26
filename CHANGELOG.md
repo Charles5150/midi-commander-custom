@@ -90,6 +90,8 @@ Firmware versions are shown on the display at boot and reported by the tools.
 
 - **Unplugging the pedal with Write to pedal open no longer empties the slot.** In the web configurator, unplugging the pedal and plugging it in again while the dialog was open, and then pressing **Write**, erased the slot and wrote nothing. It now says the pedal was unplugged, and nothing is touched. Plugged in again, or restarted after a write, the pedal is also attached once: **What the pedal sends** could list each message two or three times. And unplugging it in the middle of a read says so, not that its firmware has no slots.
 
+- **A Pocket Master beside another device brings its presets.** In **Start from your rig**, a Sonicake Pocket Master or Smart Box that was not the main device brought a bank with only its tuner, in place of one of the main device's presets; now it brings its eight presets and its modules.
+
 - **A reading that cannot be saved says why.** `Flash_to_CSV.py` and `Backup_Slots.py`, and the desktop configurator, which runs them, answered a folder they could not write to, or on Windows a CSV open in Excel, with a Python traceback. The AbleSet bridge did the same with a port over 65535.
 
 - **The web configurator by keyboard, and easier to read on stage.** The arrow keys, Home and End go through the **File** menu. Where **Stage** covers the page instead of the screen, as on an iPhone or in the iPad's MIDI browsers, Esc leaves it, and leaving full screen puts the focus back on its button. The letters of the switches and the next song in **Stage**, and the numbers of a setlist's empty positions, have more contrast.
