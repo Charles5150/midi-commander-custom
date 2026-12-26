@@ -803,7 +803,7 @@ class FlashWriteErrorTest(unittest.TestCase):
             for at, fails in ((None, False), (160, False), (160, True)):
                 for tool, run in (
                         (CSV_to_Flash, lambda: CSV_to_Flash.main(argparse.Namespace(csv_file=DEMO_CSV, slot=None, yes=True))),
-                        (Backup_Slots, lambda: Backup_Slots.restore(argparse.Namespace(folder=folder, yes=True)))):
+                        (Backup_Slots, lambda: Backup_Slots.restore(argparse.Namespace(folder=folder, yes=True, keep=None)))):
                     with self.subTest(at=at, fails=fails, tool=tool.__name__):
                         pedal = Unplugged(at, fails)
                         with mock.patch.object(tool, "MidiCommander", lambda: pedal), \
