@@ -349,7 +349,7 @@ Como los bytes globales y los registros de los pedales están todos ocupados, se
 Tu pedal es el wah en una canción y el volumen en la siguiente. Dejaste el volumen a un tercio, llevaste el wah a la punta y ahora el volumen vuelve al pedal: al primer toque lo manda de un tercio a la punta de golpe. **Takes a CC over** en la pestaña Expression del navegador, **A CC left at another value: the pedal** en el configurador de escritorio (`Takeover`), dice qué hace el pedal cuando el CC que envía tiene un valor distinto de donde está el pie:
 
 - **Jump**, como siempre: el pedal envía dónde está el pie desde su siguiente movimiento.
-- **CatchUp**: no envía nada hasta que el pie llega al valor en que se dejó el CC, o lo pasa, y a partir de ahí sigue al pie. No salta nada, pero el pedal no hace nada hasta llegar.
+- **CatchUp**: no envía nada hasta que el pie llega al valor en que se dejó el CC, o lo pasa, y a partir de ahí sigue al pie. No salta nada, pero el pedal no hace nada hasta llegar. Un valor fuera del recorrido del pedal, como un mute a 0 con un pedal que va de 40 a 127, se recoge en el extremo más cercano; antes del firmware 1.68 el pedal esperaba para siempre.
 - **Scaled**: sigue desde el valor en que se dejó el CC hacia el extremo al que va el pie, repartiendo el recorrido que queda, y vuelve a ser el del pie en ese extremo. Responde al momento, algo más o algo menos de lo que se movió el pie.
 
 Cuenta cualquier cosa que haya dejado el CC en otro valor: un banco o una página que le dé al pedal otro CC, un [comando `Exp`](06-commands.md#cambiar-el-destino-de-un-pedal-de-expresión), o un botón que envíe el mismo CC, como un mute que manda el CC 7 a 0.

@@ -349,7 +349,7 @@ The global bytes and the pedals' records being all taken, it is kept in bits 2 a
 Your pedal is the wah in one song and the volume in the next. You left the volume at a third, swept the wah to the toe, and now the volume is back on the pedal: the first touch sends it from a third to the toe at once. **Takes a CC over** in the Expression tab of the browser, **A CC left at another value: the pedal** in the desktop configurator (`Takeover`), says what the pedal does when the CC it sends holds a value other than where the foot is:
 
 - **Jump**, as before: the pedal sends where the foot is from its next movement.
-- **CatchUp**: it sends nothing until the foot reaches the value the CC was left at, or goes past it, and follows the foot from there. Nothing jumps, but the pedal does nothing until it gets there.
+- **CatchUp**: it sends nothing until the foot reaches the value the CC was left at, or goes past it, and follows the foot from there. Nothing jumps, but the pedal does nothing until it gets there. A value outside the pedal's own range, as a mute at 0 with a pedal that goes from 40 to 127, is picked up at the end nearest to it; before firmware 1.68 the pedal waited for ever.
 - **Scaled**: it goes on from the value the CC was left at towards the end the foot heads for, sharing out the travel left, and is the foot's own again at that end. It answers at once, a little more or less than the foot moved.
 
 It counts whatever left the CC at another value: a bank or a page that gives the pedal another CC, an [`Exp` command](06-commands.md#changing-an-expression-pedals-target), or a button that sends the same CC, as a mute sending CC 7 at 0.
