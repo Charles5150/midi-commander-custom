@@ -219,6 +219,12 @@ if not find_output() then
   return
 end
 
+-- Run again, it stops. Without this REAPER asks what to do with the one
+-- running; before 7.03 there is only the question
+if reaper.set_action_options then
+  reaper.set_action_options(1)
+end
+
 local _, _, section, command = reaper.get_action_context()
 reaper.SetToggleCommandState(section, command, 1)
 reaper.RefreshToolbar2(section, command)

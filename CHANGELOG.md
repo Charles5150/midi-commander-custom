@@ -90,6 +90,8 @@ Firmware versions are shown on the display at boot and reported by the tools.
 
 - **Unplugging the pedal with Write to pedal open no longer empties the slot.** In the web configurator, unplugging the pedal and plugging it in again while the dialog was open, and then pressing **Write**, erased the slot and wrote nothing. It now says the pedal was unplugged, and nothing is touched. Plugged in again, or restarted after a write, the pedal is also attached once: **What the pedal sends** could list each message two or three times. And unplugging it in the middle of a read says so, not that its firmware has no slots.
 
+- **The Gig Performer script starts when it is compiled.** Pasted in and compiled, as the manual says, it wrote nothing until the song changed, and did not send it again every five seconds until the gig was reopened. The REAPER script asks REAPER to stop it when it is run again, instead of leaving REAPER to ask you. Scripts only; copy them again to have it.
+
 - **The firmware builds in a folder with a space in its name.** PlatformIO stopped at linking, and the simulated pedal's build at once. The images are the same, byte for byte.
 
 - **The launcher sets itself up again when its Python is gone.** After updating or uninstalling the Python it was set up with, as Homebrew does by itself, **Start Configurator** never opened again, and asked for a Python that was there. It makes its environment again now, and one cut short halfway is finished, where it blamed a missing compiler.

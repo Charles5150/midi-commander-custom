@@ -110,9 +110,14 @@ Function ShowSong()
    SendText(lastSong, SONG_PLACE, KEEP_ALWAYS)
 End
 
+// Compiling the script runs this, and opening the gig does too: the timer's
+// first tick writes the song
+Initialization
+   SetTimersRunning(true)
+End
+
 On SystemEvent Matching GigLoaded
    ShowSong()
-   SetTimersRunning(true)
 End
 
 On Song(oldSongIndex : Integer, newSongIndex : Integer)
