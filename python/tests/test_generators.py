@@ -101,5 +101,16 @@ class GeneratorsTest(unittest.TestCase):
 in_parts(GeneratorsTest, "test_committed_file_is_what_the_generator_writes",
          GeneratorsTest.committed_file_is_what_the_generator_writes, GENERATORS.items())
 
+class BuildTest(unittest.TestCase):
+    def test_no_full_path_reaches_the_link(self):
+        """PlatformIO splits build_flags at the spaces in a path: the repository
+        in a folder with one did not link."""
+        root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+        with open(os.path.join(root, "platformio.ini"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertNotIn("${BUILD_DIR}", text)
+        self.assertNotIn("${PROJECT_DIR}", text)
+
+
 if __name__ == "__main__":
     unittest.main()
