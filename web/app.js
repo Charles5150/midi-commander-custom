@@ -11,7 +11,8 @@ import { shareLink, linkedCsv } from "./share.js";
 import { History, IndexedStore, KEEP, fileName } from "./history.js";
 import { Undo } from "./undo.js";
 import * as setlist from "./setlist.js";
-import { int, col, cell, writeCell, findRow, sectionLater, takeIn, rowLater as makeRowLater, rowsLater } from "./sections.js";
+import { footswitch, letGo } from "./footswitch.js";
+import { int, col, cell, writeCell, findRow, sectionLater, takeIn, rowLater as makeRowLater, rowsLater, isNamed } from "./sections.js";
 
 const history = new History(new IndexedStore());
 
@@ -900,6 +901,7 @@ function draw() {
       "aria-current": state.tab === id ? "page" : null,
       onclick: () => { state.tab = id; render(); },
     }, tabLabel[id]))));
+  stopLive();     // whatever comes next: Live and Stage start again on their own
   const main = $("#main");
   main.replaceChildren();
   const needsConfig = !["live", "stage", "firmware"].includes(state.tab);
@@ -912,7 +914,6 @@ function draw() {
     sysex: renderSysex, setlist: renderSetlist, combos: renderCombos, midimap: renderMidiMap, presets: renderPresetNames, live: renderLive,
     stage: renderStage, firmware: renderFirmware,
   })[state.tab](main);
-  if (!["live", "stage"].includes(state.tab)) stopLive();
 }
 
 function welcome() {
@@ -2475,6 +2476,7 @@ async function writeToPedal(preset) {
 let live = null;
 
 function stopLive() {
+  letGo();     // drawn again or left, the view sees no finger lift
   if (live) { live.stop = true; live = null; }
 }
 
@@ -2497,17 +2499,7 @@ function renderLive(main) {
   const switchEl = (sw) => {
     const led = h("span", { class: "led", "data-sw": sw });
     const btn = h("button", { class: "footswitch", "aria-label": sw === "UP" ? "Bank up" : sw === "DOWN" ? "Bank down" : `Switch ${sw}` }, sw === "UP" ? "BANK ▲" : sw === "DOWN" ? "BANK ▼" : sw);
-    const down = (e) => { e.preventDefault(); if (btn.classList.contains("down")) return; btn.classList.add("down"); state.pedal && state.pedal.press(sw, true).catch(() => {}); };
-    const up = () => { if (!btn.classList.contains("down")) return; btn.classList.remove("down"); state.pedal && state.pedal.press(sw, false).catch(() => {}); };
-    btn.addEventListener("pointerdown", down);
-    btn.addEventListener("pointerup", up);
-    btn.addEventListener("pointerleave", up);
-    btn.addEventListener("pointercancel", up);
-    // From the keyboard, Space or Enter held is the foot held
-    const key = (e) => e.key === " " || e.key === "Enter";
-    btn.addEventListener("keydown", (e) => { if (key(e)) down(e); });
-    btn.addEventListener("keyup", (e) => { if (key(e)) { e.preventDefault(); up(); } });
-    btn.addEventListener("blur", up);
+    footswitch(btn, (down) => state.pedal && state.pedal.press(sw, down).catch(() => {}));
     return h("div", { class: "sw" }, btn, led);
   };
   const info = h("p", { class: "hint live-info" }, "");
@@ -2743,7 +2735,7 @@ function renderStage(main) {
       try {
         const s = await state.pedal.getState();
         // The configuration open here, if it is the one on the pedal
-        const ours = state.config && bankName(s.bank).toUpperCase() === s.bankName.trim().toUpperCase();
+        const ours = state.config && isNamed(bankName(s.bank), s.bankName, (t, n) => state.tools.shown(t, n));
         where = ours ? setlistPlace(s.bank, where) : null;
         const key = JSON.stringify([s, ours, where, state.stageList, state.edits]);
         if (key !== shown) {
