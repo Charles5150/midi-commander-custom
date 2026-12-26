@@ -90,6 +90,8 @@ Firmware versions are shown on the display at boot and reported by the tools.
 
 - **Unplugging the pedal with Write to pedal open no longer empties the slot.** In the web configurator, unplugging the pedal and plugging it in again while the dialog was open, and then pressing **Write**, erased the slot and wrote nothing. It now says the pedal was unplugged, and nothing is touched. Plugged in again, or restarted after a write, the pedal is also attached once: **What the pedal sends** could list each message two or three times. And unplugging it in the middle of a read says so, not that its firmware has no slots.
 
+- **Configurations from the first versions open.** A CSV made from the example of harvie256's original project, whose firmware this one comes from, failed with "Expected 3 fields in line 7, saw 19", over a cell with a stray space. And in the browser an older CSV shows the settings it lacks at their defaults, and its expression pedals can be set, as in the desktop configurator.
+
 - **A Pocket Master beside another device brings its presets.** In **Start from your rig**, a Sonicake Pocket Master or Smart Box that was not the main device brought a bank with only its tuner, in place of one of the main device's presets; now it brings its eight presets and its modules.
 
 - **A reading that cannot be saved says why.** `Flash_to_CSV.py` and `Backup_Slots.py`, and the desktop configurator, which runs them, answered a folder they could not write to, or on Windows a CSV open in Excel, with a Python traceback. The AbleSet bridge did the same with a port over 65535.
