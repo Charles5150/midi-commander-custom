@@ -90,6 +90,20 @@ class GuiTest(unittest.TestCase):
         self.assertIn("while held, and 0 on release", app.says_label.cget("text"))
         self.assertEqual(g.kind_of("PC"), "pc")
 
+    def test_a_global_button_says_what_it_follows(self):
+        app = self.app
+        app.load_csv(CSVS[0])
+        app.tabview.set("Buttons")
+        app.bank_selector.set("13")
+        app.on_bank_change("13")
+        app.button_widgets["D"].invoke()
+        app.update()
+        self.assertEqual(app.says_label.cget("text"), "Global: it is button D of bank 30. Pressed, it taps the tempo.")
+        self.assertIn("bank 30. Held, it records a run of presses.", app.held_says_label.cget("text"))
+        app.button_global.deselect()
+        app._say_button()
+        self.assertEqual(app.says_label.cget("text"), "Pressed, it does nothing yet.")
+
     def test_the_editor_in_three_parts(self):
         # When pressed, When held, Light and label, one under the other (#208):
         # both lists on show, each with its sentence
@@ -376,6 +390,15 @@ class GuiTest(unittest.TestCase):
         editor._remode("Value", "Set")
         v = editor.values()
         self.assertEqual((v["KeyMode_(Key)"], v["OnValue_(CC/PB)"], v["OffValue_(CC)"]), ("Set", "", "127"))
+
+    def test_a_map_entry_made_a_run_has_a_bank(self):
+        app = self.app
+        app.load_csv(CSVS[0])
+        w = app.midi_map_widgets[0]
+        self.assertEqual(w["Run_Bank"].value(), "")
+        w["Out_Type"].set("Run")
+        w["Out_Type"].cget("command")("Run")
+        self.assertEqual((w["Run_Bank"].value(), w["Run_Button"].value()), ("0", "1"))
 
     def test_a_cheat_sheet_of_what_is_edited(self):
         from unittest import mock
