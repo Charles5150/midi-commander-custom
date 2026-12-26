@@ -56,6 +56,7 @@ EXP_CURVES = {"LINEAR": 0, "LOG": 1, "EXP": 2}
 EXP_OUTPUTS = {"CC": 0, "PITCHBEND": 1, "CC14": 2, "SPEED": 3, "WHEEL": 4, "ARROWS": 5, "SWITCHES": 6,
                "TEMPO": 7}
 EXP_OUT_SWITCHES = 6
+EXP_MIN_TRAVEL = 100  # the least from Min_ADC to Max_ADC that expression.c takes
 EXP_OUT_TEMPO = 7  # the tempo, Out_Min and Out_Max in BPM (firmware 1.60)
 EXP_OUT_SYSEX = 0x10   # + the stored SysEx string (firmware 1.30)
 EXP_OUT_ZONES = 0x20   # + the number of zones, 2-8 (firmware 1.31)
@@ -818,6 +819,18 @@ def expression_display(df) -> int:
     return 0xF0 | modes[0] | modes[1] << 2
 
 
+def pedal_readings(lo_text, hi_text, pedal) -> tuple:
+    """Min_ADC and Max_ADC as numbers. The firmware takes its defaults for both,
+    without a word, unless they rise by at least EXP_MIN_TRAVEL."""
+    lo = max(0, min(4095, _to_int(lo_text, int(EXP_DEFAULTS["Min_ADC"]))))
+    hi = max(0, min(4095, _to_int(hi_text, int(EXP_DEFAULTS["Max_ADC"]))))
+    if lo + EXP_MIN_TRAVEL > hi:
+        raise ValueError(f"Expression pedal {pedal}: the first reading, Min_ADC ({lo}), must be at least "
+                         f"{EXP_MIN_TRAVEL} below the second, Max_ADC ({hi}). For a pedal that reads higher "
+                         f"at the heel, put the lower one first and turn Invert on")
+    return lo, hi
+
+
 def middle_points(text, lo, hi, pedal) -> list:
     """A Middle_Points cell, "2900 3670 3820": the pedal's readings a quarter,
     half and three quarters of the way, in either order, as rising numbers
@@ -847,8 +860,7 @@ def expression_points(df) -> bytes:
         pedal = _pedal(row)
         if pedal not in ("1", "2"):
             continue
-        lo = max(0, min(4095, _to_int(row.get("Min_ADC", EXP_DEFAULTS["Min_ADC"]), 80)))
-        hi = max(0, min(4095, _to_int(row.get("Max_ADC", EXP_DEFAULTS["Max_ADC"]), 3900)))
+        lo, hi = pedal_readings(row.get("Min_ADC"), row.get("Max_ADC"), pedal)
         at = (int(pedal) - 1) * EXP_POINTS * 2
         for k, v in enumerate(middle_points(row.get("Middle_Points"), lo, hi, pedal)):
             out[at + 2 * k:at + 2 * k + 2] = v.to_bytes(2, "little")
@@ -888,8 +900,7 @@ def pack_expression_settings(df) -> bytes:
     for i in range(2):
         row = rows.get(str(i + 1))
         get = (lambda k: row.get(k, EXP_DEFAULTS[k])) if row is not None else (lambda k: EXP_DEFAULTS[k])
-        lo = max(0, min(4095, _to_int(get("Min_ADC"), 80)))
-        hi = max(0, min(4095, _to_int(get("Max_ADC"), 3900)))
+        lo, hi = pedal_readings(get("Min_ADC"), get("Max_ADC"), i + 1)
         # Linear, Log or Logarithmic, Exp or Exponential
         c = cbp.cell_text(get("Curve")).upper()
         if not c.startswith(("LIN", "LOG", "EXP")) and c != "":
