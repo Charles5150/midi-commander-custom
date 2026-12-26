@@ -1335,6 +1335,114 @@ test("the on-pedal editor saves and reloads a disabled bank jump", () => {
   assert.equal(sim.flashNow()[0x20000 + 11], 1);
 });
 
+// HOME's button 1 plays note 60, button 2 switches to configuration 2 after
+// five seconds, and pedal 1 is a plain one
+const EDITOR_DEMO = [
+  "b = d['Button_Settings']; r = (b.Bank_Number.astype(str) == '0') & (b.Button_Identifier.astype(str) == '1')",
+  "b.loc[r, ['A_CommandType', 'A_Channel_(PC/CC/Note/PB)', 'A_Number_(PC/CC/Note)', 'A_Velocity_(Note)', 'A_OffValue_(CC)', 'A_Toggle_(CC/PB/Note)']] = ['Note', '1', '60', '100', '', 'N']",
+  "e = d['Expression_Settings']",
+  "e.loc[e.Pedal == '1', ['Min_ADC', 'Max_ADC', 'Curve', 'Toe_Button', 'Auto_Button']] = ['0', '4095', 'Linear', '', '']",
+  "r = (b.Bank_Number.astype(str) == '0') & (b.Button_Identifier.astype(str) == '2')",
+  "b.loc[r, [k + c for k in 'ABC' for c in ('_CommandType', '_Channel_(PC/CC/Note/PB)', '_Number_(PC/CC/Note)', '_OnValue_(CC/PB)', '_OffValue_(CC)', '_KeyMode_(Key)')]] = ''",
+  "b.loc[r, ['A_CommandType', 'A_Duration_(Note/PB)', 'B_CommandType', 'B_Duration_(Note/PB)']] = ['Wait', '2500', 'Wait', '2500']",
+  "b.loc[r, ['C_CommandType', 'C_KeyMode_(Key)', 'C_OnValue_(CC/PB)']] = ['Bank', 'Config', '2']",
+].join("\n");
+const SLOTS_AT = [0x20000, 0x26000 + 4 * 0x800];   // configurations 1 and 2 in the flash
+const quickTap = (sim, i) => { sim.footswitch(i, true); sim.run(60); sim.footswitch(i, false); sim.run(60); };
+
+test("a note tried out in the editor is always let go, by another try or by leaving it (before 1.68, it stayed on)", async () => {
+  const sim = simWithDemo(await flashWith(packDemo(EDITOR_DEMO)));
+  sim.run(10000);
+  holdBoth(sim);
+  for (let i = 0; i < 6; i++) quickTap(sim, 1);   // to NOTE
+  const seen = watch(sim);
+  const notes = () => seen.splice(0).filter((m) => m.startsWith("USB")).map((m) => m.slice(4));
+  quickTap(sim, 6);                         // C, 4 and C again, all within its 400 ms
+  quickTap(sim, 3);
+  quickTap(sim, 6);
+  sim.run(600);
+  assert.deepEqual(notes(), ["90 3c 64", "80 3c 00", "90 3d 64", "80 3d 00"]);
+  sim.footswitch(8, true);
+  sim.footswitch(9, true);
+  sim.run(1850);
+  quickTap(sim, 6);                         // tried out as the two seconds end
+  sim.run(600);
+  assert.deepEqual(notes(), ["90 3d 64", "80 3d 00"]);
+});
+
+test("an expression pedal's CC changed in the editor is the one it sends (before 1.68, from the next start)", async () => {
+  const sim = simWithDemo(await flashWith(packDemo(EDITOR_DEMO)));
+  sim.run(10000);
+  const seen = watch(sim);
+  const numbers = () => {
+    seen.length = 0;
+    sim.pedal(0, 3000); sim.run(500);
+    sim.pedal(0, 500); sim.run(500);
+    return [...new Set(seen.filter((m) => m.startsWith("USB b0")).map((m) => parseInt(m.slice(7, 9), 16)))];
+  };
+  assert.deepEqual(numbers(), [11]);
+  holdBoth(sim);
+  quickTap(sim, 7);                         // the settings
+  for (let i = 0; i < 21; i++) quickTap(sim, 1);
+  assert.ok(textAt(sim, 0, 52, "EXP1 CC  11", true), "the cursor on it");
+  quickTap(sim, 3);
+  quickTap(sim, 3);
+  seen.length = 0;
+  holdBoth(sim);
+  assert.deepEqual(seen.filter((m) => m.startsWith("USB")), [], "nothing sent by the change");
+  assert.deepEqual(numbers(), [13]);
+});
+
+test("a value being changed stops as the cursor moves on, and Up by starts at one bank", async () => {
+  const sim = simWithDemo(await flashWith(packDemo(EDITOR_DEMO)));
+  sim.run(10000);
+  const command = () => [...sim.flashNow().subarray(0x20000 + 432, 0x20000 + 436)];
+  const was = command();
+  assert.equal(was[1], 60);
+  holdBoth(sim);
+  for (let i = 0; i < 6; i++) quickTap(sim, 1);
+  sim.footswitch(3, true);                  // 4 held on NOTE while 2 goes on to VELOCITY
+  sim.run(100);
+  quickTap(sim, 1);
+  sim.run(1500);
+  sim.footswitch(3, false);
+  sim.run(60);
+  quickTap(sim, 5);                         // B: the next command, this one written
+  assert.deepEqual(command(), [was[0], 61, was[2], was[3]]);
+  quickTap(sim, 4);
+  for (let i = 0; i < 3; i++) quickTap(sim, 0);   // back up to TYPE
+  quickTap(sim, 3);                         // Bank
+  quickTap(sim, 1);
+  quickTap(sim, 3);                         // Up by
+  quickTap(sim, 5);
+  assert.deepEqual(command(), [0x41, 1, 0, 0]);
+});
+
+test("a configuration switched with the editor open closes the editor first, so what it held is not written over the new one", async () => {
+  const packed = packDemo(EDITOR_DEMO);
+  const sim = simWithDemo(await flashWith(packed));
+  const pedal = await Pedal.open(sim.access);
+  pedal.pause = 0;
+  await running(sim, async () => {
+    await pedal.selectSlot(1);
+    await pedal.writeImage(firmwareVersion, packed.config, packed.image);
+  });
+  pedal.reset();
+  await null;
+  sim.run(10000);
+  const command = (slot) => sim.flashNow()[SLOTS_AT[slot] + 433];
+  assert.deepEqual([command(0), command(1)], [60, 60]);
+  quickTap(sim, 1);                         // configuration 2, in five seconds
+  holdBoth(sim);
+  for (let i = 0; i < 6; i++) quickTap(sim, 1);
+  quickTap(sim, 3);                         // note 61, not written yet
+  assert.ok(textAt(sim, 0, 0, "EDIT COMMANDS *"));
+  assert.deepEqual([command(0), command(1)], [60, 60]);
+  sim.run(3000);
+  assert.ok(!textAt(sim, 0, 0, "EDIT COMMANDS"), "the editor is closed");
+  assert.deepEqual([command(0), command(1)], [61, 60]);
+});
+
 test("the editor's setlist screen moves, takes out and puts in songs (before 1.23, it had none)", async () => {
   const sim = simWithDemo();
   sim.run(10000);                           // the power on banner goes by first

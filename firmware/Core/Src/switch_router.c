@@ -3832,6 +3832,7 @@ static void switch_config(uint8_t target){
 		return;
 	}
 
+	editor_close();		// what it holds is this configuration's
 	if(page_home != 0xFF) fire_bank_leave_cmds(switch_current_page);
 	fire_bank_leave_cmds(home_bank());
 	sw_release_all();
