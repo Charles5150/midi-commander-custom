@@ -563,6 +563,7 @@ class GuiTest(unittest.TestCase):
                     mock.patch.object(g.messagebox, "showerror") as error:
                 app.flash_device()
             error.assert_called_once()
+            return error.call_args.args[1]
 
         def restore(code, said):
             app._pedal_holds("Active")
@@ -581,6 +582,10 @@ class GuiTest(unittest.TestCase):
             flash(3, erased + "Device stopped responding: none\n")
             self.assertIsNone(app.on_pedal)
             self.assertIsNone(app.not_on_pedal)
+            said = flash(4, erased + "ERROR: the pedal went away in the middle of the write: no answer. "
+                                     "The slot is incomplete: flash it again.\n")
+            self.assertIn("slot is incomplete", said)
+            self.assertIsNone(app.on_pedal)
 
             restore(1, "No matching MIDI device found: none\n")
             self.assertIsNotNone(app.on_pedal)
@@ -826,7 +831,7 @@ class GuiTest(unittest.TestCase):
         shown = {str(w): w.grid_info() for w in app.grid_slaves()}
         size = (app.winfo_width(), app.winfo_height())
         app.bank_selector.focus_set()
-        focus = app.focus_get()
+        focus = app.focus_lastfor()      # focus_get is None with another window in front
         probe = tk.Frame(app.tabview, width=2, height=2)
         probe.place(x=0, y=0)
         app.update()
@@ -841,7 +846,7 @@ class GuiTest(unittest.TestCase):
         # All back where it was
         self.assertEqual({str(w): w.grid_info() for w in app.grid_slaves()}, shown)
         self.assertEqual((app.winfo_width(), app.winfo_height()), size)
-        self.assertEqual(app.focus_get(), focus)
+        self.assertEqual(app.focus_lastfor(), focus)
         self.assertTrue(app.tabview.winfo_viewable())
         # And when the file cannot be filled in
         with self.assertRaises(ValueError):

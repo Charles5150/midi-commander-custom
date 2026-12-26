@@ -5626,6 +5626,10 @@ class MidiCommanderGUI(ctk.CTk):
         elif "could not write its flash" in out or "could not erase its flash" in out:
             msg = ("The pedal could not write its flash, so the slot is incomplete. "
                    "Flash it again; if it keeps failing, switch the pedal off and on first.")
+        elif "in the middle of the write" in out:
+            msg = ("The pedal was unplugged, or stopped answering, in the middle of the write, so the "
+                   "slot is incomplete. Switch the pedal off and on and flash it again. What the slot "
+                   "held before is in Previous Versions of the Slots.")
         else:
             msg = (
                 "Failed to access MIDI device.\n\nMost likely, the device is being used by "

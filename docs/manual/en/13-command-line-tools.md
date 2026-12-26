@@ -22,7 +22,7 @@ Reading an empty slot is reported rather than producing a CSV. Firmware older th
 .venv/bin/python python/CSV_to_Flash.py --slot 2 my-config.csv
 ```
 
-It checks the CSV, says how big the configuration is and asks `Continue? (y/N)` before writing anything; `--yes` or `-y` skips the question. If the pedal runs a firmware too old for something in it, it lists what and where, with the firmware each needs, and asks `Write it anyway? (y/N)`; with `--yes` it says so and writes. Then it writes the slot and restarts the pedal. It ends with 0 when the slot is written, 1 when the question is answered no, no pedal is found or the slot cannot be chosen, 2 when the CSV has a mistake, 3 when the pedal stops answering and 4 when a write fails, leaving the slot incomplete.
+It checks the CSV, says how big the configuration is and asks `Continue? (y/N)` before writing anything; `--yes` or `-y` skips the question. If the pedal runs a firmware too old for something in it, it lists what and where, with the firmware each needs, and asks `Write it anyway? (y/N)`; with `--yes` it says so and writes. Then it writes the slot and restarts the pedal. It ends with 0 when the slot is written, 1 when the question is answered no, no pedal is found or the slot cannot be chosen, 2 when the CSV has a mistake, 3 when the pedal stops answering before anything is written, and 4 when a write fails or the pedal goes away in the middle of it, leaving the slot incomplete: write it again.
 
 ## Flash_to_CSV: read a configuration back
 
