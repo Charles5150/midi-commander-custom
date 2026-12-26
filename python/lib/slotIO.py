@@ -10,7 +10,7 @@ from math import ceil
 
 import lib.binaryUnpacker as unpacker
 from lib.configCsv import write_config_csv
-from lib.configPacker import pack_config, pack_flash_image
+from lib.configPacker import check_sysex_strings, pack_config, pack_flash_image
 from lib.flashLayout import (
     CONFIG_SIZE, DOUBLE_PRESS_OFFSET, DOUBLE_PRESS_SIZE, EXT2_MARKER, EXT2_OFFSET, EXT2_SIZE, FLASH_PAGE_SIZE,
     SLOT_PAGES,
@@ -120,7 +120,9 @@ def save_csv(path, data, image, note="Read from device"):
 
 def pack_sections(sections):
     """Configuration and full flash image for the sections of a CSV, checked
-    against the room a slot has. Raises ValueError when it does not fit."""
+    against the room a slot has. Raises ValueError when it does not fit,
+    or for anything the pedal would not take."""
+    check_sysex_strings(sections.get("SysEx_Strings"))
     config = pack_config(sections)
     image = pack_flash_image(sections)
     pages = ceil(len(config) / FLASH_PAGE_SIZE)

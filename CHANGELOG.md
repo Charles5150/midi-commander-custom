@@ -90,6 +90,8 @@ Firmware versions are shown on the display at boot and reported by the tools.
 
 - **Unplugging the pedal with Write to pedal open no longer empties the slot.** In the web configurator, unplugging the pedal and plugging it in again while the dialog was open, and then pressing **Write**, erased the slot and wrote nothing. It now says the pedal was unplugged, and nothing is touched. Plugged in again, or restarted after a write, the pedal is also attached once: **What the pedal sends** could list each message two or three times. And unplugging it in the middle of a read says so, not that its firmware has no slots.
 
+- **What a cell cannot hold is said, not dropped.** In a bank's expression pedals, a CC or channel the pedal does not take, or a value that is no number, was left out or cut to fit without a word: `Tmpo`, or CC 200. So was a switch that is not there, or a word for a number, in `Expression_Settings`. And `CSV_to_Flash.py` wrote a SysEx string with a mistake in it as an empty one. Now nothing is written until it is put right, and the message says where it is.
+
 - **An expression pedal's readings the wrong way round are said.** With the heel's reading above the toe's, as typed for a pedal that reads backwards, or the two less than 100 apart, the pedal took 80 and 3900 instead without a word. The configurators and the tools now say it, and what to do: the lower one first, and Invert on.
 
 - **Lists as tall as the other fields in Safari and on an iPad.** They were 23 pixels high beside fields of 32, hard to hit with a finger, and in Stage the text was cut at the bottom.

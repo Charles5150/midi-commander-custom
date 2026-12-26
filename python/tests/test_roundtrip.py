@@ -298,10 +298,18 @@ class RoundTripTest(unittest.TestCase):
         self.assertEqual(
             [decoded.at[0, k] for k in ("Toe_Button", "Toe_Level", "Heel_Button", "Heel_Level")],
             ["C", "110", "1", "5"])
-        # An unknown or absent button disables that direction
-        df.loc[0, "Toe_Button"] = "Z"
-        packed = pack_config({**sections, "Expression_Settings": df})
-        self.assertEqual(packed[layout.EXP_OFFSET + 7], 0xFF)
+        # No button disables that direction; an unknown one, or a level that is
+        # no number, is said
+        for text in ("", "None"):
+            df.loc[0, "Toe_Button"] = text
+            packed = pack_config({**sections, "Expression_Settings": df})
+            self.assertEqual(packed[layout.EXP_OFFSET + 7], 0xFF)
+        for col, text, said in (("Toe_Button", "Z", "pedal 1: Toe_Button"), ("Auto_Button", "E", "pedal 1: Auto_Button"),
+                                ("Heel_Level", "low", "'low' is not a number")):
+            wrong = df.copy()
+            wrong.loc[0, col] = text
+            with self.assertRaisesRegex(ValueError, said):
+                pack_config({**sections, "Expression_Settings": wrong})
 
     def test_led_brightness(self):
         sections = read_config_csv(SAMPLE_CSV)
@@ -471,6 +479,18 @@ class RoundTripTest(unittest.TestCase):
             ("CCInc", "7", "5", "64", "Up", "N"))
         d = unpacker.unpack_command(bytes(p[4:8]))
         self.assertEqual((d["KeyMode_(Key)"], d["Toggle_(CC/PB/Note)"]), ("Down", "Y"))
+
+    def test_a_wrong_sysex_string_is_not_written_empty(self):
+        """CSV_to_Flash.py and Backup_Slots.py pack with pack_sections."""
+        from lib.configPacker import empty_sysex_strings
+        from lib.slotIO import pack_sections
+
+        sections = read_config_csv(SAMPLE_CSV)
+        for text in ("F0 41 1O F7", "F0 80 F7", "01 " * 60):
+            df = empty_sysex_strings()
+            df.loc[2, "Bytes"] = text
+            with self.assertRaisesRegex(ValueError, "SysEx string 2: "):
+                pack_sections({**sections, "SysEx_Strings": df})
 
     def test_sysex_strings(self):
         from lib.configPacker import empty_sysex_strings, parse_sysex_bytes
