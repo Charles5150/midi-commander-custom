@@ -403,7 +403,7 @@ Opcional; dos filas, `Pedal` 1 y 2.
 
 | Columna | Valores | Significado |
 |---|---|---|
-| `Min_ADC`, `Max_ADC` | 0–4095 | Lecturas calibradas de talón y punta. Por defecto 80 y 3900. |
+| `Min_ADC`, `Max_ADC` | 0–4095 | Lecturas calibradas de talón y punta, la primera al menos 100 por debajo de la segunda. Con un pedal que lee más alto en el talón, primero la más baja, y `Invert` activado. Por defecto 80 y 3900. |
 | `Middle_Points` | Tres lecturas, 0–4095 | Lo que lee el pedal a un cuarto, a la mitad y a tres cuartos del recorrido, separadas por espacios: `2900 3670 3820`. Todas distintas, y entre `Min_ADC` y `Max_ADC`. Vacío si no hay. Mira [Un pedal que no sube por igual](#un-pedal-que-no-sube-por-igual). Firmware 1.41. |
 | `Curve` | Linear / Log / Exp | Log va rápida al principio del recorrido y Exp va lenta al principio. |
 | `Invert` | Y / N | Intercambia talón y punta. |

@@ -13,7 +13,7 @@ from roundtrip_support import DEMO_CSV, SAMPLE_CSV, norm, pack_csv  # noqa: E402
 import lib.binaryUnpacker as unpacker  # noqa: E402
 import lib.cmdBinaryPacker as cbp  # noqa: E402
 from lib.configCsv import read_config_csv  # noqa: E402
-from lib.configPacker import pack_config  # noqa: E402
+from lib.configPacker import pack_config, pack_flash_image  # noqa: E402
 import lib.flashLayout as layout  # noqa: E402
 
 
@@ -262,6 +262,28 @@ class RoundTripTest(unittest.TestCase):
         self.assertEqual(decoded.iloc[0]["Min_ADC"], "150")
         self.assertEqual(decoded.iloc[0]["Toe_Button"], "None")
         self.assertEqual(decoded.iloc[1]["Channel"], "Global")
+
+    def test_expression_readings_the_wrong_way_round(self):
+        """The firmware would take 80 and 3900 instead, without a word."""
+        from lib.configPacker import empty_expression_settings
+
+        sections = read_config_csv(SAMPLE_CSV)
+
+        def pack(lo, hi, points=""):
+            df = empty_expression_settings().astype(object)
+            df.loc[1, ["Min_ADC", "Max_ADC"]] = [lo, hi]
+            df["Middle_Points"] = ["", points]
+            both = {**sections, "Expression_Settings": df}
+            return pack_config(both), pack_flash_image(both)
+
+        for lo, hi in (("3800", "200"), ("2000", "2099"), ("3850", ""), ("", "100")):
+            for points in ("", "1000 2000 3000"):
+                with self.assertRaisesRegex(ValueError, "Expression pedal 2: .*below the second.*Invert"):
+                    pack(lo, hi, points)
+        # The least it takes, and what it gives back
+        decoded = unpacker.unpack_config(pack("2000", "2100")[0])[4]
+        self.assertEqual(decoded.loc[1, ["Min_ADC", "Max_ADC"]].tolist(), ["2000", "2100"])
+        pack("", "")
 
     def test_expression_as_switch(self):
         from lib.configPacker import empty_expression_settings
