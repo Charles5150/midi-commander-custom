@@ -13,6 +13,12 @@ on:
       - "docs/**"
       - "**.md"
 
+# Only the newest commit of a branch or pull request is tested: a run still
+# going for an older one is cancelled (#305).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   links:
     name: Manual links
