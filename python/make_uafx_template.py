@@ -5,7 +5,8 @@
 The UAFX pedals with two footswitches take MIDI over USB since UAFX 2.0,
 and share a few CCs: the left and right footswitches, pressed as the foot
 would, and the bypass. Presets are Program Changes 0-127 on the pedals that
-have them. MIDI is off until a channel is set in the UAFX Control app.
+have them, each loading the preset the UAFX Control app has in that slot.
+MIDI is off until the Program Change and CC channels are set in the app.
 
     python3 python/make_uafx_template.py
 """

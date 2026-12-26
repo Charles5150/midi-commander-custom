@@ -198,7 +198,7 @@ Pulsa **Start** y cada mensaje ocupa una fila:
 - una lectura en claro, como `CC 7 Volume = 100`, `Note On 60 (C4) velocity 90`, `MMC Play` o `Kemper`;
 - sus bytes tal cual, en hexadecimal.
 
-Las casillas enseñan u ocultan cada tipo de mensaje: notas, CC, PC, Pitch Bend y presión, SysEx, mensajes de sistema (Start, Stop, Song Select…), reloj, y las respuestas de la pedalera al propio configurador. El reloj, 24 por pulso, y esas respuestas, muchas por segundo mientras la Virtual Pedal está conectada, empiezan ocultos. **Channel** y **Port** afinan más. Los filtros también se aplican a lo que ya ha llegado, sobre los últimos 2000 mensajes, así que un mensaje que tapaba un filtro no se pierde.
+Las casillas enseñan u ocultan cada tipo de mensaje: notas, CC, PC, Pitch Bend y presión, SysEx, mensajes de sistema (Start, Stop, Song Select…), reloj, y las respuestas de la pedalera al propio configurador. El reloj, 24 por pulso, y esas respuestas, muchas por segundo mientras la Virtual Pedal está conectada, empiezan ocultos. **Channel** y **Port** afinan más. Los filtros también se aplican a lo que ya ha llegado, sobre los últimos 2000 mensajes, así que un mensaje que tapaba un filtro no se pierde. El reloj y las respuestas de la pedalera se cuentan aparte, 2000 de cada, así que no echan a los demás.
 
 La lista sigue los mensajes nuevos mientras está al final; si subes, se queda donde estás. **Clear** la vacía y vuelve a contar el tiempo desde cero, y **Stop** cierra las entradas.
 

@@ -306,7 +306,7 @@ Un afinador, un panic, un tap tempo: lo que debería estar bajo el mismo pie tod
 En su lugar, reserva un banco para ellos con **Global buttons bank** (`Global_Bank`) en la pestaña Global, escribe allí esos botones una vez y, en cada uno de los demás bancos, marca **Global** (`Global` `Y`) en los botones que deban seguirlo. En la pedalera el ajuste es `GLOBBANK` en el [editor](10-editing-on-the-pedal.md): el número de banco tal como lo muestra el editor, o 0 para ninguno.
 
 - Un botón global lo toma todo del mismo botón de ese banco: sus listas de pulsación corta, larga y doble, su etiqueta en la pantalla, su modo de LED, su grupo exclusivo y si está encendido. Así el afinador se ve encendido en todos los bancos a la vez, y apagarlo en uno lo apaga en todos.
-- Lo que haya escrito en el botón en su propio banco se queda como está y no se envía nunca: un botón no puede ser global y a la vez tener algo propio.
+- Lo que haya escrito en el botón en su propio banco se queda como está y no se envía nunca: un botón no puede ser global y a la vez tener algo propio. Las frases de su editor dicen lo que toma: "Global: it is button D of bank 30. Pressed, it taps the tempo."
 - Por lo demás, el banco reservado es un banco normal. Puedes estar en él, sus propios botones funcionan como siempre y es donde se editan los botones globales, en la pedalera o en el configurador. Sus propios botones no siguen a nada, así que nada puede quedarse dando vueltas.
 - `Global_Bank` en `Off`, que es lo que tienen todas las configuraciones escritas antes de esto, no redirige nada y cada botón vuelve a ser el suyo.
 - Como las macros, devuelve espacio de configuración en lugar de gastarlo: lo que ahorra son las copias.

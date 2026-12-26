@@ -179,7 +179,7 @@ En **Global Settings > MIDI/Tempo**, pon el MIDI Channel en 1 y activa Tx/Rx MID
 
 Bank Up / Down recorren los presets, y una pulsación larga salta diez. Los botones de escena forman un grupo exclusivo, así que el LED y la pantalla muestran la última escena elegida; pisar otra vez la que está encendida la apaga sin enviar nada. Los botones de pulsador actúan como si pisaras los del Quad Cortex, así que conmutan lo que tengan asignado en el modo en que esté, y los pedales de expresión mueven su Expression Pedal 1 y 2. El botón 4 del banco del looper abre la vista del Looper X con una pulsación y la cierra con la siguiente; One Shot, Half Speed y Reverse se encienden mientras están activos, contando desde que se abrió el looper.
 
-El Quad Cortex tiene un mapa MIDI fijo, así que no hay que asignar nada: en **Settings > Device > MIDI**, pon su MIDI Channel en 1, u OMNI. La plantilla envía, según el manual del Quad Cortex (CorOS 4.1.1):
+El Quad Cortex tiene un mapa MIDI fijo, así que no hay que asignar nada: en **Settings > Device > MIDI**, pon su MIDI Channel en 1, u OMNI. La plantilla envía, según el manual del Quad Cortex (CorOS 4.2.0):
 
 | Función | CC | Valores |
 |---|---|---|
@@ -189,7 +189,7 @@ El Quad Cortex tiene un mapa MIDI fijo, así que no hay que asignar nada: en **S
 | Escena | 43 | 0–5, escenas A–F |
 | Tap Tempo | 44 | 127, solo al pisar |
 | Afinador | 45 | 127 abre, 0 cierra |
-| Vista del Looper X | 48 | 0 abre, 127 cierra |
+| Vista del Looper X | 48 | 127 abre, 0 cierra |
 | Looper X One Shot, Half Speed, Reverse | 50, 51, 55 | 127, cada uno un cambio |
 | Looper X Record / Overdub, Play / Stop, Undo / Redo | 53, 54, 56 | 127, solo al pisar |
 
@@ -442,6 +442,7 @@ Los valores del Bank Select van al revés de lo que se esperaría, 1 para los pr
 | A B C D, 1 2 3 4 | Los presets P01–P08, como CC 1 con el número del preset. Forman un grupo, así que el encendido es el preset en el que estás, y pisarlo encendido lo vuelve a cargar |
 | Pulsación larga | Enciende o apaga el módulo del botón, CC 44–51 a 127 y 0: FX1, DRV, AMP e IR en A–D, EQ, FX2, DLY y RVB en 1–4 |
 | A y B a la vez | El afinador, CC 58 |
+| Pedales de expresión | El 1 es la expresión de la Smart Box, CC 11, que no está en la lista MIDI de la Pocket Master; el 2, el volumen del preset, CC 7, de 0 a 100 |
 
 Aportada por geppo1988, de los mapas de dispositivos de su fork; sin probar aquí, porque no tenemos una Sonicake a mano. Para ponerla en un banco de tu propia configuración, guarda el banco 0 como [canción](04-banks.md#canciones-un-banco-en-un-archivo-propio) y cárgala allí.
 
@@ -538,18 +539,18 @@ El tap tempo y el looper son solo para los pulsadores de la propia GX: ningún T
 
 ## Plantilla para Universal Audio UAFX
 
-**`python/templates/UAFX.csv`** es para los pedales UAFX de dos pulsadores, los amplis (Dream '65, Ruby '63, Lion '68, Woodrow '55, Enigmatic '82, Anti 1992, Knuckles '92, OX Stomp) y Golden, Starlight, Astra, Galaxy '74, Del-Verb y Max, que aceptan MIDI por USB desde UAFX 2.0. Un pedal UAFX es un dispositivo USB, como esta pedalera, así que entre los dos va una caja USB MIDI host. El MIDI del UAFX está apagado hasta que se le pone canal en la app **UAFX Control**: ponlo en 1.
+**`python/templates/UAFX.csv`** es para los pedales UAFX de dos pulsadores, los amplis (Dream '65, Ruby '63, Lion '68, Woodrow '55, Enigmatic '82, Anti 1992, Knuckles '92, OX Stomp) y Golden, Starlight, Astra, Galaxy '74, Del-Verb y Max, que aceptan MIDI por USB desde UAFX 2.0. Un pedal UAFX es un dispositivo USB, como esta pedalera, así que entre los dos va una caja USB MIDI host. El MIDI del UAFX está apagado hasta que se le ponen canales en la app **UAFX Control**, uno para **MIDI Program Change** y otro para **MIDI CC**: pon los dos en 1. Un Program Change carga el preset que la app tenga en esa ranura, así que dale también allí su ranura a cada preset que quieras (**•••** junto al preset, **Assign to PC Slot**).
 
 | Bancos | Botones |
 |---|---|
-| 0–29, `P001`–`P117` | 1 2 3 4 cargan los presets 1–120 del pedal, Program Change 0–119, en un grupo exclusivo. A y B son los pulsadores izquierdo y derecho, D pone el pedal en bypass |
+| 0–29, `P001`–`P117` | 1 2 3 4 cargan los presets de las 120 primeras ranuras de Program Change, Program Change 0–119, en un grupo exclusivo. A y B son los pulsadores izquierdo y derecho, D pone el pedal en bypass |
 
 | Función | CC | Valores |
 |---|---|---|
 | Pulsador izquierdo, derecho | 12, 13 | 1 al bajar el botón, 0 al soltarlo, como haría un pie en el pedal |
 | Bypass | 19 | 0 lo pone en bypass, encendido; 1 lo vuelve a activar |
 
-Estos son los CC que comparten los pedales UAFX; Universal Audio aún llama beta a su control por CC, y el firmware 2.0.2 arregló cómo conviven bypass, Program Change y CC, así que actualiza antes el pedal. Los potenciómetros también tienen CC, pero cada pedal los suyos, así que aquí los pedales de expresión no envían nada (`Speed`): apunta uno al CC de un potenciómetro en el configurador, o elige el pedal en **More devices** del menú **Device** para tener su mapa entero. Max, Galaxy '74 y Del-Verb no tienen presets, así que en esos solo hacen algo A, B y D. Probada en la pedalera y en la pedalera simulada: cada botón envía lo que dicen las tablas. Aún no probada con un pedal UAFX.
+Estos son los CC que comparten los pedales UAFX; Universal Audio aún llama beta a su control por CC, y el firmware 2.0.2 arregló cómo conviven bypass, Program Change y CC, así que actualiza antes el pedal. Los potenciómetros también tienen CC, pero cada pedal los suyos, así que aquí los pedales de expresión no envían nada (`Speed`): apunta uno al CC de un potenciómetro en el configurador, o elige el pedal en **More devices** del menú **Device** para tener su mapa entero. **Store preset**, en ese mismo menú, es el interruptor STORE del pedal, mantenido mientras pisas: deja el botón pisado hasta que el LED del preset parpadee rápido. Max, Galaxy '74 y Del-Verb no tienen presets, así que en esos solo hacen algo A, B y D. Probada en la pedalera y en la pedalera simulada: cada botón envía lo que dicen las tablas. Aún no probada con un pedal UAFX.
 
 ## Diez pulsadores momentáneos
 
@@ -590,7 +591,7 @@ Solo lee el concierto. Un patch sin Program Change, con Bank Select o con el nú
 
 ### Gig Performer
 
-**`python/templates/Gig_Performer.csv`**. Gig Performer da de fábrica un Program Change a cada rackspace, desde 0 y en su orden.
+**`python/templates/Gig_Performer.csv`**. Gig Performer da de fábrica un Program Change a cada rackspace, desde 0 y en su orden. En la vista Setlist un Program Change elige una parte de canción, así que allí cada banco llama a la parte que tenga su número; y ordenar los rackspaces los vuelve a numerar, salvo que des un número fijo a sus variaciones (doble clic en la variación).
 
 | Bancos | Botones |
 |---|---|
