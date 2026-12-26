@@ -450,6 +450,18 @@ class RoundTripTest(unittest.TestCase):
         d = unpacker.unpack_command(bytes(p[4:8]))
         self.assertEqual((d["KeyMode_(Key)"], d["Toggle_(CC/PB/Note)"]), ("Down", "Y"))
 
+    def test_a_wrong_sysex_string_is_not_written_empty(self):
+        """CSV_to_Flash.py and Backup_Slots.py pack with pack_sections."""
+        from lib.configPacker import empty_sysex_strings
+        from lib.slotIO import pack_sections
+
+        sections = read_config_csv(SAMPLE_CSV)
+        for text in ("F0 41 1O F7", "F0 80 F7", "01 " * 60):
+            df = empty_sysex_strings()
+            df.loc[2, "Bytes"] = text
+            with self.assertRaisesRegex(ValueError, "SysEx string 2: "):
+                pack_sections({**sections, "SysEx_Strings": df})
+
     def test_sysex_strings(self):
         from lib.configPacker import empty_sysex_strings, parse_sysex_bytes
 

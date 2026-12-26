@@ -19,7 +19,7 @@ import lib.bulkEdit as bulk
 from lib.blankConfig import blank_sections
 from lib.configCsv import SECTION_ARGS, check_whole, read_config_csv, write_config_csv
 from lib.configDiff import config_sections, diff, image_sections
-from lib.configPacker import pack_config, pack_flash_image, sysex_problem
+from lib.configPacker import check_sysex_strings, pack_config, pack_flash_image
 from lib.firmwareNeeds import warning
 from lib.configSchema import schema
 from lib.cheatSheet import cheat_sheet as _cheat_sheet
@@ -144,13 +144,7 @@ def pack(text: str):
     missing = [n for n, _ in SECTION_ARGS[:3] if n not in sections]
     if missing:
         raise ValueError(f"the configuration has no {', '.join(missing)}")
-    sysex = sections.get("SysEx_Strings")
-    if sysex is not None and "Bytes" in sysex.columns:
-        index = sysex["Index"] if "Index" in sysex.columns else range(len(sysex))
-        for i, text in zip(index, sysex["Bytes"]):
-            problem = sysex_problem(text)
-            if problem:
-                raise ValueError(f"SysEx string {i}: {problem}")
+    check_sysex_strings(sections.get("SysEx_Strings"))
     config = pack_config(sections)
     image = pack_flash_image(sections)
     pages = ceil(len(config) / FLASH_PAGE_SIZE)
