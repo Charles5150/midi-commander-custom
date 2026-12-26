@@ -90,6 +90,8 @@ Firmware versions are shown on the display at boot and reported by the tools.
 
 - **Unplugging the pedal with Write to pedal open no longer empties the slot.** In the web configurator, unplugging the pedal and plugging it in again while the dialog was open, and then pressing **Write**, erased the slot and wrote nothing. It now says the pedal was unplugged, and nothing is touched. Plugged in again, or restarted after a write, the pedal is also attached once: **What the pedal sends** could list each message two or three times. And unplugging it in the middle of a read says so, not that its firmware has no slots.
 
+- **The firmware builds in a folder with a space in its name.** PlatformIO stopped at linking, and the simulated pedal's build at once. The images are the same, byte for byte.
+
 - **The launcher sets itself up again when its Python is gone.** After updating or uninstalling the Python it was set up with, as Homebrew does by itself, **Start Configurator** never opened again, and asked for a Python that was there. It makes its environment again now, and one cut short halfway is finished, where it blamed a missing compiler.
 
 - **What a cell cannot hold is said, not dropped.** In a bank's expression pedals, a CC or channel the pedal does not take, or a value that is no number, was left out or cut to fit without a word: `Tmpo`, or CC 200. So was a switch that is not there, or a word for a number, in `Expression_Settings`. And `CSV_to_Flash.py` wrote a SysEx string with a mistake in it as an empty one. Now nothing is written until it is put right, and the message says where it is.
