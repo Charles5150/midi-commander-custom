@@ -377,6 +377,15 @@ class GuiTest(unittest.TestCase):
         v = editor.values()
         self.assertEqual((v["KeyMode_(Key)"], v["OnValue_(CC/PB)"], v["OffValue_(CC)"]), ("Set", "", "127"))
 
+    def test_a_map_entry_made_a_run_has_a_bank(self):
+        app = self.app
+        app.load_csv(CSVS[0])
+        w = app.midi_map_widgets[0]
+        self.assertEqual(w["Run_Bank"].value(), "")
+        w["Out_Type"].set("Run")
+        w["Out_Type"].cget("command")("Run")
+        self.assertEqual((w["Run_Bank"].value(), w["Run_Button"].value()), ("0", "1"))
+
     def test_a_cheat_sheet_of_what_is_edited(self):
         from unittest import mock
         import gui_configurator as g
