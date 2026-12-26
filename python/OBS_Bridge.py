@@ -126,6 +126,8 @@ def main() -> int:
         return 0
     if not 1 <= args.channel <= 16:
         parser.error("--channel is 1 to 16")
+    if not 1 <= args.port <= 65535:
+        parser.error("--port is 1 to 65535")
     scenes = [s.strip() for s in args.scenes.split(",") if s.strip()] if args.scenes else None
 
     in_name = pedal_port(mido.get_input_names(), args.midi)
