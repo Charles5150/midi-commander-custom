@@ -175,5 +175,19 @@ class UdpTest(unittest.TestCase):
         self.assertEqual(b.from_ableset(address, args), [text_sysex("Bridge", "small", "always")])
 
 
+class PortTest(unittest.TestCase):
+    def test_a_port_that_cannot_be_is_refused_at_once(self):
+        import contextlib
+        import io
+        from unittest import mock
+        import AbleSet_Bridge
+        for argv in (['--port', '0'], ['--port', '99999'], ['--listen', '99999']):
+            with self.subTest(argv=argv), mock.patch("sys.argv", ["AbleSet_Bridge.py", *argv]), \
+                    contextlib.redirect_stderr(io.StringIO()) as said, self.assertRaises(SystemExit) as end:
+                AbleSet_Bridge.main()
+            self.assertEqual(end.exception.code, 2)
+            self.assertIn("1 to 65535", said.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

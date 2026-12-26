@@ -67,6 +67,7 @@ jobs:
 
       - name: Build the simulated pedal
         run: |
+          sudo apt-get update
           sudo apt-get install -y clang lld
           sh firmware/sim/build.sh site/pedal-sim.wasm
 
