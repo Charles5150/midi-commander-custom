@@ -60,6 +60,8 @@ Firmware versions are shown on the display at boot and reported by the tools.
 
 - **A file that is not a configuration is refused on the desktop.** Opening another CSV, a spreadsheet of something else, said nothing: the window went on with the configuration it had, under the other file's name, and **Save** wrote over that file. A song opened that way was mixed with the settings of the configuration before it, and saved over the song. Both are refused now, saying what the file is, as the browser already did, and what is open stays as it was. The command line tools say it too, in place of `'Global_Settings'` or a Python error; `Song.py save` no longer writes a song with nothing in it, and `Diff_Config.py` gives 2, not "something changes", for a file that is not there.
 
+- **Copying a global button keeps the one it follows.** **Copy to banks…** on a button marked **Global** went over the global buttons bank too when it was in the range, as it is when the range goes up to 31: the button they all follow was lost, and none did anything. That bank is now left out. Loading a song into it says that the global buttons will do what the song's do.
+
 - **Stage knows a song with an accent or a long name.** A CSV may name a bank `Ñu` or `Canción`, which the pedal holds as `Nu` and `Canc`: the Stage view took it for another configuration and showed no notes, info line or place in the setlist.
 
 - **A switch held in Live pedal is let go on leaving the tab.** On a tablet, going to another tab with a finger still on a switch left it pressed on the pedal for ten seconds.
