@@ -38,6 +38,7 @@ GENERATORS = {
     "make_mainstage_template": os.path.join("templates", "MainStage.csv"),
     "make_gig_performer_template": os.path.join("templates", "Gig_Performer.csv"),
     "make_cantabile_template": os.path.join("templates", "Cantabile.csv"),
+    "make_element_template": os.path.join("templates", "Element.csv"),
     "make_ableton_live_template": os.path.join("templates", "Ableton_Live.csv"),
     "make_neural_dsp_template": os.path.join("templates", "Neural_DSP.csv"),
     "make_irio_pro_template": os.path.join("templates", "irio_Pro.csv"),

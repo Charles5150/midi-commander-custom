@@ -93,6 +93,14 @@ Hace una configuración para los aparatos de tu equipo, como **Start from Your R
 
 Pone los nombres de los patches de un concierto de MainStage en los [nombres de preset](09-the-display.md#nombres-de-preset) de la configuración, cada uno bajo su número de Program Change, para que `$N` muestre el patch; sin `--csv` solo los lista. `-o` escribe otro archivo y `--replace` quita los nombres de otros programas. Ver [Apple MainStage](11-devices.md#apple-mainstage). Una carpeta que no es un concierto termina con 2.
 
+## Element_Names: los nombres de los grafos de una sesión
+
+```bash
+.venv/bin/python python/Element_Names.py "Mi set.els" --csv mi-config.csv
+```
+
+Lo mismo con los grafos de una sesión de [Element](11-devices.md#element), cada uno bajo su MIDI Program. Un archivo que no es una sesión termina con 2.
+
 ## Setlist_Import: un setlist de otra app
 
 ```bash

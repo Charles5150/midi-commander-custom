@@ -35,7 +35,7 @@ CONTROL_BANKS = {"Ableton_Live": 1, "Camelot_Pro": 0, "GX-100": 0, "Kemper_Playe
                  "MultiTracks_Playback": 0, "Neural_DSP": 0, "Sonicake_Pocket_Master": 0, "UAFX": 0, "irio_Pro": 1}
 # The templates of programs on the computer, which take MIDI over USB
 HOSTS = {"Ableton_Live": "Ableton Live", "Camelot_Pro": "Camelot Pro", "Cantabile": "Cantabile",
-         "Gig_Performer": "Gig Performer", "Logic_Live_Loops": "Logic Pro Live Loops", "MainStage": "MainStage",
+         "Element": "Element", "Gig_Performer": "Gig Performer", "Logic_Live_Loops": "Logic Pro Live Loops", "MainStage": "MainStage",
          "MultiTracks_Playback": "MultiTracks Playback", "Neural_DSP": "Neural DSP plugins", "irio_Pro": "irio pro"}
 
 

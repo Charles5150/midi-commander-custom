@@ -6,7 +6,7 @@ La pedalera habla con un ordenador por USB y con el resto de tu equipo por su to
 
 ![Por dónde entra y sale el MIDI](../images/midi-routes-es.svg)
 
-Hay configuraciones listas en `python/templates/` que ponen los controles principales de un equipo bajo tus pies sin tener que configurar nada, o casi nada, en el equipo: las Fractal [FM3](#plantilla-para-fractal-audio-fm3), [FM9](#plantilla-para-fractal-audio-fm9) y [AM4](#plantilla-para-fractal-audio-am4), la [Fender Tone Master Pro](#plantilla-para-fender-tone-master-pro), las Line 6 [HX Stomp](#plantilla-para-line-6-hx-stomp), [Helix](#plantilla-para-line-6-helix), [Helix Stadium](#plantilla-para-line-6-helix-stadium) y [POD Go](#plantilla-para-line-6-pod-go), los Neural DSP [Quad Cortex](#plantilla-para-neural-dsp-quad-cortex) y [Nano Cortex](#plantilla-para-neural-dsp-nano-cortex), el [Eventide H90](#plantilla-para-eventide-h90), los Strymon [TimeLine](#timeline), [BigSky](#bigsky), [Volante](#volante) e [Iridium](#iridium), los Meris [Enzo X, LVX y MercuryX](#plantillas-para-meris), el [Hotone Ampero II](#plantilla-para-hotone-ampero-ii), las IK Multimedia [TONEX Pedal y TONEX Board](#plantillas-para-ik-multimedia-tonex), la [Valeton GP-200](#plantilla-para-valeton-gp-200), la [Sonicake Pocket Master y Smart Box](#plantilla-para-sonicake-pocket-master-y-smart-box), las Boss [RC-600](#plantilla-para-boss-rc-600) y [GX-100 y GX-10](#plantilla-para-boss-gx-100-y-gx-10), los pedales [Universal Audio UAFX](#plantilla-para-universal-audio-uafx) y el [Kemper Player](#plantilla-para-kemper-profiler-player), y en el ordenador [MainStage](#apple-mainstage), [Gig Performer](#gig-performer), [Cantabile](#cantabile), [Ableton Live](#ableton-live), los [plugins de Neural DSP](#plugins-de-neural-dsp), la app de rack de guitarra [irio pro](#irio-pro) y cualquier DAW que acepte un [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig); un [pasapáginas](#pasar-página-forscore-onsong-mobilesheets) para forScore, OnSong y MobileSheets y [Zoom](#zoom) para videollamadas, como teclado USB; [OBS Studio](#obs-studio-escenas-grabación-y-emisión), con los LED encendidos por OBS; y, para ningún aparato en concreto, [diez pulsadores momentáneos](#diez-pulsadores-momentáneos). Para usar una, ábrela con **Open a CSV File…** en el configurador y pulsa **Write to pedal**, o desde un terminal:
+Hay configuraciones listas en `python/templates/` que ponen los controles principales de un equipo bajo tus pies sin tener que configurar nada, o casi nada, en el equipo: las Fractal [FM3](#plantilla-para-fractal-audio-fm3), [FM9](#plantilla-para-fractal-audio-fm9) y [AM4](#plantilla-para-fractal-audio-am4), la [Fender Tone Master Pro](#plantilla-para-fender-tone-master-pro), las Line 6 [HX Stomp](#plantilla-para-line-6-hx-stomp), [Helix](#plantilla-para-line-6-helix), [Helix Stadium](#plantilla-para-line-6-helix-stadium) y [POD Go](#plantilla-para-line-6-pod-go), los Neural DSP [Quad Cortex](#plantilla-para-neural-dsp-quad-cortex) y [Nano Cortex](#plantilla-para-neural-dsp-nano-cortex), el [Eventide H90](#plantilla-para-eventide-h90), los Strymon [TimeLine](#timeline), [BigSky](#bigsky), [Volante](#volante) e [Iridium](#iridium), los Meris [Enzo X, LVX y MercuryX](#plantillas-para-meris), el [Hotone Ampero II](#plantilla-para-hotone-ampero-ii), las IK Multimedia [TONEX Pedal y TONEX Board](#plantillas-para-ik-multimedia-tonex), la [Valeton GP-200](#plantilla-para-valeton-gp-200), la [Sonicake Pocket Master y Smart Box](#plantilla-para-sonicake-pocket-master-y-smart-box), las Boss [RC-600](#plantilla-para-boss-rc-600) y [GX-100 y GX-10](#plantilla-para-boss-gx-100-y-gx-10), los pedales [Universal Audio UAFX](#plantilla-para-universal-audio-uafx) y el [Kemper Player](#plantilla-para-kemper-profiler-player), y en el ordenador [MainStage](#apple-mainstage), [Gig Performer](#gig-performer), [Cantabile](#cantabile), [Element](#element), [Ableton Live](#ableton-live), los [plugins de Neural DSP](#plugins-de-neural-dsp), la app de rack de guitarra [irio pro](#irio-pro) y cualquier DAW que acepte un [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig); un [pasapáginas](#pasar-página-forscore-onsong-mobilesheets) para forScore, OnSong y MobileSheets y [Zoom](#zoom) para videollamadas, como teclado USB; [OBS Studio](#obs-studio-escenas-grabación-y-emisión), con los LED encendidos por OBS; y, para ningún aparato en concreto, [diez pulsadores momentáneos](#diez-pulsadores-momentáneos). Para usar una, ábrela con **Open a CSV File…** en el configurador y pulsa **Write to pedal**, o desde un terminal:
 
 ```bash
 .venv/bin/python python/CSV_to_Flash.py python/templates/FM3.csv
@@ -565,7 +565,7 @@ Aportada por Johnny Marnell.
 
 ## Plantillas para programas del ordenador
 
-Plantillas para los programas que tocan en directo desde un ordenador, con la pedalera en su USB: cuatro para MainStage, Gig Performer, Cantabile y Ableton Live, una para los [plugins de Neural DSP](#plugins-de-neural-dsp), otra para el looper [Loopy Pro](#loopy-pro), otra para la app de rack de guitarra [irio pro](#irio-pro), otra, [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig), para el transporte de casi cualquier DAW, tres para los reproductores de canciones y pistas de acompañamiento, [MultiTracks Playback](#multitracks-playback), [Camelot Pro](#camelot-pro) y [AbleSet](#ableset), y una para los [Live Loops de Logic Pro](#live-loops-de-logic-pro). Se apoyan en lo que funciona sin aprender nada: un Program Change donde el programa responde a uno, y sus propios atajos de teclado, que la pedalera teclea como lo haría un teclado USB. Los atajos van a la ventana que está delante, así que en el escenario deja el programa ahí. Lo que un programa no tiene como atajo sale como un CC, para aprenderlo una vez; los pedales de expresión envían los CC 11 y 1, expresión y rueda de modulación, a los que la mayoría de instrumentos responden tal cual.
+Plantillas para los programas que tocan en directo desde un ordenador, con la pedalera en su USB: cinco para MainStage, Gig Performer, Cantabile, Element y Ableton Live, una para los [plugins de Neural DSP](#plugins-de-neural-dsp), otra para el looper [Loopy Pro](#loopy-pro), otra para la app de rack de guitarra [irio pro](#irio-pro), otra, [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig), para el transporte de casi cualquier DAW, tres para los reproductores de canciones y pistas de acompañamiento, [MultiTracks Playback](#multitracks-playback), [Camelot Pro](#camelot-pro) y [AbleSet](#ableset), y una para los [Live Loops de Logic Pro](#live-loops-de-logic-pro). Se apoyan en lo que funciona sin aprender nada: un Program Change donde el programa responde a uno, y sus propios atajos de teclado, que la pedalera teclea como lo haría un teclado USB. Los atajos van a la ventana que está delante, así que en el escenario deja el programa ahí. Lo que un programa no tiene como atajo sale como un CC, para aprenderlo una vez; los pedales de expresión envían los CC 11 y 1, expresión y rueda de modulación, a los que la mayoría de instrumentos responden tal cual.
 
 En las tablas, Ctrl, Shift y Cmd son las teclas que la pedalera mantiene con la tecla; los modificadores del comando Key están en [Teclas del teclado](06-commands.md#teclas-del-teclado).
 
@@ -608,6 +608,43 @@ Aprende los CC una vez en **Options > Global MIDI**, con **Momentary** marcado, 
 | 0–31, `S000`–`S031` | Al entrar en el banco se carga la canción del set list con ese número de programa. 1 y 2 el estado anterior y el siguiente (Shift+T, T), 3 reproducir / parar, 4 pánico, A B C FX1–FX3, D tap tempo |
 
 Cantabile responde a los Program Change mediante un binding: añade uno en el background rack desde la entrada MIDI de la pedalera, con Program Change, al set list, cargando la canción por su número de programa. Asigna el resto igual, con **Learn Binding**: tap tempo CC 20, reproducir / parar CC 21 y pánico CC 22, cada uno 127 al pisar y 0 al soltar. FX1–FX3, CC 24–26, 127 activo y 0 apagado, son para parámetros de plugins.
+
+### Element
+
+**`python/templates/Element.csv`**, para [Element](https://github.com/kushview/element), el host de plugins gratuito de Kushview para macOS, Windows y Linux. Un Program Change selecciona el grafo que tiene ese **MIDI Program**, que Element cuenta desde 1, igual que los nombres de los bancos.
+
+| Bancos | Botones |
+|---|---|
+| 0–31, `G001`–`G032` | Al entrar en el banco se selecciona el grafo con ese MIDI Program, y la línea de información muestra su nombre. 1–4 ponen un plugin en bypass (`BYP1`–`BYP4`), A reproducir, B parar, C pánico, D tap tempo |
+
+**En Element, una vez:**
+
+1. **Preferences > MIDI**: marca la pedalera en **Active MIDI Inputs**, y pon **Transport: MIDI Start/Stop** en **Yes** para A y B. El pánico no necesita nada.
+2. En los ajustes de cada grafo, dale su propio **MIDI Program**: 1 para `G001`, 2 para `G002`. Deja **MIDI Channel** en **Omni**, o incluye el canal 1. Lo mejor es dejar el **Rendering Mode** de los grafos en **Single**: solo suena el grafo seleccionado.
+3. Para el tap tempo, haz clic derecho en **TAP**, junto al tempo, elige **MIDI Learn Tap Tempo** y pisa D: CC 20.
+4. Para un bypass, pulsa **map** arriba a la derecha (**learn** en las versiones posteriores a la 1.2), pon el plugin en bypass con el ratón y pisa uno de 1–4: CC 24–27, 127 en bypass y 0 no, así que un botón encendido es un plugin en bypass. Cualquier otro mando o interruptor de un plugin se aprende igual, y los pedales de expresión, CC 11 y CC 1, también.
+
+Los pasos 3 y 4 necesitan Element 1.2. Las asignaciones se guardan en la sesión, y **View > MIDI Mappings** las lista.
+
+Un CC aprendido en varios grafos mueve el plugin de cada uno, sea cual sea el grafo seleccionado. La plantilla va a la par: 1–4 envían el mismo CC en todos los bancos y, con [**Link toggles**](05-buttons.md#toggles-enlazados) activado, un bypass puesto en un banco está encendido en todos. Para uno que sea de un solo grafo, dale otro CC al botón de su banco. Learn tampoco guarda el canal, al menos hasta la 1.2: un CC aprendido responde en todos hasta que pongas **Channel** en su asignación, así que no cuentes con el mismo CC en dos canales.
+
+**Los nombres de los grafos.** La línea de información es `$N`, el [nombre de preset](09-the-display.md#nombres-de-preset) del último programa seleccionado. `Element_Names.py` los lee de la sesión, ya guardada, y los pone en la configuración, cortados a los 8 caracteres que guarda la pedalera:
+
+```bash
+.venv/bin/python python/Element_Names.py "Mi set.els"                                  # listarlos
+.venv/bin/python python/Element_Names.py "Mi set.els" --csv python/templates/Element.csv -o mi-element.csv
+```
+
+Solo lee la sesión. Un grafo sin MIDI Program, o con el de otro, se deja fuera, y lo dice.
+
+**El tempo.** D pone el tempo de la pedalera a la vez que marca el de Element. En lugar de marcar los dos, uno puede seguir al otro:
+
+- **Element sigue a la pedalera**: pon **Clock Source** en **MIDI Clock** en **Preferences > General**, activa **EXT** junto al tempo y arranca el reloj de la pedalera con un [comando `Tap`](07-tempo.md#tap-tempo) en **Clock**.
+- **La pedalera sigue a Element**: elige la pedalera como **MIDI Output Device** y pon **Generate MIDI Clock** en **Yes** en **Preferences > MIDI**. La plantilla lleva `Clock_Follow` activado.
+
+Element no envía nada cuando cambias un grafo o un bypass en el ordenador, así que la pedalera no los sigue: cámbialos desde la pedalera.
+
+Probado en Element 1.1.1 para macOS, con los mensajes de la pedalera enviados desde un puerto MIDI virtual: los grafos, reproducir, parar y seguir el reloj. Las asignaciones y el reloj propio de Element están como los tiene el código de la 1.2.0.
 
 ### Ableton Live
 
