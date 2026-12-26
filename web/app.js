@@ -13,7 +13,7 @@ import { Undo } from "./undo.js";
 import * as setlist from "./setlist.js";
 import { int, col, cell, writeCell, findRow, sectionLater, takeIn, rowLater as makeRowLater, rowsLater } from "./sections.js";
 
-const history = new History(new IndexedStore());
+const slotHistory = new History(new IndexedStore());
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -2325,12 +2325,14 @@ async function backupSlots() {
 }
 
 // What a slot held, kept before it is written over (#214). Says why, if it
-// could not be kept; nothing stops the write for that
+// could not be kept; nothing stops the write for that. The simulated pedal's
+// are not kept: a few tries there would push out what the real one held
 async function keepSlot(slot, data, image) {
+  if (state.simulated) return "";
   try {
     const sections = state.tools.imageToSections(data, image);
     const name = (sections.Global_Settings.rows.find((r) => r[0] === "ConfigName") || [, ""])[1].trim();
-    await history.keep(slot, name, state.tools.sectionsToCsv(sections));
+    await slotHistory.keep(slot, name, state.tools.sectionsToCsv(sections));
     return "";
   } catch (e) {
     console.warn("Could not keep the slot", e);
@@ -2341,7 +2343,7 @@ async function keepSlot(slot, data, image) {
 async function previousVersions() {
   if (state.busy || !state.tools) return;
   let found;
-  try { found = await history.versions(); } catch (e) { toast(`The previous versions could not be read: ${e.message}`, "error"); return; }
+  try { found = await slotHistory.versions(); } catch (e) { toast(`The previous versions could not be read: ${e.message}`, "error"); return; }
   const dlg = h("dialog", { class: "dialog previous-dialog" });
   const close = () => dlg.close();
   const use = async (v, write) => {
