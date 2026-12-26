@@ -75,7 +75,7 @@ With the pedal connected, the Expression tab shows each expression pedal live: a
 
 Every change is checked as it is made. When the configuration could not be packed, a red line under the header says what is wrong and where, and it can be neither saved nor written until that is fixed.
 
-The whole page works from the keyboard and with a screen reader: every field has a name, the tab, bank, button and press being edited are marked as the current one, and after a click or a change the focus stays where it was. Messages are read out as they appear.
+The whole page works from the keyboard and with a screen reader: every field has a name, the tab, bank, button and press being edited are marked as the current one, and after a click or a change the focus stays where it was. The **File** menu goes by the arrow keys, **Home** and **End**. Messages are read out as they appear.
 
 ## Undo and redo
 
@@ -126,7 +126,7 @@ The notes are kept in the CSV, in a `Notes` column of `Bank_Naming`, and in a so
 
 Safari has no Web MIDI, and on iOS every browser is Safari underneath. Some apps add Web MIDI to the pages they open: **Web MIDI Browser**, free on the App Store, is one. Turn **SysEx** on in its settings, which it leaves off, then open the page in it and connect the pedal to the iPad's USB-C port, or through Apple's Lightning to USB 3 camera adapter with its charger plugged in; the pedal runs on the power of its USB cable.
 
-Connecting, reading and writing slots, editing, **Live pedal** and **Stage** work as on a computer. **Full screen** covers the page rather than the screen, which these apps do not give a page, with **×** in the corner to leave it. **Save as CSV**, a song file and the cheat sheet open the share sheet, where **Save to Files** keeps them. The firmware cannot be updated: no browser on iOS has WebUSB, so use a computer. The first visit loads Python and pandas, about 20 MB; better on Wi-Fi.
+Connecting, reading and writing slots, editing, **Live pedal** and **Stage** work as on a computer. **Full screen** covers the page rather than the screen, which these apps do not give a page, with **×** in the corner, or **Esc** on a keyboard, to leave it. **Save as CSV**, a song file and the cheat sheet open the share sheet, where **Save to Files** keeps them. The firmware cannot be updated: no browser on iOS has WebUSB, so use a computer. The first visit loads Python and pandas, about 20 MB; better on Wi-Fi.
 
 ## Firmware
 
