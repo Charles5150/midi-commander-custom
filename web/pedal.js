@@ -29,6 +29,7 @@ export const SCREEN_WIDTH = 130;         // columns in the pedal's buffer, 128 s
 export const SCREEN_HEIGHT = 64;
 const SCREEN_PARTS = (SCREEN_HEIGHT / 8) * 2;
 const SCREEN_PART_BYTES = SCREEN_WIDTH / 2;
+const GONE = "the pedal was disconnected";
 const WRITE_TRIES = 4;                    // see slotIO._write_chunk (#147)
 
 // iPadOS says it is a Mac, but a Mac has no touch screen
@@ -40,6 +41,8 @@ export const noWebMidi = () => isIOS()
 
 export class Timeout extends Error {}
 export class NotFound extends Error {}
+// Not a Timeout: that is a pedal which may answer yet, or firmware that cannot
+export class Gone extends Error {}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const matches = (port) => /STM|MIDI Commander/.test(port.name || "");
@@ -224,7 +227,8 @@ export class Pedal {
   close() {
     this.input.removeEventListener("midimessage", this._listen);
     this.access.removeEventListener("statechange", this._state);
-    this.waiters.forEach((w) => w.reject(new Timeout("closed")));
+    this.closed = true;
+    this.waiters.forEach((w) => { clearTimeout(w.timer); w.reject(new Gone(GONE)); });
     this.waiters = [];
   }
 
@@ -253,12 +257,16 @@ export class Pedal {
     this.queue = [];
   }
 
+  // Once closed nothing is sent: plugged in again the pedal is there, on the
+  // same port, and would do as told with nobody listening to its answer
   send(data) {
+    if (this.closed) return;
     this.output.send([0xf0, MANUF_ID, ...data, 0xf7]);
   }
 
   // The data after the answer code rsp; accept can pass over stale answers
   waitFor(rsp, timeout = 2000, accept = null) {
+    if (this.closed) return Promise.reject(new Gone(GONE));
     const i = this.queue.findIndex((m) => m[1] === rsp && (!accept || accept(m.slice(2))));
     if (i >= 0) return Promise.resolve(this.queue.splice(i, 1)[0].slice(2));
     return new Promise((resolve, reject) => {
