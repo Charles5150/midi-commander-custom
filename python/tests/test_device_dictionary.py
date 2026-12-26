@@ -22,7 +22,7 @@ TEMPLATES = os.path.join(ROOT, "templates")
 SOFTWARE = {"Ableton_Live", "Camelot_Pro", "Cantabile", "Gig_Performer", "Logic_Live_Loops", "MainStage",
             "MultiTracks_Playback", "Neural_DSP", "irio_Pro"}
 # A whole configuration for no device in particular
-SOFTWARE |= {"AbleSet", "Jam_Momentary", "Loopy_Pro", "Mackie_Control", "OBS", "Page_Turner", "Zoom"}
+SOFTWARE |= {"AbleSet", "Fractal_Bridge", "Jam_Momentary", "Loopy_Pro", "Mackie_Control", "OBS", "Page_Turner", "Zoom"}
 
 
 def template_sections(name):

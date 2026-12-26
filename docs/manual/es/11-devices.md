@@ -967,6 +967,42 @@ gt1000> fx DELAY 1
 
 Todavía no se ha probado con una GT-1000 de verdad. Las direcciones, la estructura de los ASSIGN y los números de destino son los de la MIDI Implementation de Roland para la GT-1000 (versión 4.01), y un test compara la tabla del firmware con la de las herramientas, así que si alguna unidad no está de acuerdo, el arreglo estará en esa tabla y en ningún otro sitio.
 
+## En los dos sentidos con un Fractal
+
+A un Fractal Axe-Fx III, FM3, FM9 o AM4 se le puede preguntar por USB cómo está, y de eso se encarga un programa pequeño en el ordenador, `Fractal_Bridge.py`: la pedalera muestra las escenas y los efectos por su nombre, y sus LED lo que está encendido de verdad, se haya cambiado con el pie, en el aparato o en su editor. El Fractal y la pedalera van los dos al ordenador por USB, y no hay nada que asignar en el Fractal. Sin ordenador en el escenario, usa la plantilla de la [FM3](#plantilla-para-fractal-audio-fm3), la [FM9](#plantilla-para-fractal-audio-fm9) o la [AM4](#plantilla-para-fractal-audio-am4), que solo envían.
+
+El puente funciona con su propia plantilla, **`python/templates/Fractal_Bridge.csv`**:
+
+| Bancos | Botones |
+|---|---|
+| 0, `SCEN` | Las escenas 1–8, cada una con las cinco primeras letras de su nombre; la que no tiene nombre dice `SC1`–`SC8`. La AM4 tiene cuatro |
+| 1, `FX`, y 2, `FX2` | Encienden y apagan los efectos que tiene el preset, dieciséis como mucho, cada uno con su nombre: `DRV1` Drive 1, `DLY1` Delay 1. Cambian con el preset. Un botón sin nada que encender dice `-` |
+| 3, `CTRL` | 1 y 2 el preset anterior y el siguiente, 3 el afinador, 4 el tap tempo; A B C D el Record, Play, Undo y Once del looper, encendidos según esté el looper |
+
+Los nombres del preset y de la escena salen en la línea de arriba, `Plexi 50W / Rhythm`. Los pedales de expresión envían los CC 16 y 17 en el canal 1, que el puente deja pasar: para usarlos, asígnalos como **External 1** y **External 2** en **SETUP > MIDI/Remote**.
+
+**Para ponerlo en marcha:**
+
+1. Conecta el Fractal y la pedalera al ordenador por USB. En Windows, el Fractal necesita el controlador USB de Fractal Audio.
+2. Carga `python/templates/Fractal_Bridge.csv` en la pedalera, desde cualquiera de los dos configuradores.
+3. Arranca el puente:
+
+```bash
+.venv/bin/python python/Fractal_Bridge.py
+```
+
+Dice *Connected to FM3*, o el que encuentre. Déjalo funcionando mientras tocas; Ctrl+C lo para, apaga los LED y devuelve a los botones sus etiquetas. Si el Fractal está apagado, la pantalla dice *no Fractal* y el puente lo espera. Las opciones están en [Fractal_Bridge](13-command-line-tools.md#fractal_bridge-un-fractal-desde-la-pedalera): los efectos que encienden los bancos FX, en tu orden, y la nota del afinador en la pantalla.
+
+**Sin un Fractal**, `--simulate` pone en su lugar una FM3 inventada con tres presets, para ver lo que hace en tu pedalera.
+
+<details><summary>Por dentro</summary>
+
+Los botones envían CC en el canal 16, las escenas del 30 al 37, los efectos del 40 al 55 y `CTRL` del 20 al 27, y al entrar en un banco sale el CC 19 con su número, para que el puente sepa qué nombres escribir. Lo que la pedalera envía en cualquier otro canal pasa al Fractal tal cual, así que puedes añadir bancos tuyos a la plantilla. El puente habla con el aparato con el SysEx del documento de Fractal [MIDI for Third-Party Devices](https://www.fractalaudio.com/downloads/misc/Axe-Fx%20III%20MIDI%20for%203rd%20Party%20Devices.pdf). El aparato no avisa cuando algo cambia, así que el puente pregunta unas ocho veces por segundo, de una en una: un cambio hecho en el aparato se ve en medio segundo más o menos, y uno hecho con el pie, en el acto. `LED_Feedback`, activado en la plantilla, enciende los botones, y los nombres van como [etiquetas de los botones](09-the-display.md#etiquetas-de-los-botones) y [texto desde el ordenador](09-the-display.md#texto-desde-el-ordenador). La plantilla es una configuración completa, que queda fuera de [Tu equipo](#tu-equipo-varios-aparatos-a-la-vez).
+
+</details>
+
+Probado en la pedalera simulada, que ejecuta el mismo firmware que la pedalera, con la FM3 inventada: los nombres, los LED siguiendo al aparato y a la pedalera, los presets y el looper. Todavía no probado con un Fractal de verdad; Fractal solo documenta estos mensajes para la Axe-Fx III, y se sabe por otros proyectos que la FM3, la FM9 y la AM4 contestan a los mismos. Si tienes uno, [cuenta qué tal va](https://github.com/Charles5150/midi-commander-custom/issues). La plantilla la hace `python/make_fractal_bridge_template.py`.
+
 ## Seguir a una MOD Dwarf
 
 Una MOD Dwarf también puede encender los LEDs de la pedalera, con solo `LED_Feedback` (**Follow the computer** en la pestaña **Global** del configurador): cuando la Dwarf devuelve el CC de un control que la pedalera conmuta, los botones toggle que lo envían se encienden o se apagan como en la Dwarf, se haya cambiado el control como se haya cambiado. Solo entra por USB, porque la pedalera no tiene toma MIDI IN. Una Dwarf que informe en otro CC, o con otros valores, se sigue con un comando [`Listen`](06-commands.md#escuchar-otro-cc) en el botón.

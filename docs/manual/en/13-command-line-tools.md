@@ -197,6 +197,21 @@ Talks OSC to AbleSet and MIDI to the pedal, with the [AbleSet template](11-devic
 - **The display.** `--place` puts the song and section elsewhere (`small` by default, the whole top line in small letters), and `--channel` follows a template moved to another channel. `--midi` takes part of another port's name, from `--list`.
 - **When AbleSet goes.** If AbleSet is not open, or stops answering for five seconds, the display says *no AbleSet*, the LEDs go dark, and the bridge asks again every five seconds. The buttons' commands still go out meanwhile.
 
+## Fractal_Bridge: a Fractal from the pedal
+
+```bash
+.venv/bin/python python/Fractal_Bridge.py
+.venv/bin/python python/Fractal_Bridge.py --effects "Drive 1,Drive 2,Delay 1,Reverb 1"
+.venv/bin/python python/Fractal_Bridge.py --simulate
+```
+
+Talks to an Axe-Fx III, FM3, FM9 or AM4 and to the pedal, both on the computer over USB, with the [bridge's template](11-devices.md#two-way-with-a-fractal) on the pedal, until Ctrl+C: the scenes and the preset's effects by name on the buttons and lit as they are, the preset and the scene on the display, the looper, the tuner and tap.
+
+- **Effects.** The FX banks switch the effects each preset has, drives and wah first, the amp and cab last. `--effects` fixes them, up to sixteen, by the names the Fractal gives them or their labels, `Drive 1` or `DRV1`, in the order of the buttons; one the preset does not have leaves its button at `-`.
+- **The tuner.** The tuner button works over USB, but the unit only sends the note on its MIDI Out jack, with **Send Realtime SysEx** on in its settings. With that jack going into a MIDI interface, `--tuner` takes part of the interface's port name, and the display shows the note and the cents, `E -12`, while the tuner is on.
+- **Ports and channels.** The Fractal's port is found by its name; `--device` takes part of another, from `--list`. `--device-channel` is the unit's MIDI channel, 1 by default, which the preset buttons use, `--channel` follows a template moved to another channel than 16, and `--midi` and `--place` are as in [OBS_Bridge](#obs_bridge-obs-studio-from-the-pedal), with the names on the whole top line, `small`, by default.
+- **When the Fractal goes.** After three seconds without an answer the LEDs go dark, the display says *no Fractal*, and the bridge looks for it again every three seconds.
+
 ## Kemper_Sim: a Kemper to try Kemper_Mode without one
 
 ```bash
