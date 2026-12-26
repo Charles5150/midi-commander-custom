@@ -1502,6 +1502,47 @@ test("with Kemper_Mode, the button LEDs show the amp's tuner too", async () => {
   assert.deepEqual(Array.from(sim.leds()), before, "an amp that stops answering gives the LEDs back");
 });
 
+test("the amp's tuner wakes the pedal and keeps it awake (before 1.68, the screen went out while tuning)", async () => {
+  const sim = simWithDemo(await flashWith(packDemo([
+    "g = d['Global_Settings']",
+    "g.loc[g.Label == 'Kemper_Mode', 'Value'] = 'Y'",
+    "g.loc[g.Label == 'Sleep_After_Min', 'Value'] = '1'",
+  ].join("\n"))));
+  const kemper = (page, param, value) => { sim.usbIn(kemperParam(page, param, value)); sim.run(60); };
+  sim.run(61000);
+  assert.ok(!sim.e.sim_screen_on(), "asleep after a minute");
+  kemper(0x7f, 0x7e, 1);                    // the tuner opened on the amp
+  assert.ok(sim.e.sim_screen_on(), "awake");
+  kemper(0x7d, 0x54, 57);
+  for (let i = 0; i < 35; i++) {            // over a minute of tuning, nobody touching the pedal
+    kemper(0x7c, 0x0f, 8192 + 10 * i);
+    sim.run(1940);
+  }
+  assert.ok(sim.e.sim_screen_on(), "and still awake");
+  kemper(0x7f, 0x7e, 0);                    // closed: the minute counts from here
+  sim.run(58000);
+  assert.ok(sim.e.sim_screen_on());
+  sim.run(3000);
+  assert.ok(!sim.e.sim_screen_on(), "asleep again");
+  assert.deepEqual(sim.leds(), Array(10).fill(0), "with the LEDs out");
+});
+
+test("the editor opened over the amp's tuner lights its LEDs, and closed gives the tuner back (before 1.68, its screen stayed)", async () => {
+  const sim = simWithDemo(await flashWith(packDemo("g = d['Global_Settings']\ng.loc[g.Label == 'Kemper_Mode', 'Value'] = 'Y'")));
+  sim.run(10000);
+  const kemper = (page, param, value) => { sim.usbIn(kemperParam(page, param, value)); sim.run(60); };
+  kemper(0x7f, 0x7e, 1);
+  const tuner = Array.from(sim.screen());
+  assert.deepEqual(sim.leds(), Array(10).fill(0), "no note yet: dark");
+  holdBoth(sim);
+  assert.ok(sim.leds().every((l) => l), "the editor lights them all");
+  assert.notDeepEqual(Array.from(sim.screen()), tuner);
+  kemper(0x7f, 0x7e, 1);                    // the amp is still there
+  holdBoth(sim);
+  assert.deepEqual(Array.from(sim.screen()), tuner, "the tuner again");
+  assert.deepEqual(sim.leds(), Array(10).fill(0));
+});
+
 // The GT-1000 answering a question: DT1 with the address as four 7 bit bytes
 function gtData(address, data) {
   const body = [(address >> 24) & 0x7f, (address >> 16) & 0x7f, (address >> 8) & 0x7f, address & 0x7f, ...data];

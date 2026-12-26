@@ -40,6 +40,8 @@ Firmware versions are shown on the display at boot and reported by the tools.
 
 - **A command turned off outside the buttons can be saved.** In the desktop configurator, unticking **On** in the **At power on** list, on a bank switch or in what entering a bank sends, in a file that had no command turned off there, as the demo and the templates, made saving fail with `Invalid value 'Y' for dtype 'float64'`; undo and writing to the pedal stopped at the same point.
 
+- **The Kemper's tuner keeps the pedal awake.** With `Kemper_Mode` and `Sleep_After_Min` on, the pedal's screen went out in the middle of a long tuning, as nobody touches the pedal meanwhile, and a pedal asleep stayed dark when the tuner was opened on the amp, with only its LEDs lit. It now wakes for the tuner and stays awake while it is up. The on-pedal editor opened over the tuner also lights its LEDs, and gives the tuner back when closed, where its own screen stayed until the next reading.
+
 - **Nineteen more devices from OpenMIDI.** The Boss RC-5 and SY-200, the Alesis SR18, the Tone King Royce, the Valeton GP-150 and others are now under **More devices**, 589 in all, and the maps of nine already there are brought up to date. A CC whose range was written as `0-18` stops at 18: picking it sent 127.
 
 - **A scene renamed in OBS keeps its button.** With the scenes picked by name, `OBS_Bridge.py --scenes`, renaming one in OBS left its button dark and asking for the old name until the bridge was started again; it now follows, as the inputs did. A damaged MainStage concert is said to be so by `MainStage_Names.py`, where it stopped with a Python error. Tools only.

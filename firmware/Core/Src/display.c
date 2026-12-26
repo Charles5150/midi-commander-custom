@@ -1094,6 +1094,7 @@ void display_editor(const char *title, const char lines[][DISPLAY_EDIT_COLS + 1]
 		uint8_t count, uint8_t cursor){
 	banner_on = 0;
 	editor_on = 1;
+	leds_set_only(0);	// the editor's LEDs, not those of a tuner under it
 	overlay_until = 0;
 	refresh_pending = 0;
 
@@ -1119,6 +1120,7 @@ void display_editor(const char *title, const char lines[][DISPLAY_EDIT_COLS + 1]
 void display_editor_end(void){
 	editor_on = 0;
 	refresh_pending = 1;
+	tuner_dirty = 1;	// a tuner still up is drawn again
 }
 
 /*
@@ -1518,9 +1520,10 @@ void display_tuner(bool on){
 	tuner_on = on;
 	tuner_note = TUNER_NO_NOTE;	// until the amp hears one
 	tuner_deviance = TUNER_CENTRE;
-	tuner_dirty = 1;
-	leds_set_only(on ? LEDS_ONLY : 0);	// dark until a note; then the LEDs, as they were
-	if(!on) refresh_pending = 1;	// the bank screen, as it was
+	tuner_dirty = 1;		// drawn, and the LEDs with it, from the main loop
+	if(on) return;
+	leds_set_only(0);		// the LEDs and the bank screen, as they were
+	refresh_pending = 1;
 }
 
 void display_tuner_note(uint8_t note){
@@ -1611,7 +1614,9 @@ void display_task(void){
 	if(editor_on) return;	// the editor draws its own screen
 	if(tuner_on){
 		// The tuner has the screen; the rest waits under it, the banner
-		// too, and comes back when it closes
+		// too, and comes back when it closes. Nobody touches the pedal
+		// while tuning, so it is kept awake, or woken, for as long
+		sleep_note_activity();
 		if(ssd1306_Busy()) return;
 		banner_on = 0;
 		if(tuner_dirty) draw_tuner();
