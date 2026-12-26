@@ -1148,6 +1148,46 @@ test("A-D, or ten seconds without a press, drop the Bank Direct chooser", async 
   assert.deepEqual(state.labels, home);
 });
 
+test("a text for a moment ends though another comes as it scrolls, and a saved scene leaves the song's name (before 1.68, one stayed for good and the other went)", async () => {
+  const sim = simWithDemo(await flashWith(packDemo([
+    "b = d['Button_Settings'] = d['Button_Settings'].astype(object)",
+    "for s in ('LongPress_Settings', 'DoublePress_Settings'): d[s] = d[s].iloc[0:0]",
+    "home = lambda sw: (b.Bank_Number.astype(str) == '0') & (b.Button_Identifier.astype(str) == sw)",
+    "for sw in '123': b.loc[home(sw), [c for c in b.columns if c[1:2] == '_' and c[0] in 'ABCDEFGHIJ']] = ''",
+    "cols = ['A_CommandType', 'A_KeyMode_(Key)', 'A_Channel_(PC/CC/Note/PB)', 'A_Number_(PC/CC/Note)', 'A_OnValue_(CC/PB)']",
+    "b.loc[home('1'), cols] = ['CCInc', 'Up', '1', '7', '10']",
+    "b.loc[home('2'), cols] = ['Scene', 'Save', '', '3', '']",
+    "b.loc[home('3'), cols] = ['Scene', '', '', '', '2']",
+  ].join("\n"))));
+  const text = (place, how, words) => sim.usbIn([0xf0, 0x7d, 72, place, how, ...[...words].map((c) => c.charCodeAt(0)), 0xf7]);
+  sim.run(10000);
+  text(2, 2, "A VERY LONG TEXT FOR A MOMENT");
+  sim.run(1500);
+  text(0, 0, "MY SONG");                    // as the other is on its way
+  sim.run(300);
+  assert.ok(!infoLineIs(sim, "MY SONG"));
+  sim.run(8000);
+  assert.ok(infoLineIs(sim, "MY SONG"), "the moment is over");
+
+  tap(sim, 1);
+  sim.run(300);
+  assert.ok(textAt(sim, 46, 38, "SCENE"), "SAVED SCENE");
+  text(0, 2, "HELLO");                      // comes by itself: after the notice
+  sim.run(300);
+  assert.ok(textAt(sim, 46, 38, "SCENE"));
+  sim.run(3000);
+  assert.ok(infoLineIs(sim, "HELLO"));
+  sim.run(3000);
+  assert.ok(infoLineIs(sim, "MY SONG"), "still the song's name");
+
+  tap(sim, 1);
+  sim.run(300);
+  tap(sim, 0);                              // a press: its readout, on the bank's screen
+  sim.run(200);
+  assert.ok(infoLineIs(sim, "CC7=11"));
+  assert.ok(!textAt(sim, 46, 38, "SCENE"), "not half over the notice");
+});
+
 test("a Scene Save stores the bank's toggles into a scene, kept after a restart", async () => {
   const sim = simWithDemo();
   let pedal = await Pedal.open(sim.access);

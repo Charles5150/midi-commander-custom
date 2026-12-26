@@ -40,6 +40,10 @@ Firmware versions are shown on the display at boot and reported by the tools.
 
 - **A command turned off outside the buttons can be saved.** In the desktop configurator, unticking **On** in the **At power on** list, on a bank switch or in what entering a bank sends, in a file that had no command turned off there, as the demo and the templates, made saving fail with `Invalid value 'Y' for dtype 'float64'`; undo and writing to the pedal stopped at the same point.
 
+- **Texts from the computer that end, and that stay.** A long text shown for a moment stayed halfway for good when another text came as it scrolled. And saving a scene or the tempo took away the song's name the computer had written until the bank changes.
+
+- **No readout half over a notice.** A value shown just after **SAVED SCENE** or **CONFIG 2** was drawn on top of its title. A press now brings the bank's screen back with it, and what comes by itself, the clock's tempo or a message, waits.
+
 - **Nineteen more devices from OpenMIDI.** The Boss RC-5 and SY-200, the Alesis SR18, the Tone King Royce, the Valeton GP-150 and others are now under **More devices**, 589 in all, and the maps of nine already there are brought up to date. A CC whose range was written as `0-18` stops at 18: picking it sent 127.
 
 - **A scene renamed in OBS keeps its button.** With the scenes picked by name, `OBS_Bridge.py --scenes`, renaming one in OBS left its button dark and asking for the old name until the bridge was started again; it now follows, as the inputs did. A damaged MainStage concert is said to be so by `MainStage_Names.py`, where it stopped with a Python error. Tools only.
