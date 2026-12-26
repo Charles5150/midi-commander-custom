@@ -287,8 +287,14 @@ static void begin(void){
 	display_show_message("REC");
 }
 
-void record_toggle(void){
+void record_toggle(uint8_t sw){
 	if(rec_state == REC_ON){
+		// A button with a long or double press runs this once let go: its
+		// press is left out too, or playing it back would record again
+		if(sw < MIDI_NUM_SWITCHES && rec_last[sw] != 0xFF){
+			gesture_t *g = &rec[rec_last[sw]];
+			if(!(g->flags & (REC_DOUBLE | (REC_HOLD_LONG << REC_HOLD_SHIFT)))) g->flags |= REC_OPEN;
+		}
 		finish();
 		return;
 	}

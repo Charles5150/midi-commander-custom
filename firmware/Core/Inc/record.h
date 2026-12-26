@@ -19,7 +19,8 @@
 #define REC_HOLD_LONG	(2)	// held past it
 
 // The Tap command's recording actions (TAP_MODE_RECORD, _PLAYBACK, _ERASE)
-void record_toggle(void);
+// sw: the switch whose short press runs it, or 0xFF
+void record_toggle(uint8_t sw);
 void record_playback_toggle(void);
 void record_erase(void);
 
