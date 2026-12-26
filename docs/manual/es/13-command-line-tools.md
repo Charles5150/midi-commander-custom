@@ -31,7 +31,7 @@ Comprueba el CSV, dice cuánto ocupa la configuración y pregunta `Continue? (y/
 .venv/bin/python python/Flash_to_CSV.py --slot 3 slot3.csv
 ```
 
-Escribe lo que tiene la pedalera en un CSV que puedes abrir en el configurador, incluido cualquier cambio hecho con el [editor de la pedalera](10-editing-on-the-pedal.md).
+Escribe lo que tiene la pedalera en un CSV que puedes abrir en el configurador, incluido cualquier cambio hecho con el [editor de la pedalera](10-editing-on-the-pedal.md). Si no puede escribir el archivo, dice por qué y termina con 2, igual que `Backup_Slots.py backup`.
 
 ## Diff_Config: qué cambia
 

@@ -56,6 +56,7 @@ EXP_CURVES = {"LINEAR": 0, "LOG": 1, "EXP": 2}
 EXP_OUTPUTS = {"CC": 0, "PITCHBEND": 1, "CC14": 2, "SPEED": 3, "WHEEL": 4, "ARROWS": 5, "SWITCHES": 6,
                "TEMPO": 7}
 EXP_OUT_SWITCHES = 6
+EXP_MIN_TRAVEL = 100  # the least from Min_ADC to Max_ADC that expression.c takes
 EXP_OUT_TEMPO = 7  # the tempo, Out_Min and Out_Max in BPM (firmware 1.60)
 EXP_OUT_SYSEX = 0x10   # + the stored SysEx string (firmware 1.30)
 EXP_OUT_ZONES = 0x20   # + the number of zones, 2-8 (firmware 1.31)
@@ -190,6 +191,17 @@ def sysex_problem(text) -> str:
     The packer keeps its rule, an empty message rather than a wrong one; an
     editor asks this first, so nothing is lost without a word."""
     return _sysex_bytes(text)[1]
+
+
+def check_sysex_strings(df):
+    """Raise ValueError at the first string the packer would empty or cut."""
+    if df is None or "Bytes" not in df.columns:
+        return
+    index = df["Index"] if "Index" in df.columns else range(len(df))
+    for i, text in zip(index, df["Bytes"]):
+        problem = sysex_problem(text)
+        if problem:
+            raise ValueError(f"SysEx string {cbp.cell_text(i)}: {problem}")
 
 
 def sysex_text(stored: bytes) -> str:
@@ -733,10 +745,14 @@ def empty_expression_settings():
 
 
 def _to_int(value, default):
-    try:
-        return int(float(str(value).strip()))
-    except ValueError:
+    """A number of Expression_Settings; an empty cell is its default."""
+    text = _cell(value)
+    if text == "":
         return default
+    try:
+        return int(float(text))
+    except (ValueError, OverflowError):
+        raise ValueError(f"{EXPRESSION_SECTION}: {text!r} is not a number") from None
 
 
 def expression_send_on_bank(df) -> int:
@@ -803,6 +819,18 @@ def expression_display(df) -> int:
     return 0xF0 | modes[0] | modes[1] << 2
 
 
+def pedal_readings(lo_text, hi_text, pedal) -> tuple:
+    """Min_ADC and Max_ADC as numbers. The firmware takes its defaults for both,
+    without a word, unless they rise by at least EXP_MIN_TRAVEL."""
+    lo = max(0, min(4095, _to_int(lo_text, int(EXP_DEFAULTS["Min_ADC"]))))
+    hi = max(0, min(4095, _to_int(hi_text, int(EXP_DEFAULTS["Max_ADC"]))))
+    if lo + EXP_MIN_TRAVEL > hi:
+        raise ValueError(f"Expression pedal {pedal}: the first reading, Min_ADC ({lo}), must be at least "
+                         f"{EXP_MIN_TRAVEL} below the second, Max_ADC ({hi}). For a pedal that reads higher "
+                         f"at the heel, put the lower one first and turn Invert on")
+    return lo, hi
+
+
 def middle_points(text, lo, hi, pedal) -> list:
     """A Middle_Points cell, "2900 3670 3820": the pedal's readings a quarter,
     half and three quarters of the way, in either order, as rising numbers
@@ -832,8 +860,7 @@ def expression_points(df) -> bytes:
         pedal = _pedal(row)
         if pedal not in ("1", "2"):
             continue
-        lo = max(0, min(4095, _to_int(row.get("Min_ADC", EXP_DEFAULTS["Min_ADC"]), 80)))
-        hi = max(0, min(4095, _to_int(row.get("Max_ADC", EXP_DEFAULTS["Max_ADC"]), 3900)))
+        lo, hi = pedal_readings(row.get("Min_ADC"), row.get("Max_ADC"), pedal)
         at = (int(pedal) - 1) * EXP_POINTS * 2
         for k, v in enumerate(middle_points(row.get("Middle_Points"), lo, hi, pedal)):
             out[at + 2 * k:at + 2 * k + 2] = v.to_bytes(2, "little")
@@ -873,8 +900,7 @@ def pack_expression_settings(df) -> bytes:
     for i in range(2):
         row = rows.get(str(i + 1))
         get = (lambda k: row.get(k, EXP_DEFAULTS[k])) if row is not None else (lambda k: EXP_DEFAULTS[k])
-        lo = max(0, min(4095, _to_int(get("Min_ADC"), 80)))
-        hi = max(0, min(4095, _to_int(get("Max_ADC"), 3900)))
+        lo, hi = pedal_readings(get("Min_ADC"), get("Max_ADC"), i + 1)
         # Linear, Log or Logarithmic, Exp or Exponential
         c = cbp.cell_text(get("Curve")).upper()
         if not c.startswith(("LIN", "LOG", "EXP")) and c != "":
@@ -887,10 +913,13 @@ def pack_expression_settings(df) -> bytes:
 
         # Switch behaviour: a button per direction (0xFF when unused) and levels
         def button(key):
-            text = str(get(key)).strip().upper()
+            text = cbp.cell_text(get(key)).upper()
             if text in ("", "NONE", "NAN", "OFF", "-"):
                 return 0xFF
-            return EXP_BUTTON_IDS.index(text) if text in EXP_BUTTON_IDS else 0xFF
+            if text not in EXP_BUTTON_IDS:
+                raise ValueError(f"Expression pedal {i + 1}: {key} must be None, "
+                                 f"{', '.join(EXP_BUTTON_IDS)}, not {get(key)!r}")
+            return EXP_BUTTON_IDS.index(text)
 
         toe_btn, heel_btn = button("Toe_Button"), button("Heel_Button")
         toe_level = max(1, min(127, _to_int(get("Toe_Level"), 120)))
@@ -1014,32 +1043,35 @@ def bank_exp_cc_byte(value) -> int:
         return cbp.EXP_TARGET_ARROWS
     if text.lower() == "tempo":
         return cbp.EXP_TARGET_TEMPO
-    try:
-        return max(0, min(127, int(float(text))))
-    except ValueError:
+    if text.lower() == "default":
         return 0xFF
+    try:
+        return cbp.ranged_int(text, 0, 127, "the CC")
+    except ValueError:
+        raise ValueError(f"the CC must be 0-127, Off, Speed, Tempo, Wheel or Arrows, not {text!r}") from None
 
 
 def bank_exp_channel_byte(value) -> int:
     """CSV cell -> stored byte: empty/Default 0xFF, otherwise a channel 1-16."""
     text = _cell(value)
-    try:
-        channel = int(float(text))
-    except ValueError:
+    if text.lower() in ("", "default"):
         return 0xFF
-    return channel if 1 <= channel <= 16 else 0xFF
+    return cbp.ranged_int(text, 1, 16, "the channel")
 
 
 def bank_exp_range_byte(value, tempo=False) -> int:
     """CSV cell -> stored byte: empty/Default 0xFF, otherwise a value 0-127,
-    or a BPM when the bank puts the pedal on Tempo."""
+    or a BPM when the bank puts the pedal on Tempo. A number outside the range,
+    as BPM are once the pedal is off Tempo, counts as the nearest end, as in
+    Out_Min and Out_Max."""
     text = _cell(value)
-    try:
-        if tempo:
-            return cbp.tempo_range_byte(int(float(text)))
-        return max(0, min(127, int(float(text))))
-    except ValueError:
+    if text.lower() in ("", "default"):
         return 0xFF
+    try:
+        number = int(float(text))
+    except (ValueError, OverflowError):
+        raise ValueError(f"must be a number or empty, not {text!r}") from None
+    return cbp.tempo_range_byte(number) if tempo else max(0, min(127, number))
 
 
 def _bank_rows(df):
@@ -1074,10 +1106,12 @@ def pack_bank_expression_range(df, own_tempo=(False, False)) -> bytes:
     for bank, row in _bank_rows(df):
         base = bank * 4
         for k, pedal in enumerate(("Exp1", "Exp2")):
-            target = bank_exp_cc_byte(row.get(f"{pedal}_CC"))
+            with _at(f"{BANK_EXPRESSION_SECTION} bank {bank}, {pedal}_CC"):
+                target = bank_exp_cc_byte(row.get(f"{pedal}_CC"))
             tempo = target == cbp.EXP_TARGET_TEMPO or (target == 0xFF and own_tempo[k])
-            out[base + 2 * k] = bank_exp_range_byte(row.get(f"{pedal}_Min"), tempo)
-            out[base + 2 * k + 1] = bank_exp_range_byte(row.get(f"{pedal}_Max"), tempo)
+            for at, end in enumerate(("Min", "Max")):
+                with _at(f"{BANK_EXPRESSION_SECTION} bank {bank}, {pedal}_{end}"):
+                    out[base + 2 * k + at] = bank_exp_range_byte(row.get(f"{pedal}_{end}"), tempo)
     return bytes(out)
 
 
@@ -1086,10 +1120,10 @@ def pack_bank_expression(df) -> bytes:
     out = bytearray(b"\xff" * (NUM_BANKS * 4))
     for bank, row in _bank_rows(df):
         base = bank * 4
-        out[base] = bank_exp_cc_byte(row.get("Exp1_CC"))
-        out[base + 1] = bank_exp_channel_byte(row.get("Exp1_Channel"))
-        out[base + 2] = bank_exp_cc_byte(row.get("Exp2_CC"))
-        out[base + 3] = bank_exp_channel_byte(row.get("Exp2_Channel"))
+        for k, (col, byte) in enumerate((("Exp1_CC", bank_exp_cc_byte), ("Exp1_Channel", bank_exp_channel_byte),
+                                         ("Exp2_CC", bank_exp_cc_byte), ("Exp2_Channel", bank_exp_channel_byte))):
+            with _at(f"{BANK_EXPRESSION_SECTION} bank {bank}, {col}"):
+                out[base + k] = byte(row.get(col))
     return bytes(out)
 
 

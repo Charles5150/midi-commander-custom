@@ -30,7 +30,7 @@ from lib.midiDevice import (
     MidiCommander,
 )
 from lib.slotHistory import history_dir, keep
-from lib.slotIO import FlashWriteError, SlotError, WriteCutShort, pack_sections, read_image, save_csv, select_slot, write_image
+from lib.slotIO import FlashWriteError, SlotError, WriteCutShort, cannot_write, pack_sections, read_image, save_csv, select_slot, write_image
 
 SLOT_FILE = re.compile(r"^slot([1-9])\.csv$", re.IGNORECASE)
 
@@ -67,6 +67,16 @@ def set_aside(folder: str, saved) -> list:
 
 
 def backup(args: argparse.Namespace) -> int:
+    try:
+        return read_slots(args)
+    except OSError as e:
+        if e.errno is None:         # from the MIDI port, not from a file
+            raise
+        print(f"ERROR: {cannot_write(e)} The backup is not complete.")
+        return 2
+
+
+def read_slots(args: argparse.Namespace) -> int:
     folder = args.folder or datetime.datetime.now().strftime("midi-commander-backup-%Y%m%d-%H%M%S")
     try:
         with MidiCommander() as dev:

@@ -92,6 +92,26 @@ Firmware versions are shown on the display at boot and reported by the tools.
 
 - **Unplugging the pedal with Write to pedal open no longer empties the slot.** In the web configurator, unplugging the pedal and plugging it in again while the dialog was open, and then pressing **Write**, erased the slot and wrote nothing. It now says the pedal was unplugged, and nothing is touched. Plugged in again, or restarted after a write, the pedal is also attached once: **What the pedal sends** could list each message two or three times. And unplugging it in the middle of a read says so, not that its firmware has no slots.
 
+- **The Gig Performer script starts when it is compiled.** Pasted in and compiled, as the manual says, it wrote nothing until the song changed, and did not send it again every five seconds until the gig was reopened. The REAPER script asks REAPER to stop it when it is run again, instead of leaving REAPER to ask you. Scripts only; copy them again to have it.
+
+- **The firmware builds in a folder with a space in its name.** PlatformIO stopped at linking, and the simulated pedal's build at once. The images are the same, byte for byte.
+
+- **The launcher sets itself up again when its Python is gone.** After updating or uninstalling the Python it was set up with, as Homebrew does by itself, **Start Configurator** never opened again, and asked for a Python that was there. It makes its environment again now, and one cut short halfway is finished, where it blamed a missing compiler.
+
+- **What a cell cannot hold is said, not dropped.** In a bank's expression pedals, a CC or channel the pedal does not take, or a value that is no number, was left out or cut to fit without a word: `Tmpo`, or CC 200. So was a switch that is not there, or a word for a number, in `Expression_Settings`. And `CSV_to_Flash.py` wrote a SysEx string with a mistake in it as an empty one. Now nothing is written until it is put right, and the message says where it is.
+
+- **An expression pedal's readings the wrong way round are said.** With the heel's reading above the toe's, as typed for a pedal that reads backwards, or the two less than 100 apart, the pedal took 80 and 3900 instead without a word. The configurators and the tools now say it, and what to do: the lower one first, and Invert on.
+
+- **Lists as tall as the other fields in Safari and on an iPad.** They were 23 pixels high beside fields of 32, hard to hit with a finger, and in Stage the text was cut at the bottom.
+
+- **Configurations from the first versions open.** A CSV made from the example of harvie256's original project, whose firmware this one comes from, failed with "Expected 3 fields in line 7, saw 19", over a cell with a stray space. And in the browser an older CSV shows the settings it lacks at their defaults, and its expression pedals can be set, as in the desktop configurator.
+
+- **A Pocket Master beside another device brings its presets.** In **Start from your rig**, a Sonicake Pocket Master or Smart Box that was not the main device brought a bank with only its tuner, in place of one of the main device's presets; now it brings its eight presets and its modules.
+
+- **A reading that cannot be saved says why.** `Flash_to_CSV.py` and `Backup_Slots.py`, and the desktop configurator, which runs them, answered a folder they could not write to, or on Windows a CSV open in Excel, with a Python traceback. The AbleSet bridge did the same with a port over 65535.
+
+- **The web configurator by keyboard, and easier to read on stage.** The arrow keys, Home and End go through the **File** menu. Where **Stage** covers the page instead of the screen, as on an iPhone or in the iPad's MIDI browsers, Esc leaves it, and leaving full screen puts the focus back on its button. The letters of the switches and the next song in **Stage**, and the numbers of a setlist's empty positions, have more contrast.
+
 - **A tighter button editor on a phone.** In the browser at a phone's width, each field of a command took a line or more, so a button with four commands was a long scroll (#258). Every command but the one being edited is now folded to a line saying what it does, `Sends 127 on CC 50 (channel 1) while held, and 0 on release`, in the colour of what it sends; a tap opens it and folds the one open before, without moving it from under the finger. An open one has its short fields side by side, each name over its control, and so do the button's label and light. The lists on entering a bank, at power on and of the bank switches fold the same way. A wide window shows every command open, as before
 
 - **Moving songs in the setlist.** To put a song in the middle, take one out or swap two, every position after it had to be chosen again (#256). Each position of the Setlist tab now has buttons to move its song up or down, make room for one above it and take it out, in both configurators; in the browser a song can also be dragged by its position, with the mouse or a finger. Each is one step to undo, and in the browser the focus stays on the song, so the keyboard can go on moving it. In the desktop configurator an empty row between two songs is now skipped, as the browser and the CSV always did: before, the songs after it were lost. No firmware change.

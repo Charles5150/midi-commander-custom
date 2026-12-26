@@ -64,7 +64,7 @@ El configurador y las herramientas de línea de comandos son programas en Python
    - Windows: doble clic en **Start Configurator.bat**. Si lo para Windows SmartScreen, **Más información** y **Ejecutar de todas formas**.
    - Linux: `./start-configurator.sh` en un terminal.
 
-   La primera vez crea un entorno de Python en la carpeta `.venv` e instala lo que necesitan las herramientas, un minuto o dos; después abre el configurador directamente. Si falta algo, te dice qué instalar en tu sistema. `--check` lo prepara y lo comprueba sin abrir el configurador.
+   La primera vez crea un entorno de Python en la carpeta `.venv` e instala lo que necesitan las herramientas, un minuto o dos; después abre el configurador directamente. Si falta algo, te dice qué instalar en tu sistema. Si más adelante se actualiza o se desinstala el Python que usaba, se prepara otra vez él solo. `--check` lo prepara y lo comprueba sin abrir el configurador.
 
 <details><summary>Lo mismo a mano, en un terminal</summary>
 

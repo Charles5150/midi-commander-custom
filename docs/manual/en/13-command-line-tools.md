@@ -31,7 +31,7 @@ It checks the CSV, says how big the configuration is and asks `Continue? (y/N)` 
 .venv/bin/python python/Flash_to_CSV.py --slot 3 slot3.csv
 ```
 
-It writes what the pedal holds into a CSV you can open in the configurator, including any change made with the [on-pedal editor](10-editing-on-the-pedal.md).
+It writes what the pedal holds into a CSV you can open in the configurator, including any change made with the [on-pedal editor](10-editing-on-the-pedal.md). If the file cannot be written, it says why and ends with 2, as `Backup_Slots.py backup` does.
 
 ## Diff_Config: what changes
 

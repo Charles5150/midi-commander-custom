@@ -404,6 +404,30 @@ class BackupSlotsTest(unittest.TestCase):
                 self.assertEqual(bytes(target.flash[slot]), bytes(source.flash[slot]), f"slot {slot + 1}")
             self.assertEqual(target.resets, 1)   # one restart for the whole restore
 
+    def test_a_reading_that_cannot_be_saved_says_why(self):
+        import argparse
+        import contextlib
+        import io
+        import tempfile
+        from unittest import mock
+        import Flash_to_CSV
+        from lib.slotIO import cannot_write
+        pedal = self.pedal_with({0: "DEMO ONE"})
+        with tempfile.TemporaryDirectory() as tmp:
+            taken = os.path.join(tmp, "taken")
+            open(taken, "w").close()
+            code, out = self.run_tool(pedal, "backup", taken)
+            self.assertEqual(code, 2)
+            self.assertIn(f"Cannot write {taken}", out)
+            self.assertIn("not complete", out)
+            gone = os.path.join(tmp, "gone", "slot.csv")
+            with mock.patch.object(Flash_to_CSV, "MidiCommander", lambda: pedal), \
+                    contextlib.redirect_stdout(io.StringIO()) as said:
+                self.assertEqual(Flash_to_CSV.main(argparse.Namespace(output=gone, slot=None)), 2)
+            self.assertIn(f"Cannot write {gone}", said.getvalue())
+        self.assertIn("Excel", cannot_write(PermissionError(13, "Permission denied", "a.csv")))
+        self.assertNotIn("Excel", cannot_write(FileNotFoundError(2, "No such file or directory", "a.csv")))
+
     def test_restore_leaves_other_slots_alone(self):
         import tempfile
         source = self.pedal_with({0: "DEMO ONE"})
