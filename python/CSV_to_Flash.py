@@ -15,7 +15,7 @@ from lib.midiDevice import (
     DeviceTimeout,
     MidiCommander,
 )
-from lib.slotIO import FlashWriteError, SlotError, pack_sections, select_slot, write_image
+from lib.slotIO import FlashWriteError, SlotError, WriteCutShort, pack_sections, select_slot, write_image
 
 
 def main(args: argparse.Namespace) -> int:
@@ -71,6 +71,9 @@ def main(args: argparse.Namespace) -> int:
     except DeviceNotFound as e:
         print(f"No matching MIDI device found: {e}")
         return 1
+    except WriteCutShort as e:
+        print(f"ERROR: {e}. The slot is incomplete: flash it again.")
+        return 4
     except DeviceTimeout as e:
         print(f"Device stopped responding: {e}")
         return 3

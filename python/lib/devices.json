@@ -44,7 +44,7 @@
       {"name": "Scene H", "type": "CC", "number": 43, "on": 7},
       {"name": "Tap", "type": "CC", "number": 44, "on": 127},
       {"name": "Tuner", "type": "CC", "number": 45, "on": 127, "off": 0, "toggle": true},
-      {"name": "Looper X view", "type": "CC", "number": 48, "on": 0, "off": 127, "toggle": true},
+      {"name": "Looper X view", "type": "CC", "number": 48, "on": 127, "off": 0, "toggle": true},
       {"name": "Looper record / overdub", "type": "CC", "number": 53, "on": 127},
       {"name": "Looper play / stop", "type": "CC", "number": 54, "on": 127},
       {"name": "Looper undo / redo", "type": "CC", "number": 56, "on": 127},
@@ -572,12 +572,12 @@
       {"name": "ASSIGN pedal 1", "type": "CC", "number": 70, "exp": true},
       {"name": "ASSIGN pedal 2", "type": "CC", "number": 71, "exp": true}
     ]},
-    {"name": "UAFX", "maker": "Universal Audio", "template": "UAFX", "setup": "UAFX 2.0 over USB, through a USB MIDI host: set its MIDI channel in the UAFX Control app", "commands": [
+    {"name": "UAFX", "maker": "Universal Audio", "template": "UAFX", "setup": "UAFX 2.0 over USB, through a USB MIDI host: set its Program Change and CC channels, and each preset's PC slot, in the UAFX Control app", "commands": [
       {"name": "Preset", "type": "PC"},
       {"name": "Footswitch left", "type": "CC", "number": 12, "on": 1, "off": 0},
       {"name": "Footswitch right", "type": "CC", "number": 13, "on": 1, "off": 0},
       {"name": "Bypass", "type": "CC", "number": 19, "on": 0, "off": 1, "toggle": true},
-      {"name": "Store preset", "type": "CC", "number": 16, "on": 1}
+      {"name": "Store preset", "type": "CC", "number": 16, "on": 1, "off": 0}
     ]}
   ]
 }

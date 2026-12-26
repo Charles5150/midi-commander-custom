@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { CMD, Pedal, Timeout, parseState, parseSelfTest, SelfTestTally, selfTestLeds, versionBehind } from "../pedal.js";
+import { CMD, Pedal, Timeout, Gone, parseState, parseSelfTest, SelfTestTally, selfTestLeds, versionBehind } from "../pedal.js";
 
 // answer(slot) gives [target, active, valid mask] for a SELECT_SLOT of slot
 // (0x7f to only ask), or null for no answer
@@ -98,6 +98,22 @@ test("an error other than no answer is not taken for old firmware", async () => 
   const pedal = Object.create(Pedal.prototype);
   pedal.ask = async () => { throw new Error("port gone"); };
   await assert.rejects(pedal.useSlot(0), /port gone/);
+});
+
+test("once the pedal is unplugged nothing is sent to it, and nobody waits for it", async () => {
+  // Plugged in again it is on the same port: an erase sent there went through,
+  // its answer unheard, and the slot was left empty
+  const sent = [];
+  const pedal = new Pedal(new EventTarget(), new EventTarget(), { send: (m) => sent.push(m) });
+  const asking = pedal.useSlot(2);
+  assert.equal(sent.length, 1);
+  pedal.close();
+  await assert.rejects(asking, Gone, "not taken for firmware with no slots");
+  const image = new Uint8Array(48).fill(0x11);
+  await assert.rejects(pedal.useSlot(0), Gone);
+  await assert.rejects(pedal.writeImage("1.67", image, image), /disconnected/);
+  pedal.reset();
+  assert.equal(sent.length, 1);
 });
 
 test("the bank Bank Up and Down are previewing is read from the state, none as 7F", () => {

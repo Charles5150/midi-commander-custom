@@ -196,7 +196,7 @@ Press **Start** and each message gets a row:
 - a plain reading, such as `CC 7 Volume = 100`, `Note On 60 (C4) velocity 90`, `MMC Play` or `Kemper`;
 - its raw bytes in hex.
 
-The check boxes show or hide each kind of message: notes, CC, PC, Pitch Bend and pressure, SysEx, system messages (Start, Stop, Song Select…), clock, and the pedal's replies to the configurator itself. Clock, 24 a beat, and those replies, many a second while the Virtual Pedal is connected, start hidden. **Channel** and **Port** narrow it further. The filters work on what has already arrived too, over the last 2000 messages, so a message missed behind a filter is not lost.
+The check boxes show or hide each kind of message: notes, CC, PC, Pitch Bend and pressure, SysEx, system messages (Start, Stop, Song Select…), clock, and the pedal's replies to the configurator itself. Clock, 24 a beat, and those replies, many a second while the Virtual Pedal is connected, start hidden. **Channel** and **Port** narrow it further. The filters work on what has already arrived too, over the last 2000 messages, so a message missed behind a filter is not lost. The clock and the pedal's replies are counted apart, 2000 of each, so they do not push the others out.
 
 The list follows new messages while it is scrolled to the bottom; scroll up and it stays where you are. **Clear** empties it and starts the time again, and **Stop** closes the inputs.
 

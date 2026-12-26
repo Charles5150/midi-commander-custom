@@ -12,6 +12,7 @@ next time the window looked.
 """
 
 import collections
+import heapq
 import time
 from dataclasses import dataclass
 
@@ -31,7 +32,7 @@ HIDDEN_AT_START = ("Clock", "Pedal replies")
 CLOCK = ("clock", "active_sensing")
 SYSTEM = ("start", "stop", "continue", "songpos", "song_select", "tune_request", "quarter_frame", "reset")
 
-# How many messages are kept for the filters to go back over
+# How many messages are kept for the filters to go back over, see History
 KEEP = 2000
 
 # A few Control Changes known by name the world over
@@ -179,6 +180,34 @@ class Filter:
         if self.channel is not None and channel(entry.msg) != self.channel:
             return False
         return True
+
+
+class History:
+    """What has arrived, for the filters to go back over: the last KEEP
+    messages, and apart from them the last KEEP of each kind in
+    HIDDEN_AT_START. Those come many a second: together, forty seconds of clock
+    pushed out every note there was before."""
+
+    def __init__(self, keep=KEEP):
+        self.kept = {k: collections.deque(maxlen=keep) for k in (None,) + HIDDEN_AT_START}
+        self.count = 0
+
+    def extend(self, entries):
+        for e in entries:
+            k = kind(e.msg)
+            self.count += 1
+            self.kept[k if k in self.kept else None].append((self.count, e))
+
+    def clear(self):
+        for d in self.kept.values():
+            d.clear()
+
+    def __len__(self):
+        return sum(map(len, self.kept.values()))
+
+    def __iter__(self):
+        """In the order they arrived."""
+        return (e for _, e in heapq.merge(*self.kept.values(), key=lambda x: x[0]))
 
 
 def line(entry: Entry, previous=None, port_width: int = 22) -> str:
