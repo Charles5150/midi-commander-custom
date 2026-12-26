@@ -5,7 +5,8 @@ rem only finds a Python to run it.
 setlocal
 cd /d "%~dp0"
 
-if exist ".venv\Scripts\python.exe" (
+rem The one set up already, unless the Python it was made with is gone
+".venv\Scripts\python.exe" -c "" >nul 2>&1 && (
     ".venv\Scripts\python.exe" python\launch.py %*
     goto done
 )

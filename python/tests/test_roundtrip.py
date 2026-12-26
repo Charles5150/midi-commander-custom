@@ -13,7 +13,7 @@ from roundtrip_support import DEMO_CSV, SAMPLE_CSV, norm, pack_csv  # noqa: E402
 import lib.binaryUnpacker as unpacker  # noqa: E402
 import lib.cmdBinaryPacker as cbp  # noqa: E402
 from lib.configCsv import read_config_csv  # noqa: E402
-from lib.configPacker import pack_config  # noqa: E402
+from lib.configPacker import pack_config, pack_flash_image  # noqa: E402
 import lib.flashLayout as layout  # noqa: E402
 
 
@@ -263,6 +263,28 @@ class RoundTripTest(unittest.TestCase):
         self.assertEqual(decoded.iloc[0]["Toe_Button"], "None")
         self.assertEqual(decoded.iloc[1]["Channel"], "Global")
 
+    def test_expression_readings_the_wrong_way_round(self):
+        """The firmware would take 80 and 3900 instead, without a word."""
+        from lib.configPacker import empty_expression_settings
+
+        sections = read_config_csv(SAMPLE_CSV)
+
+        def pack(lo, hi, points=""):
+            df = empty_expression_settings().astype(object)
+            df.loc[1, ["Min_ADC", "Max_ADC"]] = [lo, hi]
+            df["Middle_Points"] = ["", points]
+            both = {**sections, "Expression_Settings": df}
+            return pack_config(both), pack_flash_image(both)
+
+        for lo, hi in (("3800", "200"), ("2000", "2099"), ("3850", ""), ("", "100")):
+            for points in ("", "1000 2000 3000"):
+                with self.assertRaisesRegex(ValueError, "Expression pedal 2: .*below the second.*Invert"):
+                    pack(lo, hi, points)
+        # The least it takes, and what it gives back
+        decoded = unpacker.unpack_config(pack("2000", "2100")[0])[4]
+        self.assertEqual(decoded.loc[1, ["Min_ADC", "Max_ADC"]].tolist(), ["2000", "2100"])
+        pack("", "")
+
     def test_expression_as_switch(self):
         from lib.configPacker import empty_expression_settings
 
@@ -276,10 +298,18 @@ class RoundTripTest(unittest.TestCase):
         self.assertEqual(
             [decoded.at[0, k] for k in ("Toe_Button", "Toe_Level", "Heel_Button", "Heel_Level")],
             ["C", "110", "1", "5"])
-        # An unknown or absent button disables that direction
-        df.loc[0, "Toe_Button"] = "Z"
-        packed = pack_config({**sections, "Expression_Settings": df})
-        self.assertEqual(packed[layout.EXP_OFFSET + 7], 0xFF)
+        # No button disables that direction; an unknown one, or a level that is
+        # no number, is said
+        for text in ("", "None"):
+            df.loc[0, "Toe_Button"] = text
+            packed = pack_config({**sections, "Expression_Settings": df})
+            self.assertEqual(packed[layout.EXP_OFFSET + 7], 0xFF)
+        for col, text, said in (("Toe_Button", "Z", "pedal 1: Toe_Button"), ("Auto_Button", "E", "pedal 1: Auto_Button"),
+                                ("Heel_Level", "low", "'low' is not a number")):
+            wrong = df.copy()
+            wrong.loc[0, col] = text
+            with self.assertRaisesRegex(ValueError, said):
+                pack_config({**sections, "Expression_Settings": wrong})
 
     def test_led_brightness(self):
         sections = read_config_csv(SAMPLE_CSV)
@@ -449,6 +479,18 @@ class RoundTripTest(unittest.TestCase):
             ("CCInc", "7", "5", "64", "Up", "N"))
         d = unpacker.unpack_command(bytes(p[4:8]))
         self.assertEqual((d["KeyMode_(Key)"], d["Toggle_(CC/PB/Note)"]), ("Down", "Y"))
+
+    def test_a_wrong_sysex_string_is_not_written_empty(self):
+        """CSV_to_Flash.py and Backup_Slots.py pack with pack_sections."""
+        from lib.configPacker import empty_sysex_strings
+        from lib.slotIO import pack_sections
+
+        sections = read_config_csv(SAMPLE_CSV)
+        for text in ("F0 41 1O F7", "F0 80 F7", "01 " * 60):
+            df = empty_sysex_strings()
+            df.loc[2, "Bytes"] = text
+            with self.assertRaisesRegex(ValueError, "SysEx string 2: "):
+                pack_sections({**sections, "SysEx_Strings": df})
 
     def test_sysex_strings(self):
         from lib.configPacker import empty_sysex_strings, parse_sysex_bytes

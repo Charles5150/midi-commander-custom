@@ -20,6 +20,12 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
   cancel-in-progress: true
 
+# Named, bash also fails a step when a command before a pipe does: a test file
+# that cannot be imported would otherwise be left out of the list with no word
+defaults:
+  run:
+    shell: bash
+
 jobs:
   firmware:
     name: Firmware (PlatformIO)

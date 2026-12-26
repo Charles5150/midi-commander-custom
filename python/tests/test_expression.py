@@ -82,10 +82,21 @@ class BankExpressionTest(unittest.TestCase):
 
     def test_cell_values(self):
         cc, ch = packer.bank_exp_cc_byte, packer.bank_exp_channel_byte
-        self.assertEqual([cc(v) for v in ("", "Default", "off", "0", "127", "200", "x", None)],
-                         [0xFF, 0xFF, 0x80, 0, 127, 127, 0xFF, 0xFF])
-        self.assertEqual([ch(v) for v in ("", "Default", "1", "16", "0", "17", "x")],
-                         [0xFF, 0xFF, 1, 16, 0xFF, 0xFF, 0xFF])
+        self.assertEqual([cc(v) for v in ("", "Default", "off", "0", "127", "5.0", None)],
+                         [0xFF, 0xFF, 0x80, 0, 127, 5, 0xFF])
+        self.assertEqual([ch(v) for v in ("", "Default", "1", "16")], [0xFF, 0xFF, 1, 16])
+
+    def test_a_wrong_cell_is_said_not_dropped(self):
+        df = self.sections[packer.BANK_EXPRESSION_SECTION].astype(object)
+        row = df.index[df["Bank_Number"].astype(str) == "3"][0]
+        for col, text, other in (("Exp1_CC", "200", {}), ("Exp2_CC", "Tmpo", {}), ("Exp1_Channel", "17", {}),
+                                 ("Exp2_Channel", "x", {}), ("Exp1_Min", "l0", {}),
+                                 ("Exp2_Max", "max", {"Exp2_CC": "Tempo"})):
+            wrong = df.copy()
+            for c, v in {**other, col: text}.items():
+                wrong.at[row, c] = v
+            with self.assertRaisesRegex(ValueError, f"bank 3, {col}, .*{text}"):
+                packer.pack_config({**self.sections, packer.BANK_EXPRESSION_SECTION: wrong})
 
     def test_older_image_reads_defaults(self):
         """An image written before 0.28 has erased flash where these bytes go."""
@@ -177,8 +188,8 @@ class ExpressionRangeTest(unittest.TestCase):
 
     def test_range_values(self):
         r = packer.bank_exp_range_byte
-        self.assertEqual([r(v) for v in ("", "Default", None, "0", "127", "200", "-3", "x")],
-                         [0xFF, 0xFF, 0xFF, 0, 127, 127, 0, 0xFF])
+        self.assertEqual([r(v) for v in ("", "Default", None, "0", "127", "200", "-3")],
+                         [0xFF, 0xFF, 0xFF, 0, 127, 127, 0])
 
     def test_image_read_from_older_firmware(self):
         """A dump that stops before the range table decodes as the pedal's own range."""

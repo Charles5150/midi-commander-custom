@@ -108,6 +108,24 @@ class RigTest(unittest.TestCase):
                 want = set() if t == "Logic_Live_Loops" else {"2"}
                 self.assertEqual({ch for _, ch, _ in sent(s, "Button_Settings", 29)} - {"nan"}, want)
 
+    def test_the_pocket_masters_presets(self):
+        # Its controls are bank 0, not the one that holds its tuner's button
+        for main, bank, tuner in (("HX_Stomp", 29, False), ("Kemper_Player", 12, True)):
+            with self.subTest(main):
+                s, notes = rw.build_rig([part(main, "1"), part("Sonicake_Pocket_Master", "2", follow=False)])
+                pack_sections(s)
+                self.assertEqual(rows(s, "Bank_Naming", bank)[0]["Bank_Name_Large"], "PMSB")
+                self.assertEqual({(ch, n) for _, ch, n in sent(s, "Button_Settings", bank)}, {("2", "1")})
+                self.assertEqual(len(sent(s, "LongPress_Settings", bank)), 8)
+                combos = [c for c in s["Combo_Settings"].to_dict("records") if str(c["Bank"]) == str(bank)] \
+                    if s.get("Combo_Settings") is not None else []
+                self.assertEqual(len(combos), int(tuner))
+                if tuner:
+                    run = [r for r in rows(s, "Button_Settings", combos[0]["Run_Bank"]) if r["Button_Identifier"] == "A"]
+                    self.assertEqual((run[0]["Label"], str(run[0][f"A_{CHANNEL}"])), ("TUNR", "2"))
+                self.assertEqual("Pocket Master / Smart Box: A+B together is left out: what it does needs a free bank"
+                                 in notes, not tuner)
+
     def test_mistakes(self):
         with self.assertRaisesRegex(ValueError, "TimeLine and HX Stomp are both on channel 1"):
             rw.build_rig([part("HX_Stomp", "1"), part("TimeLine", "1")])

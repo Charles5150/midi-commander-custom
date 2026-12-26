@@ -104,6 +104,29 @@ class BridgeTest(unittest.TestCase):
         self.assertIn("", cells)
         self.assertNotIn("nan", [c.lower() for c in cells])
 
+    def test_a_file_from_the_first_versions(self):
+        """As harvie256's tools read it: three sections, eight banks, no
+        expression pedals, and a cell with a space past the table's columns."""
+        pad = "," * 60
+        lines = ["# Notes" + pad, "* Global_Settings" + pad, "Label,Value" + pad, "MIDI_Channel,14" + pad,
+                 "RealTime_Passthrough,N" + pad, "ConfigName,RC-600" + pad, pad, "* Bank_Naming" + pad,
+                 "Bank_Number,Bank_Name_Large,Bank_Info_Small" + pad]
+        lines += [f"{b},BN {b},Maybe" + ("," * 16 + " " + "," * 44 if b == 5 else pad) for b in range(8)]
+        fields = ["CommandType", "Channel_(PC/CC/Note/PB)", "Number_(PC/CC/Note)", "OnValue_(CC/PB)",
+                  "OffValue_(CC)", "Velocity_(Note)", "Duration_(Note/PB)", "Toggle_(CC/PB/Note)",
+                  "BankSelect_(PC)", "BankSelectHighByte_(PC)"]
+        lines += [pad, "* Button_Settings" + pad, "Bank_Number,Button_Identifier," + ",".join(f"A_{f}" for f in fields)]
+        lines += [f"{b},{k}" + (",CC,5,16,127,0,,,Y,,," if (b, k) == (1, "2") else pad) for b in range(8) for k in "1234ABCD"]
+        data = "\n".join(lines).encode()
+        sections = json.loads(wb.csv_to_sections(data))
+        self.assertEqual(sections["Bank_Naming"]["rows"][5], ["5", "BN 5", "Maybe"])
+        self.assertEqual(len(sections["Expression_Settings"]["rows"]), 2)
+        values = dict(r[:2] for r in sections["Global_Settings"]["rows"])
+        self.assertEqual((values["MIDI_Channel"], values["Long_Press_ms"], values["LED_Brightness"]), ("14", "500", "100"))
+        # What the pedal gets is what the file alone gives
+        alone = wb._read_csv(data)
+        self.assertEqual(wb.pack(json.dumps(sections)), (pack_config(alone), pack_flash_image(alone)))
+
     def test_check_says_where(self):
         sections = json.loads(wb.csv_to_sections(read(CSVS[0])))
         self.assertEqual(wb.check(json.dumps(sections)), "")
