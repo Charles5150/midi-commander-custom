@@ -6,7 +6,7 @@ The pedal talks to a computer over USB and to the rest of your gear through its 
 
 ![Where MIDI goes in and out](../images/midi-routes-en.svg)
 
-Ready-made configurations under `python/templates/` put a device's main controls under your feet with nothing, or next to nothing, to set up on the device: the Fractal [FM3](#fractal-audio-fm3-template), [FM9](#fractal-audio-fm9-template) and [AM4](#fractal-audio-am4-template), the [Fender Tone Master Pro](#fender-tone-master-pro-template), the Line 6 [HX Stomp](#line-6-hx-stomp-template), [Helix](#line-6-helix-template), [Helix Stadium](#line-6-helix-stadium-template) and [POD Go](#line-6-pod-go-template), the Neural DSP [Quad Cortex](#neural-dsp-quad-cortex-template) and [Nano Cortex](#neural-dsp-nano-cortex-template), the [Eventide H90](#eventide-h90-template), the Strymon [TimeLine](#timeline), [BigSky](#bigsky), [Volante](#volante) and [Iridium](#iridium), the Meris [Enzo X, LVX and MercuryX](#meris-templates), the [Hotone Ampero II](#hotone-ampero-ii-template), the IK Multimedia [TONEX Pedal and TONEX Board](#ik-multimedia-tonex-templates), the [Valeton GP-200](#valeton-gp-200-template), the [Sonicake Pocket Master and Smart Box](#sonicake-pocket-master-and-smart-box-template), the Boss [RC-600](#boss-rc-600-template) and [GX-100 and GX-10](#boss-gx-100-and-gx-10-template), the [Universal Audio UAFX](#universal-audio-uafx-template) pedals and the [Kemper Player](#kemper-profiler-player-template), and on the computer [MainStage](#apple-mainstage), [Gig Performer](#gig-performer), [Cantabile](#cantabile), [Ableton Live](#ableton-live), [Neural DSP's plugins](#neural-dsp-plugins), the [irio pro](#irio-pro) guitar rig app and any DAW that takes a [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig); a [page turner](#page-turner-forscore-onsong-mobilesheets) for forScore, OnSong and MobileSheets and [Zoom](#zoom) for video calls, as a USB keyboard; [OBS Studio](#obs-studio-scenes-recording-and-streaming), its LEDs lit by OBS; and, for no device in particular, [ten momentary switches](#ten-momentary-switches). To use one, open it with **Open a CSV File…** in the configurator and press **Write to pedal**, or from a terminal:
+Ready-made configurations under `python/templates/` put a device's main controls under your feet with nothing, or next to nothing, to set up on the device: the Fractal [FM3](#fractal-audio-fm3-template), [FM9](#fractal-audio-fm9-template) and [AM4](#fractal-audio-am4-template), the [Fender Tone Master Pro](#fender-tone-master-pro-template), the Line 6 [HX Stomp](#line-6-hx-stomp-template), [Helix](#line-6-helix-template), [Helix Stadium](#line-6-helix-stadium-template) and [POD Go](#line-6-pod-go-template), the Neural DSP [Quad Cortex](#neural-dsp-quad-cortex-template) and [Nano Cortex](#neural-dsp-nano-cortex-template), the [Eventide H90](#eventide-h90-template), the Strymon [TimeLine](#timeline), [BigSky](#bigsky), [Volante](#volante) and [Iridium](#iridium), the Meris [Enzo X, LVX and MercuryX](#meris-templates), the [Hotone Ampero II](#hotone-ampero-ii-template), the IK Multimedia [TONEX Pedal and TONEX Board](#ik-multimedia-tonex-templates), the [Valeton GP-200](#valeton-gp-200-template), the [Sonicake Pocket Master and Smart Box](#sonicake-pocket-master-and-smart-box-template), the Boss [RC-600](#boss-rc-600-template) and [GX-100 and GX-10](#boss-gx-100-and-gx-10-template), the [Universal Audio UAFX](#universal-audio-uafx-template) pedals and the [Kemper Player](#kemper-profiler-player-template), and on the computer [MainStage](#apple-mainstage), [Gig Performer](#gig-performer), [Cantabile](#cantabile), [Element](#element), [Ableton Live](#ableton-live), [Neural DSP's plugins](#neural-dsp-plugins), the [irio pro](#irio-pro) guitar rig app and any DAW that takes a [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig); a [page turner](#page-turner-forscore-onsong-mobilesheets) for forScore, OnSong and MobileSheets and [Zoom](#zoom) for video calls, as a USB keyboard; [OBS Studio](#obs-studio-scenes-recording-and-streaming), its LEDs lit by OBS; and, for no device in particular, [ten momentary switches](#ten-momentary-switches). To use one, open it with **Open a CSV File…** in the configurator and press **Write to pedal**, or from a terminal:
 
 ```bash
 .venv/bin/python python/CSV_to_Flash.py python/templates/FM3.csv
@@ -565,7 +565,7 @@ Contributed by Johnny Marnell.
 
 ## Templates for programs on the computer
 
-Templates for the programs that play live from a computer, with the pedal on its USB: four for MainStage, Gig Performer, Cantabile and Ableton Live, one for [Neural DSP's plugins](#neural-dsp-plugins), one for the [Loopy Pro](#loopy-pro) looper, one for the [irio pro](#irio-pro) guitar rig app, another, [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig), for the transport of nearly any DAW, three for the players of songs and backing tracks, [MultiTracks Playback](#multitracks-playback), [Camelot Pro](#camelot-pro) and [AbleSet](#ableset), and one for [Logic Pro's Live Loops](#logic-pro-live-loops). They lean on what works without learning anything: a Program Change where the program answers one, and its own keyboard shortcuts, which the pedal types as a USB keyboard would. The shortcuts go to the window in front, so keep the program there on stage. What a program has no shortcut for goes out as a CC, to learn once; the expression pedals send CC 11 and CC 1, expression and the modulation wheel, which most instruments answer as they are.
+Templates for the programs that play live from a computer, with the pedal on its USB: five for MainStage, Gig Performer, Cantabile, Element and Ableton Live, one for [Neural DSP's plugins](#neural-dsp-plugins), one for the [Loopy Pro](#loopy-pro) looper, one for the [irio pro](#irio-pro) guitar rig app, another, [Mackie Control](#mackie-control-logic-pro-reaper-cubase-studio-one-bitwig), for the transport of nearly any DAW, three for the players of songs and backing tracks, [MultiTracks Playback](#multitracks-playback), [Camelot Pro](#camelot-pro) and [AbleSet](#ableset), and one for [Logic Pro's Live Loops](#logic-pro-live-loops). They lean on what works without learning anything: a Program Change where the program answers one, and its own keyboard shortcuts, which the pedal types as a USB keyboard would. The shortcuts go to the window in front, so keep the program there on stage. What a program has no shortcut for goes out as a CC, to learn once; the expression pedals send CC 11 and CC 1, expression and the modulation wheel, which most instruments answer as they are.
 
 In the tables, Ctrl, Shift and Cmd are the keys the pedal holds with the key; the Key command's modifiers are listed in [Keyboard keys](06-commands.md#keyboard-keys).
 
@@ -608,6 +608,43 @@ Learn the CCs once under **Options > Global MIDI**, with **Momentary** ticked, s
 | 0–31, `S000`–`S031` | Entering the bank loads the song of the set list with that program number. 1 and 2 the previous and next state (Shift+T, T), 3 play / stop, 4 panic, A B C FX1–FX3, D tap tempo |
 
 Cantabile answers Program Changes through a binding: add one in the background rack from the pedal's MIDI input, on Program Change, to the set list, loading the song by its program number. Bind the rest the same way, with **Learn Binding**: tap tempo CC 20, play / stop CC 21 and panic CC 22, each 127 on the press and 0 on the release. FX1–FX3, CC 24–26, 127 on and 0 off, are for plugin parameters.
+
+### Element
+
+**`python/templates/Element.csv`**, for [Element](https://github.com/kushview/element), Kushview's free plugin host for macOS, Windows and Linux. A Program Change selects the graph with that **MIDI Program**, which Element counts from 1, as the banks' names do.
+
+| Banks | Buttons |
+|---|---|
+| 0–31, `G001`–`G032` | Entering the bank selects the graph with that MIDI Program, and the info line shows its name. 1–4 bypass a plugin (`BYP1`–`BYP4`), A play, B stop, C panic, D tap tempo |
+
+**In Element, once:**
+
+1. **Preferences > MIDI**: tick the pedal under **Active MIDI Inputs**, and set **Transport: MIDI Start/Stop** to **Yes** for A and B. Panic needs nothing.
+2. In each graph's settings, give it its own **MIDI Program**: 1 for `G001`, 2 for `G002`. Leave **MIDI Channel** on **Omni**, or include channel 1. The graphs' **Rendering Mode** is best left on **Single**: only the graph selected sounds.
+3. For the tap tempo, right-click **TAP** beside the tempo, choose **MIDI Learn Tap Tempo** and press D: CC 20.
+4. For a bypass, press **map** at the top right (**learn** in versions after 1.2), bypass the plugin with the mouse and press one of 1–4: CC 24–27, 127 bypassed and 0 not, so a lit button is a plugin bypassed. Any other knob or switch of a plugin is learnt the same way, and the expression pedals, CC 11 and CC 1, too.
+
+Steps 3 and 4 need Element 1.2. The mappings are saved in the session, and **View > MIDI Mappings** lists them.
+
+A CC learnt in several graphs moves the plugin of each, whichever graph is selected. The template goes along with it: 1–4 send the same CC in every bank, and with [**Link toggles**](05-buttons.md#linked-toggles) on, a bypass switched in one bank is lit in all. For one that belongs to a single graph, give the button of its bank another CC. Learn does not keep the channel either, up to 1.2 at least: a CC learnt answers on all of them until you set **Channel** in its mapping, so do not count on the same CC on two channels.
+
+**The graphs' names.** The info line is `$N`, the [preset name](09-the-display.md#preset-names) of the program selected last. `Element_Names.py` reads them from the session, saved, into the configuration, cut to the 8 characters the pedal keeps:
+
+```bash
+.venv/bin/python python/Element_Names.py "My Set.els"                                  # list them
+.venv/bin/python python/Element_Names.py "My Set.els" --csv python/templates/Element.csv -o my-element.csv
+```
+
+It only reads the session. A graph without a MIDI Program, or with another's, is left out, and said so.
+
+**The tempo.** D sets the pedal's own tempo as it taps Element's. Instead of tapping both, one can follow the other:
+
+- **Element follows the pedal**: set **Clock Source** to **MIDI Clock** in **Preferences > General**, turn on **EXT** beside the tempo, and start the pedal's clock with a [`Tap` command](07-tempo.md#tap-tempo) on **Clock**.
+- **The pedal follows Element**: choose the pedal as **MIDI Output Device** and set **Generate MIDI Clock** to **Yes** in **Preferences > MIDI**. The template has `Clock_Follow` on.
+
+Element sends nothing when a graph or a bypass is changed on the computer, so the pedal does not follow those: change them from the pedal.
+
+Tried on Element 1.1.1 for macOS, with the pedal's messages sent from a virtual MIDI port: the graphs, play, stop and following the clock. The mappings and Element's own clock are as its 1.2.0 source has them.
 
 ### Ableton Live
 

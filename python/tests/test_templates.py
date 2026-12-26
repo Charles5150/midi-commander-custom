@@ -33,6 +33,7 @@ CC_BUTTONS = {
     "RC-600.csv": [(0, "1", "CC", "80", "127", "0"), (31, "3", "CC", "88", "127", "0")],
     "Gig_Performer.csv": [(0, "D", "CC", "20", "127", "0")],
     "Cantabile.csv": [(0, "D", "CC", "20", "127", "0")],
+    "Element.csv": [(0, "1", "CC", "24", "127", "0"), (31, "4", "CC", "27", "127", "0")],
     "Ableton_Live.csv": [(1, "D", "CC", "28", "127", "0"), (2, "1", "CC", "70", "127", "0"),
                          (3, "D", "CC", "85", "127", "0"), (4, "A", "CC", "90", "127", "0")],
     "MainStage.csv": [(31, "A", "CC", "20", "127", "0")],
@@ -94,7 +95,7 @@ PROGRAMS = {
     "H90.csv": {0: 0, 30: 30}, "TimeLine.csv": {29: 29}, "BigSky.csv": {30: 30},
     "Volante.csv": {29: 29}, "Iridium.csv": {31: 31}, "Ampero_II.csv": {29: 29},
     "RC-600.csv": {0: 0, 30: 30}, "MainStage.csv": {30: 30}, "Gig_Performer.csv": {31: 31},
-    "Cantabile.csv": {31: 31}, "Helix.csv": {29: 29}, "POD_Go.csv": {29: 29},
+    "Cantabile.csv": {31: 31}, "Element.csv": {0: 0, 31: 31}, "Helix.csv": {29: 29}, "POD_Go.csv": {29: 29},
     "Nano_Cortex.csv": {30: 30}, "TONEX_Pedal.csv": {30: 30},
 }
 # The same, with a Bank Select before it: bank: (program, Bank Select, MSB too)

@@ -93,6 +93,14 @@ Makes a configuration for the devices on your board, as **Start from Your Rig…
 
 Puts the names of a MainStage concert's patches into the configuration's [preset names](09-the-display.md#preset-names), each under its Program Change number, so `$N` shows the patch; without `--csv` it only lists them. `-o` writes another file, `--replace` drops the names of other programs. See [Apple MainStage](11-devices.md#apple-mainstage). A folder that is not a concert ends with 2.
 
+## Element_Names: a session's graph names
+
+```bash
+.venv/bin/python python/Element_Names.py "My Set.els" --csv my-config.csv
+```
+
+The same for the graphs of an [Element](11-devices.md#element) session, each under its MIDI Program. A file that is not a session ends with 2.
+
 ## Setlist_Import: a setlist from another app
 
 ```bash

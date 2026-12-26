@@ -40,11 +40,12 @@ def global_settings(name, channel, exp1, exp2, extra=()) -> pd.DataFrame:
     return pd.DataFrame([{"Label": l, "Value": v} for l, v in rows])
 
 
-def write_template(out, d, names, settings, note, setlist=None, combos=None):
+def write_template(out, d, names, settings, note, setlist=None, combos=None, preset_names=None):
     """Write the template to `out`; banks missing from `names` stay unnamed.
     `setlist`, the banks Bank Up / Down walk, needs Setlist_Mode Y in `settings`,
     or {list: (name, [banks])} for several setlists;
-    `combos`, rows of Combo_Settings as dicts."""
+    `combos`, rows of Combo_Settings as dicts; `preset_names`, a Preset_Names
+    frame."""
     for name, info in names.values():
         assert len(name) <= 4 and len(info) <= 8, (name, info)     # what the display holds
     for label in d.buttons["Label"]:
@@ -73,6 +74,7 @@ def write_template(out, d, names, settings, note, setlist=None, combos=None):
         df_setlist=None if setlist is None else setlist_frame(setlist) if isinstance(setlist, dict) else pd.DataFrame(
             [{"Position": str(i + 1), "Bank_Number": str(b)} for i, b in enumerate(setlist)]),
         df_combos=None if combos is None else pd.DataFrame(combos, columns=COMBO_COLUMNS),
+        df_preset_names=preset_names,
     )
     print(f"wrote {out}")
     return 0
