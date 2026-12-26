@@ -3651,6 +3651,98 @@ test("an Exp Loop records how the pedal moves and plays it back in time until sw
   assert.deepEqual(cc11(), [], "at the heel, nothing more moves");
 });
 
+// HOME's buttons, each a list of [letter column values], and its combinations
+const twoDemo = (buttons, combos = []) => packDemo([
+  "b = d['Button_Settings'] = d['Button_Settings'].astype(object)",
+  "cols = ['_CommandType', '_KeyMode_(Key)', '_Channel_(PC/CC/Note/PB)', '_Number_(PC/CC/Note)', '_OnValue_(CC/PB)', '_OffValue_(CC)', '_Toggle_(CC/PB/Note)', '_Velocity_(Note)', '_Duration_(Note/PB)']",
+  "import json",
+  `for sw, cmds in json.loads(${JSON.stringify(JSON.stringify(buttons))}).items():`,
+  "    r = (b.Bank_Number.astype(str) == '0') & (b.Button_Identifier.astype(str) == sw)",
+  "    for k in 'ABCDEFGHIJ':",
+  "        for c in cols: b.loc[r, k + c] = ''",
+  "    for k, cmd in zip('ABCDEFGHIJ', cmds):",
+  "        for c, v in zip(cols, cmd): b.loc[r, k + c] = v",
+  "for s in ('LongPress_Settings', 'DoublePress_Settings'): d[s] = d[s].iloc[0:0]",
+  "c = d['Combo_Settings'].iloc[0:0].copy()",
+  `for k, row in enumerate(json.loads(${JSON.stringify(JSON.stringify(combos))})): c.loc[k] = row`,
+  "d['Combo_Settings'] = c",
+].join("\n"));
+const usbOf = (seen) => seen.splice(0).filter((m) => m.startsWith("USB")).map((m) => m.slice(4));
+const aNote = (n, toggle = "N") => ["Note", "", "1", n, "", "", toggle, "100", ""];
+const aCC = (n, toggle = "N") => ["CC", "", "1", n, "127", "0", toggle, "", ""];
+const aSeq = (steps) => ["Seq", "1/8", "", "", steps, "", "", "", ""];
+
+test("two combinations held at once each let go of their own (before 1.68, the first one's note stayed on)", async () => {
+  const sim = simWithDemo(await flashWith(twoDemo({ C: [aNote("70")], D: [aNote("80")] },
+    [["1+2", "All", "0", "C", "Short"], ["3+4", "All", "0", "D", "Short"]])));
+  sim.run(10000);
+  const seen = watch(sim);
+  const both = (a, b, down) => { sim.footswitch(a, down); sim.footswitch(b, down); sim.run(200); return usbOf(seen); };
+  for (const [first, second] of [[[0, 1], [2, 3]], [[2, 3], [0, 1]]]) {
+    const note = ([a]) => (a === 0 ? "46" : "50");
+    assert.deepEqual(both(...first, true), [`90 ${note(first)} 64`]);
+    assert.deepEqual(both(...second, true), [`90 ${note(second)} 64`]);
+    assert.deepEqual(both(...first, false), [`80 ${note(first)} 00`]);
+    assert.deepEqual(both(...second, false), [`80 ${note(second)} 00`]);
+  }
+});
+
+test("a sequence started over lets its note go, and one of notes and one of a CC with the same number are two (before 1.68, a note stayed on)", async () => {
+  const sim = simWithDemo(await flashWith(twoDemo({
+    1: [aSeq("60 64"), aNote("50", "Y")], 2: [aSeq("67 71"), aNote("50", "Y")], 3: [aSeq("1 2"), aCC("50", "Y")],
+  })));
+  sim.run(10000);
+  const seen = watch(sim);
+  const on = new Set();
+  const hear = () => {
+    const msgs = usbOf(seen);
+    for (const m of msgs) {
+      if (m.startsWith("90")) on.add(m.slice(3, 5));
+      if (m.startsWith("80")) on.delete(m.slice(3, 5));
+      assert.ok(on.size <= 1, `one note at a time: ${msgs}`);
+    }
+    return msgs;
+  };
+  tap(sim, 0);
+  sim.run(400);
+  hear();
+  tap(sim, 1);                              // the same note's sequence, with other steps
+  sim.run(900);
+  assert.ok(hear().includes("90 43 64"));
+  tap(sim, 2);                              // CC 50 steps beside it
+  sim.run(900);
+  const both = hear();
+  assert.ok(both.includes("b0 32 01") && both.includes("b0 32 02") && both.includes("90 43 64"), `${both}`);
+});
+
+test("a Ramp or an LFO on a CC a sequence is stepping takes it over (before 1.68, both moved it)", async () => {
+  const sim = simWithDemo(await flashWith(twoDemo({
+    1: [aSeq("120 125"), aCC("21", "Y")],
+    2: [["Ramp", "", "", "", "", "", "", "", "3000"], ["CC", "", "1", "21", "60", "0", "N", "", ""]],
+    3: [["LFO", "Sine", "", "1/1", "", "", "", "", ""], ["CC", "", "1", "21", "60", "0", "N", "", ""]],
+  })));
+  sim.run(10000);
+  const seen = watch(sim);
+  for (const button of [1, 2]) {
+    sim.footswitch(0, true); sim.run(50); sim.footswitch(0, false);
+    sim.run(600);
+    if (!usbOf(seen).some((m) => m === "b0 15 78")) {   // it was on: once more
+      tap(sim, 0);
+      sim.run(600);
+      assert.ok(usbOf(seen).includes("b0 15 78"));
+    }
+    sim.footswitch(button, true);
+    sim.run(100);
+    seen.length = 0;
+    sim.run(1500);
+    const values = usbOf(seen).map((m) => parseInt(m.slice(6), 16));
+    assert.ok(values.length > 10 && Math.max(...values) <= 60, `${values}`);
+    sim.footswitch(button, false);
+    sim.run(3500);
+    seen.length = 0;
+  }
+});
+
 test("the AbleSet, MultiTracks Playback, Camelot Pro and Logic Live Loops templates send what the manual says", async () => {
   const open = async (file) => {
     const sim = simWithDemo(await flashWith(packDemo(`d = read_config_csv('templates/${file}')`)));

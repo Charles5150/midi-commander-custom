@@ -271,7 +271,7 @@ Cómo se comporta:
 - Como el LFO, va enganchado al pulso con el que parpadea el LED del tap, el reloj del ordenador mientras se sigue: el primer paso cae en el pulso de la pulsación, y un tap o tempo nuevo se sigue al momento.
 - Al soltar, o con la pulsación que apaga el toggle, la secuencia se para, un CC recibe su `OffValue` como siempre y la nota que suena se suelta.
 - Un pedal de expresión en Speed marca cuánto dura un paso, como marca el ciclo de un LFO: mira [Velocidad de los LFO y las secuencias](08-expression.md#velocidad-de-los-lfo-y-las-secuencias).
-- Pueden ir cuatro secuencias a la vez. Siguen funcionando al cambiar de banco, y las que van en un toggle vuelven a arrancar al apagar y encender la pedalera.
+- Pueden ir cuatro secuencias a la vez. Si empiezas una en la nota o el CC de otra, ocupa su lugar, y un `Ramp` o un LFO en su CC la para (firmware 1.68 o posterior; antes, los dos movían el CC). Siguen funcionando al cambiar de banco, y las que van en un toggle vuelven a arrancar al apagar y encender la pedalera.
 - Una `Ramp` o un `LFO` en el mismo canal y CC ceden el paso a una secuencia. `Panic` y un cambio de configuración las paran todas.
 
 En la demo, mantener STRT en el banco 6 toca un arpegio de cuatro notas.
