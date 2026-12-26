@@ -744,10 +744,14 @@ def empty_expression_settings():
 
 
 def _to_int(value, default):
-    try:
-        return int(float(str(value).strip()))
-    except ValueError:
+    """A number of Expression_Settings; an empty cell is its default."""
+    text = _cell(value)
+    if text == "":
         return default
+    try:
+        return int(float(text))
+    except (ValueError, OverflowError):
+        raise ValueError(f"{EXPRESSION_SECTION}: {text!r} is not a number") from None
 
 
 def expression_send_on_bank(df) -> int:
@@ -898,10 +902,13 @@ def pack_expression_settings(df) -> bytes:
 
         # Switch behaviour: a button per direction (0xFF when unused) and levels
         def button(key):
-            text = str(get(key)).strip().upper()
+            text = cbp.cell_text(get(key)).upper()
             if text in ("", "NONE", "NAN", "OFF", "-"):
                 return 0xFF
-            return EXP_BUTTON_IDS.index(text) if text in EXP_BUTTON_IDS else 0xFF
+            if text not in EXP_BUTTON_IDS:
+                raise ValueError(f"Expression pedal {i + 1}: {key} must be None, "
+                                 f"{', '.join(EXP_BUTTON_IDS)}, not {get(key)!r}")
+            return EXP_BUTTON_IDS.index(text)
 
         toe_btn, heel_btn = button("Toe_Button"), button("Heel_Button")
         toe_level = max(1, min(127, _to_int(get("Toe_Level"), 120)))
