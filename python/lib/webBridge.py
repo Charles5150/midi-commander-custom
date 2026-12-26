@@ -19,7 +19,8 @@ import lib.bulkEdit as bulk
 from lib.blankConfig import blank_sections
 from lib.configCsv import SECTION_ARGS, check_whole, read_config_csv, write_config_csv
 from lib.configDiff import config_sections, diff, image_sections
-from lib.configPacker import pack_config, pack_flash_image, sysex_problem
+from lib.configPacker import (EXPRESSION_SECTION, check_sysex_strings, empty_expression_settings, pack_config,
+                              pack_flash_image)
 from lib.firmwareNeeds import warning
 from lib.configSchema import schema
 from lib.cheatSheet import cheat_sheet as _cheat_sheet
@@ -30,7 +31,8 @@ import lib.setlistImport as setlist_import
 from lib.displayText import display_text
 # The sizes the page needs to read a slot come from here too
 from lib.flashLayout import (  # noqa: F401
-    CONFIG_SIZE, DOUBLE_PRESS_OFFSET, DOUBLE_PRESS_SIZE, EXT2_OFFSET, EXT2_SIZE, FLASH_PAGE_SIZE, SLOT_PAGES,
+    CONFIG_SIZE, DOUBLE_PRESS_OFFSET, DOUBLE_PRESS_SIZE, EXT2_OFFSET, EXT2_SIZE, FLASH_PAGE_SIZE,
+    GLOBAL_DEFAULTS, SLOT_PAGES,
 )
 
 
@@ -118,7 +120,20 @@ def _read_csv(data) -> dict:
 
 def csv_to_sections(data: bytes) -> str:
     """A configuration CSV's bytes, as sections JSON."""
-    return _to_json(check_whole(_read_csv(data)))
+    return _to_json(_with_defaults(check_whole(_read_csv(data))))
+
+
+def _with_defaults(sections: dict) -> dict:
+    """An older CSV with the settings it lacks at their defaults, to see and
+    edit, as the desktop configurator opens it. The pedal gets the same."""
+    sections.setdefault(EXPRESSION_SECTION, empty_expression_settings())
+    df = sections["Global_Settings"]
+    have = set(df["Label"].astype(str).str.strip())
+    missing = [(label, value) for label, value in GLOBAL_DEFAULTS.items() if label not in have]
+    if missing:
+        sections["Global_Settings"] = pd.concat(
+            [df.astype(object), pd.DataFrame(missing, columns=["Label", "Value"], dtype=object)], ignore_index=True)
+    return sections
 
 
 def sections_to_csv(text: str, note: str = "Written by the web configurator") -> str:
@@ -144,13 +159,7 @@ def pack(text: str):
     missing = [n for n, _ in SECTION_ARGS[:3] if n not in sections]
     if missing:
         raise ValueError(f"the configuration has no {', '.join(missing)}")
-    sysex = sections.get("SysEx_Strings")
-    if sysex is not None and "Bytes" in sysex.columns:
-        index = sysex["Index"] if "Index" in sysex.columns else range(len(sysex))
-        for i, text in zip(index, sysex["Bytes"]):
-            problem = sysex_problem(text)
-            if problem:
-                raise ValueError(f"SysEx string {i}: {problem}")
+    check_sysex_strings(sections.get("SysEx_Strings"))
     config = pack_config(sections)
     image = pack_flash_image(sections)
     pages = ceil(len(config) / FLASH_PAGE_SIZE)

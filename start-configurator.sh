@@ -4,7 +4,8 @@
 # The work is done by python/launch.py; this only finds a Python to run it.
 cd "$(dirname "$0")" || exit 1
 
-if [ -x .venv/bin/python ]; then
+# The one set up already, unless the Python it was made with is gone
+if .venv/bin/python -c "" >/dev/null 2>&1; then
     exec .venv/bin/python python/launch.py "$@"
 fi
 

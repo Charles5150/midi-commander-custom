@@ -52,7 +52,7 @@
   --stage-line: #3A352F;
   --stage-text: #F3EEE4;
   --stage-muted: #B9B1A3;
-  --stage-faint: #8E8678;
+  --stage-faint: #A09888;
   --stage-amber: #F0A63A;
   --tape: #E9E2D0;
   --led: #FF5A43;
@@ -130,6 +130,19 @@ select, input:not([type="checkbox"]):not([type="range"]), textarea {
   border-radius: 6px;
   padding: 4px 8px;
   min-height: 32px;
+}
+/* Safari, and every browser on an iPad, gives a list its own height whatever the
+   page says, unless the page draws it. Only WebKit knows this font. */
+@supports (font: -apple-system-body) {
+  select {
+    -webkit-appearance: none;
+    appearance: none;
+    padding-right: 22px;
+    background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(-45deg, transparent 50%, var(--muted) 50%);
+    background-position: right 12px center, right 8px center;
+    background-size: 4px 4px;
+    background-repeat: no-repeat;
+  }
 }
 input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
 input.num { width: 76px; font-variant-numeric: tabular-nums; }
@@ -358,7 +371,6 @@ table.grid input:not([type="checkbox"]) { width: 100%; min-width: 60px; }
 .setlist-head .field { margin: 0; }
 table.setlist td.song { font-weight: 500; padding-left: 14px; }
 table.setlist td.key { white-space: nowrap; }
-table.setlist tr.empty td.key { opacity: .5; }
 /* The position is what a song is dragged by, with a mouse or a finger */
 table.setlist tr:not(.empty) td.key { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 table.setlist tr:not(.empty) td.key::before { content: ""; display: inline-block; width: 8px; height: 14px; margin-right: 8px; vertical-align: -2px;

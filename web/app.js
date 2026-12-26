@@ -2721,7 +2721,11 @@ function renderStage(main) {
   const view = h("div", { class: "stage" });
   // Without the Fullscreen API (iPhone, the iOS Web MIDI browsers) the view
   // covers the page instead, with a button to give it back
-  const cover = () => view.classList.add("covering");
+  const close = h("button", { class: "stage-close", "aria-label": "Leave full screen", onclick: () => { view.classList.remove("covering"); full.focus(); } }, "×");
+  const cover = () => { view.classList.add("covering"); close.focus(); };
+  view.addEventListener("keydown", (e) => { if (e.key === "Escape" && view.classList.contains("covering")) close.click(); });
+  // The button is not in what fills the screen, so the focus goes with it
+  view.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && view.isConnected) full.focus(); });
   const full = h("button", { onclick: () => {
     if (document.fullscreenElement || document.webkitFullscreenElement) return (document.exitFullscreen || document.webkitExitFullscreen).call(document);
     const enter = view.requestFullscreen || view.webkitRequestFullscreen;
@@ -2738,7 +2742,7 @@ function renderStage(main) {
   const preview = h("div", { class: "stage-preview" }), note = h("div", { class: "stage-note" });
   const next = h("div", { class: "stage-next" });
   const tiles = ["1", "2", "3", "4", "A", "B", "C", "D"].map((id) => h("div", { class: "tile" }, h("span", { class: "id" }, id), h("span", { class: "label" })));
-  view.append(h("button", { class: "stage-close", "aria-label": "Leave full screen", onclick: () => view.classList.remove("covering") }, "×"),
+  view.append(close,
     h("div", { class: "stage-top" }, place, tempo), name, info, preview, note, next, h("div", { class: "stage-tiles" }, tiles));
 
   stopLive();
@@ -3063,6 +3067,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     menu.querySelector("button:not(:disabled)")?.focus();
   });
   menu.addEventListener("click", (e) => { if (e.target.closest("button")) menu.hidePopover(); });
+  // Said to be a menu, it goes by the arrows as one
+  menu.addEventListener("keydown", (e) => {
+    const items = [...menu.querySelectorAll("button:not(:disabled)")], at = items.indexOf(document.activeElement);
+    const to = { ArrowDown: at + 1, ArrowUp: at < 0 ? -1 : at - 1, Home: 0, End: -1 }[e.key];
+    if (to === undefined || !items.length) return;
+    e.preventDefault();
+    items.at(to % items.length).focus();
+  });
   render();
   try {
     state.tools = await Tools.load((s) => { $("#py-status").textContent = s + "…"; });
