@@ -11,7 +11,7 @@ import argparse
 import sys
 
 from lib.midiDevice import CONFIG_SLOTS, DeviceNotFound, DeviceTimeout, MidiCommander
-from lib.slotIO import SlotError, read_image, save_csv, select_slot
+from lib.slotIO import SlotError, cannot_write, read_image, save_csv, select_slot
 
 
 def main(args: argparse.Namespace) -> int:
@@ -51,7 +51,11 @@ def main(args: argparse.Namespace) -> int:
         print(f"Device stopped responding: {e}")
         return 3
 
-    name = save_csv(args.output, data, image)
+    try:
+        name = save_csv(args.output, data, image)
+    except OSError as e:
+        print(f"ERROR: {cannot_write(e)}")
+        return 2
     print(f"Saved configuration '{name}' ({len(data)} bytes) to {args.output}")
     return 0
 
