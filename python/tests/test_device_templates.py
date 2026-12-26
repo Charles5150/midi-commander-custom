@@ -142,8 +142,8 @@ class QuadCortexTemplateTest(unittest.TestCase):
 
     def test_looper_bank(self):
         self.assertEqual(norm(self.button(30, "1")["A_Number_(PC/CC/Note)"]), "53")
-        view = self.button(30, "4")                  # 0-63 opens the view, 64-127 closes it
-        self.assertEqual((norm(view["A_OnValue_(CC/PB)"]), norm(view["A_OffValue_(CC)"])), ("0", "127"))
+        view = self.button(30, "4")                  # 64-127 opens the view, 0-63 closes it
+        self.assertEqual((norm(view["A_OnValue_(CC/PB)"]), norm(view["A_OffValue_(CC)"])), ("127", "0"))
         rev = self.button(30, "C")                   # each 64-127 toggles reverse
         self.assertEqual((norm(rev["A_Number_(PC/CC/Note)"]), norm(rev["A_OffValue_(CC)"])), ("55", "127"))
 

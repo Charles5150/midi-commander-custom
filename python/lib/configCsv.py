@@ -13,7 +13,7 @@ import re
 import pandas as pd
 
 from lib.cmdBinaryPacker import COMMAND_TYPES, IF_BANK_SWITCH_FIELDS
-from lib.configSchema import GLOBAL_GROUPS
+from lib.configSchema import BUTTON_FIELDS, EXPRESSION_FIELDS, GLOBAL_FIELDS, GLOBAL_GROUPS
 
 PAD = "," * 50
 
@@ -37,6 +37,29 @@ def _without_no_values(df):
             empty &= df[f"{col[0]}_CommandType"].ne("Cycle")
         if empty.any():
             df[col] = df[col].mask(empty)
+    return df
+
+
+# The columns that hold Y or N, whatever the section, and the settings that do
+YES_NO = {f["col"] for f in BUTTON_FIELDS + EXPRESSION_FIELDS if f["kind"] == "check"} | {"Keep"}
+YES_NO_COMMAND = ("_Off", "_Toggle_(CC/PB/Note)", "_BankSelectHighByte_(PC)")
+YES_NO_SETTINGS = {label for label, field in GLOBAL_FIELDS.items() if field["kind"] == "check"}
+AS_YES_NO = {"TRUE": "Y", "YES": "Y", "1": "Y", "1.0": "Y", "FALSE": "N", "NO": "N", "0": "N", "0.0": "N"}
+
+
+def _with_yes_and_no(df):
+    """The frame with TRUE, which a spreadsheet writes by itself, and the other
+    ways to say yes or no as the Y or N every tool looks for."""
+    for col in df.columns:
+        settings = col == "Value" and "Label" in df
+        if not settings and col not in YES_NO and not (col[1:].startswith("_") and col[1:] in YES_NO_COMMAND):
+            continue
+        plain = df[col].str.strip().str.upper().map(AS_YES_NO)
+        found = plain.notna()
+        if settings:
+            found &= df["Label"].str.strip().isin(YES_NO_SETTINGS)
+        if found.any():
+            df[col] = df[col].mask(found, plain)
     return df
 
 
@@ -88,7 +111,7 @@ def read_config_csv(path: str) -> dict:
         ).dropna(how="all")
         df = df.loc[:, ~df.columns.str.contains("^Unnamed")]
         df.columns = df.columns.str.strip()
-        df = _without_no_values(df)
+        df = _with_yes_and_no(_without_no_values(df))
         if name == "Expression_Settings" and "Display" in df:
             legacy = df["Display"].str.strip().str.casefold().eq("details")
             df.loc[legacy, "Display"] = "Bar+Label"

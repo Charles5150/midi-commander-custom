@@ -76,6 +76,16 @@ def _targets(bank, first, last):
     return targets
 
 
+def _global_bank(sections):
+    """The bank set aside for the global buttons, as text, or None."""
+    df = sections.get("Global_Settings")
+    for _, row in [] if df is None else df.iterrows():
+        if _cell(row.get("Label")) == "Global_Bank":
+            bank = _int(row.get("Value"))
+            return None if bank is None else str(bank)
+    return None
+
+
 def has_program(sections, bank, button) -> bool:
     """The button sends a PC in one of its three lists."""
     clip = copy_button(*(sections.get(n) for n in PRESS_SECTIONS), bank, button)
@@ -88,13 +98,20 @@ def copy_to_banks(sections, bank, button, first, last, count_up=False):
     every bank from `first` to `last`, the bank itself left out: its label, LED
     mode, flags and its short, long and double press lists. With count_up each
     PC goes one program higher a bank at a time, counted from the source bank,
-    so bank b sends what the source sends plus (b - bank)."""
+    so bank b sends what the source sends plus (b - bank). A button marked
+    Global leaves out the bank set aside too: there is the button it follows,
+    and so do the copies, which would be lost under it."""
     b, btn = _bank(bank), _button(button)
     frames = [sections.get(n) for n in PRESS_SECTIONS]
     clip = copy_button(*frames, b, btn)
     if clip["short"] is None:
         raise ValueError(f"button {btn} of bank {b} has nothing to copy")
     targets = _targets(b, first, last)
+    shared = _global_bank(sections)
+    if shared is not None and _cell(clip["short"].get("Global")).upper().startswith("Y"):
+        targets = [t for t in targets if str(t) != shared]
+        if not targets:
+            raise ValueError(f"button {btn} is Global, and bank {shared} holds the one it follows")
 
     for t in targets:
         step = t - int(b) if count_up else 0
