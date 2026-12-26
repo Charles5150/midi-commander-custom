@@ -209,6 +209,34 @@ class ReaperScriptTest(unittest.TestCase):
         script.step()
         self.assertEqual(self.texts(), [(0xB2, 21, 0)])
 
+    def test_run_again_it_stops(self):
+        """The script as REAPER runs it, on one with set_action_options and on one without."""
+        for has_options in (True, False):
+            with self.subTest(has_options=has_options):
+                self.load()
+                with open(REAPER_SCRIPT, encoding="utf-8") as f:
+                    source = f.read()
+                lua = lua54.LuaRuntime(unpack_returned_tuples=True, encoding=None)
+                options, deferred, at_exit, lit = [], [], [], []
+                api = self.reaper.api(lua)
+                more = {
+                    "get_action_context": lambda: (True, b"file", 0, 77),
+                    "SetToggleCommandState": lambda section, command, on: lit.append((section, command, on)),
+                    "RefreshToolbar2": lambda section, command: None,
+                    "defer": deferred.append,
+                    "atexit": at_exit.append,
+                }
+                if has_options:
+                    more["set_action_options"] = options.append
+                for name, f in more.items():
+                    api[name.encode()] = f
+                lua.globals().reaper = api
+                lua.execute(source.encode())
+                self.assertEqual(options, [1] if has_options else [])
+                self.assertEqual((self.texts(), lit, len(deferred)), ([(2, 1, "Gig")], [(0, 77, 1)], 1))
+                at_exit[0]()
+                self.assertEqual((self.texts(), lit[1:]), ([(2, 1, "")], [(0, 77, 0)]))
+
     def test_stopping_gives_the_line_back(self):
         script = self.load()
         script.stop()
@@ -656,6 +684,13 @@ class GigPerformerScriptTest(unittest.TestCase):
             self.assertEqual(chr(self.char_byte(c)), display_text(c), repr(c))
         self.assertEqual(self.char_byte("\\"), ord("?"))
         self.assertEqual(self.char_byte("\u65e5"), ord("?"))
+
+    def test_the_timer_starts_when_it_is_compiled(self):
+        """GigLoaded comes only when the gig is opened: pasted into one already
+        open and compiled, as the manual says, it has Initialization."""
+        body = re.search(r"^Initialization$(.*?)^End$", self.source, re.M | re.S)
+        self.assertIsNotNone(body)
+        self.assertIn("SetTimersRunning(true)", body.group(1))
 
     def test_the_message(self):
         self.assertIn('result = "F0 7D 48 " + HexByte(place) + " " + HexByte(keep)', self.source)
