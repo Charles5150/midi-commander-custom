@@ -2178,8 +2178,17 @@ async function connect() {
   }
 }
 
+// One at a time: each port of a pedal plugged in says it is there, and two
+// attached at once would both listen, the monitor showing everything twice
+let attaching = null;
 async function attach(quiet) {
+  while (attaching) await attaching;
   if (state.pedal) return;
+  attaching = attachNow(quiet);
+  try { await attaching; } finally { attaching = null; }
+}
+
+async function attachNow(quiet) {
   let pedal = null;
   try {
     const simulated = state.simulated;
@@ -2289,6 +2298,7 @@ async function readFromPedal() {
   if (!(await confirmDialog("Read a configuration from the pedal", [pick.el], "Read"))) return;
   const slot = Number(pick.sel.value);
   const pedal = state.pedal;
+  if (!pedal) { toast("The pedal was unplugged: connect it and read again", "error"); return; }
   try {
     setBusy(`Reading slot ${slot + 1}`);
     await pedal.useSlot(slot);
@@ -2382,6 +2392,7 @@ async function previousVersions() {
 
 const MANY_CHANGES = 100;
 async function writeToPedal(preset) {
+  if (!state.pedal) { toast("Connect the pedal first", "error"); return; }
   const problem = checkConfig();
   if (problem) { toast("Fix the configuration first: " + problem, "error"); return; }
   const edits = state.edits;
@@ -2439,6 +2450,10 @@ async function writeToPedal(preset) {
     [pick.el, tooOld, cutBox, note, changes, h("p", {}, `${packed.image.length} bytes. The pedal restarts when it is written.`)].filter(Boolean), tooOld ? "Write anyway" : "Write");
   if (!ok) { lookId++; return; }
   lookId++;     // a look still reading stops: the write goes on at once
+  if (state.pedal !== pedal) {      // perhaps another one, or on another firmware
+    toast("The pedal was unplugged meanwhile: nothing was written. Press Write to pedal again.", "error");
+    return;
+  }
   const slot = Number(pick.sel.value);
   let erased = false;     // from the erase on, the slot is no longer what it was
   try {
