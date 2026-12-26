@@ -32,7 +32,7 @@ CHANNEL = "Channel_(PC/CC/Note/PB)"
 ENTER = "BankEnter_Settings"
 # The bank of a template that controls the device; 31 for the others
 CONTROL_BANKS = {"Ableton_Live": 1, "Camelot_Pro": 0, "GX-100": 0, "Kemper_Player": 10, "Logic_Live_Loops": 0,
-                 "MultiTracks_Playback": 0, "Neural_DSP": 0, "UAFX": 0, "irio_Pro": 1}
+                 "MultiTracks_Playback": 0, "Neural_DSP": 0, "Sonicake_Pocket_Master": 0, "UAFX": 0, "irio_Pro": 1}
 # The templates of programs on the computer, which take MIDI over USB
 HOSTS = {"Ableton_Live": "Ableton Live", "Camelot_Pro": "Camelot Pro", "Cantabile": "Cantabile",
          "Gig_Performer": "Gig Performer", "Logic_Live_Loops": "Logic Pro Live Loops", "MainStage": "MainStage",
@@ -139,6 +139,23 @@ def _control_song(sections, template) -> dict:
     return song
 
 
+def _load(sections, song, bank) -> tuple:
+    """The song in the bank, as sf.load_song. A combination of switches runs a
+    button of another bank, which a main device with presets in every bank has
+    no room for: then the song goes in without its combinations."""
+    try:
+        return sf.load_song(sections, song, bank)
+    except ValueError:
+        if sf.COMBO_SECTION not in song:
+            raise
+    own = sf.song_bank(song)
+    alone = {name: df if name == sf.COMBO_SECTION or sf.BANK not in df.columns
+             else df[[sf._bank(b) == own for b in df[sf.BANK]]] for name, df in song.items()}
+    switches = [sf._cell(v) for v in alone.pop(sf.COMBO_SECTION)["Switches"]]
+    out, said = sf.load_song(sections, alone, bank)
+    return out, said + [f"{', '.join(switches)} together is left out: what it does needs a free bank"]
+
+
 def _in_setlist(sections, bank):
     """Put `bank` at the end of a setlist the configuration follows, so Bank
     Up / Down reach it; whether it went in."""
@@ -232,7 +249,7 @@ def build_rig(parts) -> tuple:
         song = _control_song(_rechannel(part["sections"], c), part["template"])
         bank, was = _place(out, taken)
         taken.add(bank)
-        out, said = sf.load_song(out, song, bank)
+        out, said = _load(out, song, bank)
         programs.pop(bank, None)
         label = sf._cell(song[sf.NAMING]["Bank_Name_Large"].iat[0])
         notes.append(setup_note(part["template"], c))

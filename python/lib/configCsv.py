@@ -101,7 +101,9 @@ def read_config_csv(path: str) -> dict:
     sections = {}
     for i, (name, start) in enumerate(titles):
         end = titles[i + 1][1] if i + 1 < len(titles) else len(no_comments)
-        lines = [l.rstrip().rstrip(",") for l in no_comments[start + 1 : end]]
+        # Blank cells at the end go, a space on its own too: harvie256's first
+        # files have one, past the table's columns, and it stopped them opening
+        lines = [re.sub(r"[,\s]+$", "", l) for l in no_comments[start + 1 : end]]
         text = "\n".join(lines)
         if not text.strip():
             continue

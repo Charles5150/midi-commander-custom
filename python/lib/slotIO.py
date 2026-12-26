@@ -84,6 +84,14 @@ def read_image(dev, version, progress=None):
     return data, image
 
 
+def cannot_write(e):
+    """An OSError from writing a file, in words: which, why, and the usual cause."""
+    text = f"Cannot write {e.filename}: {e.strerror}." if e.filename else f"Cannot write the file: {e}."
+    if isinstance(e, PermissionError):
+        text += " If it is open in another program, such as Excel, close it there."
+    return text
+
+
 def save_csv(path, data, image, note="Read from device"):
     """Write a slot read with read_image as a configuration CSV. Returns its name."""
     s = unpacker.unpack_sections(data, image)
