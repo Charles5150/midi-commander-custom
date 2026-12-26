@@ -14,6 +14,7 @@ import subprocess
 import tempfile
 import threading
 import time
+import traceback
 import sys
 import webbrowser
 from tkinter import filedialog, messagebox
@@ -362,6 +363,7 @@ PEDAL_LED_OFF = (0x33, 0x2E, 0x28)
 PEDAL_LED_ON = (0xFF, 0x5A, 0x43)
 PEDAL_PIXEL_ON = "#eef6ff"
 PEDAL_PIXEL_OFF = "#040506"
+LIVE_LOST_S = 2         # with no answer for this long, the live view gives the pedal up
 PEDAL_STATE_EVERY = 2   # poll the pedal state on every second live view tick (120 ms)
 
 
@@ -1720,6 +1722,8 @@ class MidiCommanderGUI(ctk.CTk):
         self._counted_text = None     # the configuration not_on_pedal was counted for
         self.undo = Undo()            # the configuration after each change, as _config_text gives it
         self.live = None            # MidiCommander while the live pedal view is on
+        self.live_poll = None       # its next round, as after gives it
+        self.live_silent = None     # since when the pedal does not answer it
         self.pedal_supported = False  # the connected firmware answers PRESS_BUTTON/GET_STATE
         self.pedal_version = None     # what the connected pedal runs
         self.newest = None            # the latest release, once read: version, name, url (#215)
@@ -3815,6 +3819,7 @@ class MidiCommanderGUI(ctk.CTk):
             "holds down a switch of the pedal, 1-4, A-D or Bank Down and Up, as if by foot. The "
             "manual shows how to wire one.",
         ).pack(anchor="w", pady=(6, 0))
+        self._live_shown()
 
     def _live_toggle(self):
         if self.live is not None:
@@ -3827,20 +3832,33 @@ class MidiCommanderGUI(ctk.CTk):
             self._live_disconnect()
             messagebox.showerror("Live view", f"Could not connect to the pedal: {e}")
             return
-        if hasattr(self, "lbl_live") and self.lbl_live.winfo_exists():
-            self.lbl_live.configure(text=f"connected, firmware {version}")
-            self.btn_live.configure(text="Disconnect")
-        for w in getattr(self, "exp_widgets", {}).values():
-            w["cal"].configure(state="normal", fg_color=ACCENT, text_color=ON_ACCENT, hover_color=ACCENT_HOVER)
-            w["take"].configure(state="normal", fg_color=ACCENT, text_color=ON_ACCENT, hover_color=ACCENT_HOVER)
         self.pedal_supported = version_at_least(version, 0, 27)
         self.pedal_version = version
+        self.live_silent = None
+        self._live_shown()
         self._pedal_connection_changed(version)
         self._live_poll()
         self._read_newest()
         self._offer_update()
 
-    def _live_disconnect(self):
+    def _live_shown(self, off="not connected"):
+        """The connection in the Expression tab, which is made again with each
+        configuration shown; off is what it says without one."""
+        if not hasattr(self, "lbl_live") or not self.lbl_live.winfo_exists():
+            return
+        on = self.live is not None
+        self.lbl_live.configure(text=f"connected, firmware {self.pedal_version}" if on else off)
+        self.btn_live.configure(text="Disconnect" if on else "Connect live view")
+        look = (dict(state="normal", fg_color=ACCENT, text_color=ON_ACCENT, hover_color=ACCENT_HOVER) if on
+                else dict(state="disabled", fg_color=FIELD, text_color=TEXT, hover_color=FIELD_HOVER))
+        for w in self.exp_widgets.values():
+            w["cal"].configure(text="Calibrate", **look)
+            w["take"].configure(**look)
+
+    def _live_disconnect(self, why="not connected"):
+        if self.live_poll is not None:
+            self.after_cancel(self.live_poll)
+            self.live_poll = None
         if self.live is not None:
             try:
                 self.live.__exit__(None, None, None)
@@ -3849,23 +3867,33 @@ class MidiCommanderGUI(ctk.CTk):
             self.live = None
         self.pedal_version = None
         self.calibrating = {}
-        if hasattr(self, "lbl_live") and self.lbl_live.winfo_exists():
-            self.lbl_live.configure(text="not connected")
-            self.btn_live.configure(text="Connect live view")
-            for w in getattr(self, "exp_widgets", {}).values():
-                w["cal"].configure(state="disabled", text="Calibrate", fg_color=FIELD, hover_color=FIELD_HOVER, text_color=TEXT)
-                w["take"].configure(state="disabled", fg_color=FIELD, hover_color=FIELD_HOVER, text_color=TEXT)
+        self._live_shown(why)
         self.pedal_supported = False
         if hasattr(self, "pedal_widgets"):
-            self._pedal_connection_changed(None)
+            self._pedal_connection_changed(None, why)
 
     def _live_poll(self):
+        self.live_poll = None
         if self.live is None:
             return
         try:
-            readings = self.live.get_pedals()
+            self._live_round()
         except DeviceTimeout:
-            readings = None
+            self.live_silent = self.live_silent or time.monotonic()
+            if time.monotonic() - self.live_silent > LIVE_LOST_S:
+                self._live_disconnect("the pedal stopped answering")
+                return
+        except Exception:  # noqa: BLE001 - whatever the MIDI port of a pedal unplugged raises
+            traceback.print_exc()
+            self._live_disconnect("the connection to the pedal was lost")
+            return
+        self.live_poll = self.after(60, self._live_poll)
+
+    def _live_round(self):
+        """One reading of the pedal and what shows it. DeviceTimeout when it
+        does not answer: nothing more is asked, each question holds the window."""
+        readings = self.live.get_pedals()
+        self.live_silent = None
         if readings:
             for i, (raw, cc) in enumerate(readings):
                 w = self.exp_widgets.get(i)
@@ -3895,7 +3923,6 @@ class MidiCommanderGUI(ctk.CTk):
                     self.pedal_frame = (state["frame"], state["asleep"])
             except (DeviceTimeout, ValueError):
                 pass
-        self.after(60, self._live_poll)
 
     # --- Virtual Pedal tab --------------------------------------------------------
     def _setup_pedal_tab(self):
@@ -4005,7 +4032,7 @@ class MidiCommanderGUI(ctk.CTk):
         self.pedal_screen_image = self.pedal_screen_base.zoom(PEDAL_SCREEN_ZOOM)
         self.pedal_canvas.itemconfigure(self.pedal_screen_item, image=self.pedal_screen_image)
 
-    def _pedal_connection_changed(self, version):
+    def _pedal_connection_changed(self, version, off="not connected"):
         """Reflect the shared live connection in the Virtual Pedal tab."""
         if not hasattr(self, "lbl_pedal_live") or not self.lbl_pedal_live.winfo_exists():
             return
@@ -4018,7 +4045,7 @@ class MidiCommanderGUI(ctk.CTk):
             self.lbl_self_test.configure(text="")
         self.btn_self_test.configure(state="normal" if version and version_at_least(version, 1, 40) else "disabled")
         if version is None:
-            self.lbl_pedal_live.configure(text="not connected", text_color=STAGE_MUTED)
+            self.lbl_pedal_live.configure(text=off, text_color=STAGE_MUTED if off == "not connected" else STAGE_WARN)
             self.btn_pedal_live.configure(text="Connect")
             self._pedal_draw_screen(None)
             self.pedal_canvas.itemconfigure(self.pedal_screen_note, text="not connected", state="normal")
@@ -4088,6 +4115,7 @@ class MidiCommanderGUI(ctk.CTk):
             self.live.press_button(sid, down, timeout=0.5)
         except DeviceTimeout:
             self.lbl_pedal_live.configure(text="the pedal did not answer", text_color=STAGE_WARN)
+            self.pedal_shown["note"] = None     # said again as it is once it answers
 
     def _pedal_show(self, state):
         """Paint the LEDs the pedal reports, touching only what changed."""
@@ -4104,8 +4132,8 @@ class MidiCommanderGUI(ctk.CTk):
         note = "asleep: the display and LEDs are off" if state.get("asleep") else ""
         if self.pedal_shown.get("note") != note:
             self.pedal_shown["note"] = note
-            text = self.lbl_pedal_live.cget("text").split("  \u2014  ")[0]
-            self.lbl_pedal_live.configure(text=f"{text}  \u2014  {note}" if note else text)
+            text = f"connected, firmware {self.pedal_version}"
+            self.lbl_pedal_live.configure(text=f"{text}  \u2014  {note}" if note else text, text_color=STAGE_MUTED)
 
     def _calibrate_toggle(self, i):
         w = self.exp_widgets[i]

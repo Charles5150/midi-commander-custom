@@ -137,7 +137,7 @@ Everything about the two expression pedals, per pedal: end points, response curv
 - How it takes over a CC left at another value, `Jump`, `CatchUp` or `Scaled`; see [Picking up a CC without a jump](08-expression.md#picking-up-a-cc-without-a-jump).
 - Its value on the display while it moves, `Off`, `Number`, `Bar` or `Bar+Label`; see [Its value on the display](08-expression.md#its-value-on-the-display).
 
-**Connect live view** shows the pedal position and the CC being sent, read from the pedal in real time.
+**Connect live view** shows the pedal position and the CC being sent, read from the pedal in real time. If the pedal is unplugged or stops answering, the live view disconnects after about two seconds and says so.
 
 To calibrate a pedal:
 

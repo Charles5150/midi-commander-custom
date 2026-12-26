@@ -302,6 +302,67 @@ class GuiTest(unittest.TestCase):
         self.assertIsNone(app.self_test)
         app.live = None
 
+    def test_the_live_view_says_whether_it_is_on(self):
+        import time
+        from unittest import mock
+        import gui_configurator as g
+        app = self.app
+        app.load_csv(CSVS[0])
+
+        def pedals(timeout=0.5):
+            if fails:
+                raise fails[0]
+            return [(1000, 31), (2000, 62)]
+        fails = []
+        pedal = mock.MagicMock(get_version=lambda *a: "1.40", get_pedals=pedals,
+                               get_state=lambda timeout=1: {"leds": [0] * 10, "asleep": False, "frame": None})
+        pedal.__enter__.return_value = pedal
+
+        def wait(done, seconds=5):
+            end = time.monotonic() + seconds
+            while not done() and time.monotonic() < end:
+                app.update()
+                time.sleep(0.005)
+            self.assertTrue(done())
+
+        def shown():
+            return (app.lbl_live.cget("text"), app.btn_live.cget("text"), app.exp_widgets[0]["cal"].cget("state"))
+        on = ("connected, firmware 1.40", "Disconnect", "normal")
+        with mock.patch.object(g, "MidiCommander", return_value=pedal), mock.patch.object(g, "LIVE_LOST_S", 0.2), \
+                mock.patch.object(g.traceback, "print_exc"), mock.patch.object(app, "_read_newest"), \
+                mock.patch.object(app, "_offer_update"):
+            app._live_toggle()
+            self.assertEqual(shown(), on)
+            app.load_csv(CSVS[0])                       # makes the Expression tab again
+            self.assertEqual(shown(), on)
+            wait(lambda: app.exp_widgets[0]["raw"].cget("text") == "raw 1000")
+
+            # Off and on at once: one round at a time, not two
+            app._live_toggle()
+            self.assertEqual(shown(), ("not connected", "Connect live view", "disabled"))
+            app._live_toggle()
+            waiting = [app.tk.eval(f"after info {{{i}}}") for i in app.tk.eval("after info").split()]
+            self.assertEqual(len([w for w in waiting if "_live_poll" in w]), 1, waiting)
+
+            # A switch it did not answer is only that, once it answers again
+            app.lbl_pedal_live.configure(text="the pedal did not answer")
+            app.pedal_shown["note"] = None
+            wait(lambda: app.lbl_pedal_live.cget("text") == "connected, firmware 1.40")
+
+            # Silent for a while, or its port gone: no longer connected, and why
+            for failure, why in ((g.DeviceTimeout("none"), "the pedal stopped answering"),
+                                 (OSError("port gone"), "the connection to the pedal was lost")):
+                fails[:] = [failure]
+                wait(lambda: app.live is None)
+                self.assertEqual(shown(), (why, "Connect live view", "disabled"))
+                self.assertEqual(app.lbl_pedal_live.cget("text"), why)
+                self.assertIsNone(app.live_poll)
+                fails.clear()
+                app._live_toggle()
+                self.assertEqual(shown(), on)
+            app._live_toggle()
+        self.assertIsNone(app.live)
+
     def test_alternate_label_source(self):
         app = self.app
         app.load_csv(CSVS[0])
