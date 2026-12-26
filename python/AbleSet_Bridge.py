@@ -55,6 +55,8 @@ def main() -> int:
         return 0
     if not 1 <= args.channel <= 16:
         parser.error("--channel is 1 to 16")
+    if not (1 <= args.port <= 65535 and 1 <= args.listen <= 65535):
+        parser.error("--port and --listen are 1 to 65535")
 
     in_name = pedal_port(mido.get_input_names(), args.midi)
     out_name = pedal_port(mido.get_output_names(), args.midi)

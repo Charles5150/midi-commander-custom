@@ -52,7 +52,7 @@
   --stage-line: #3A352F;
   --stage-text: #F3EEE4;
   --stage-muted: #B9B1A3;
-  --stage-faint: #8E8678;
+  --stage-faint: #A09888;
   --stage-amber: #F0A63A;
   --tape: #E9E2D0;
   --led: #FF5A43;
@@ -358,7 +358,6 @@ table.grid input:not([type="checkbox"]) { width: 100%; min-width: 60px; }
 .setlist-head .field { margin: 0; }
 table.setlist td.song { font-weight: 500; padding-left: 14px; }
 table.setlist td.key { white-space: nowrap; }
-table.setlist tr.empty td.key { opacity: .5; }
 /* The position is what a song is dragged by, with a mouse or a finger */
 table.setlist tr:not(.empty) td.key { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 table.setlist tr:not(.empty) td.key::before { content: ""; display: inline-block; width: 8px; height: 14px; margin-right: 8px; vertical-align: -2px;
