@@ -90,6 +90,8 @@ Firmware versions are shown on the display at boot and reported by the tools.
 
 - **Unplugging the pedal with Write to pedal open no longer empties the slot.** In the web configurator, unplugging the pedal and plugging it in again while the dialog was open, and then pressing **Write**, erased the slot and wrote nothing. It now says the pedal was unplugged, and nothing is touched. Plugged in again, or restarted after a write, the pedal is also attached once: **What the pedal sends** could list each message two or three times. And unplugging it in the middle of a read says so, not that its firmware has no slots.
 
+- **An expression pedal's readings the wrong way round are said.** With the heel's reading above the toe's, as typed for a pedal that reads backwards, or the two less than 100 apart, the pedal took 80 and 3900 instead without a word. The configurators and the tools now say it, and what to do: the lower one first, and Invert on.
+
 - **Lists as tall as the other fields in Safari and on an iPad.** They were 23 pixels high beside fields of 32, hard to hit with a finger, and in Stage the text was cut at the bottom.
 
 - **Configurations from the first versions open.** A CSV made from the example of harvie256's original project, whose firmware this one comes from, failed with "Expected 3 fields in line 7, saw 19", over a cell with a stray space. And in the browser an older CSV shows the settings it lacks at their defaults, and its expression pedals can be set, as in the desktop configurator.
