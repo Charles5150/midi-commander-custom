@@ -11,9 +11,10 @@ import { shareLink, linkedCsv } from "./share.js";
 import { History, IndexedStore, KEEP, fileName } from "./history.js";
 import { Undo } from "./undo.js";
 import * as setlist from "./setlist.js";
-import { int, col, cell, writeCell, findRow, sectionLater, takeIn, rowLater as makeRowLater, rowsLater } from "./sections.js";
+import { footswitch, letGo } from "./footswitch.js";
+import { int, col, cell, writeCell, findRow, sectionLater, takeIn, rowLater as makeRowLater, rowsLater, isNamed } from "./sections.js";
 
-const history = new History(new IndexedStore());
+const slotHistory = new History(new IndexedStore());
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -335,16 +336,20 @@ function buttonSays() {
   if (!state.tools || !state.config) return;
   const context = wordsContext();
   const empty = { Short: "Pressed, it does nothing yet.", Long: "Held, it does nothing yet: a list when held is optional.", Double: "Pressed twice, it does nothing yet: a list for two presses is optional." };
+  // A global button is the same button of another bank, whatever is written in it
+  const own = rowOf("Button_Settings", { Bank_Number: state.bank, Button_Identifier: state.button });
+  const shared = own && yes(cell(own.sec, own.row, "Global")) ? int(globalValue("Global_Bank")) : null;
+  const bank = shared ?? state.bank;
   document.querySelectorAll(".editor .says[data-press]").forEach((p) => {
     const press = p.dataset.press;
-    const r = rowOf(PRESS_SECTIONS[press], { Bank_Number: state.bank, Button_Identifier: state.button });
+    const r = rowOf(PRESS_SECTIONS[press], { Bank_Number: bank, Button_Identifier: state.button });
     let text = "";
     if (r) {
       try {
         text = state.tools.buttonWords(rowCells(r.sec, r.row), press, context);
       } catch (e) { /* a half-typed command says nothing yet */ }
     }
-    p.textContent = text || empty[press];
+    p.textContent = (bank === state.bank ? "" : `Global: it is button ${state.button} of bank ${bank}. `) + (text || empty[press]);
     p.classList.toggle("empty", !text);
   });
 }
@@ -896,6 +901,7 @@ function draw() {
       "aria-current": state.tab === id ? "page" : null,
       onclick: () => { state.tab = id; render(); },
     }, tabLabel[id]))));
+  stopLive();     // whatever comes next: Live and Stage start again on their own
   const main = $("#main");
   main.replaceChildren();
   const needsConfig = !["live", "stage", "firmware"].includes(state.tab);
@@ -908,7 +914,6 @@ function draw() {
     sysex: renderSysex, setlist: renderSetlist, combos: renderCombos, midimap: renderMidiMap, presets: renderPresetNames, live: renderLive,
     stage: renderStage, firmware: renderFirmware,
   })[state.tab](main);
-  if (!["live", "stage"].includes(state.tab)) stopLive();
 }
 
 function welcome() {
@@ -1693,6 +1698,11 @@ function renderMidiMap(main) {
   const control = (f, row) => {
     const ctl = fieldControl(f, () => cell(sec, row, f.col), (v) => {
       setCell(sec, row, f.col, v);
+      // A Run needs a bank and a button, and an entry that was not one has none
+      if (f.col === "Out_Type" && v === "Run") {
+        if (cell(sec, row, "Run_Bank") === "") setCell(sec, row, "Run_Bank", "0");
+        if (cell(sec, row, "Run_Button") === "") setCell(sec, row, "Run_Button", "1");
+      }
       if (f.col.endsWith("_Type")) render();
     });
     return f.kind === "check" ? h("label", { class: "check" }, ctl, f.label) : labelled(f.label, ctl);
@@ -2325,12 +2335,14 @@ async function backupSlots() {
 }
 
 // What a slot held, kept before it is written over (#214). Says why, if it
-// could not be kept; nothing stops the write for that
+// could not be kept; nothing stops the write for that. The simulated pedal's
+// are not kept: a few tries there would push out what the real one held
 async function keepSlot(slot, data, image) {
+  if (state.simulated) return "";
   try {
     const sections = state.tools.imageToSections(data, image);
     const name = (sections.Global_Settings.rows.find((r) => r[0] === "ConfigName") || [, ""])[1].trim();
-    await history.keep(slot, name, state.tools.sectionsToCsv(sections));
+    await slotHistory.keep(slot, name, state.tools.sectionsToCsv(sections));
     return "";
   } catch (e) {
     console.warn("Could not keep the slot", e);
@@ -2341,7 +2353,7 @@ async function keepSlot(slot, data, image) {
 async function previousVersions() {
   if (state.busy || !state.tools) return;
   let found;
-  try { found = await history.versions(); } catch (e) { toast(`The previous versions could not be read: ${e.message}`, "error"); return; }
+  try { found = await slotHistory.versions(); } catch (e) { toast(`The previous versions could not be read: ${e.message}`, "error"); return; }
   const dlg = h("dialog", { class: "dialog previous-dialog" });
   const close = () => dlg.close();
   const use = async (v, write) => {
@@ -2466,6 +2478,7 @@ async function writeToPedal(preset) {
 let live = null;
 
 function stopLive() {
+  letGo();     // drawn again or left, the view sees no finger lift
   if (live) { live.stop = true; live = null; }
 }
 
@@ -2488,17 +2501,7 @@ function renderLive(main) {
   const switchEl = (sw) => {
     const led = h("span", { class: "led", "data-sw": sw });
     const btn = h("button", { class: "footswitch", "aria-label": sw === "UP" ? "Bank up" : sw === "DOWN" ? "Bank down" : `Switch ${sw}` }, sw === "UP" ? "BANK ▲" : sw === "DOWN" ? "BANK ▼" : sw);
-    const down = (e) => { e.preventDefault(); if (btn.classList.contains("down")) return; btn.classList.add("down"); state.pedal && state.pedal.press(sw, true).catch(() => {}); };
-    const up = () => { if (!btn.classList.contains("down")) return; btn.classList.remove("down"); state.pedal && state.pedal.press(sw, false).catch(() => {}); };
-    btn.addEventListener("pointerdown", down);
-    btn.addEventListener("pointerup", up);
-    btn.addEventListener("pointerleave", up);
-    btn.addEventListener("pointercancel", up);
-    // From the keyboard, Space or Enter held is the foot held
-    const key = (e) => e.key === " " || e.key === "Enter";
-    btn.addEventListener("keydown", (e) => { if (key(e)) down(e); });
-    btn.addEventListener("keyup", (e) => { if (key(e)) { e.preventDefault(); up(); } });
-    btn.addEventListener("blur", up);
+    footswitch(btn, (down) => state.pedal && state.pedal.press(sw, down).catch(() => {}));
     return h("div", { class: "sw" }, btn, led);
   };
   const info = h("p", { class: "hint live-info" }, "");
@@ -2734,7 +2737,7 @@ function renderStage(main) {
       try {
         const s = await state.pedal.getState();
         // The configuration open here, if it is the one on the pedal
-        const ours = state.config && bankName(s.bank).toUpperCase() === s.bankName.trim().toUpperCase();
+        const ours = state.config && isNamed(bankName(s.bank), s.bankName, (t, n) => state.tools.shown(t, n));
         where = ours ? setlistPlace(s.bank, where) : null;
         const key = JSON.stringify([s, ours, where, state.stageList, state.edits]);
         if (key !== shown) {

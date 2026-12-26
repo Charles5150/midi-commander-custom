@@ -11,6 +11,8 @@ unit's stock MIDI map, channel 1, one bank:
   long     the module of each button on or off: FX1 DRV AMP IR on A-D, EQ FX2 DLY RVB on
            1-4, CC 44-51, 127 / 0
   A+B      the tuner, CC 58, from bank 31
+  EXP 1    CC 11, the Smart Box's expression; a Pocket Master has nothing on it
+  EXP 2    CC 7, the preset volume, 0-100
 
     python3 python/make_sonicake_template.py
 """
@@ -45,6 +47,7 @@ def build():
         d.long_label(BANK, btn, label)
     d.cc(SPARE, "A", "TUNR", TUNER_CC, toggle="Y", ch="1")
     full_range_pedals(d)
+    d.exp.loc[1, "Out_Max"] = "100"     # the preset volume, CC 7, goes up to 100
     combos = [{"Switches": "A+B", "Bank": str(BANK), "Run_Bank": str(SPARE), "Run_Button": "A", "Run_List": "Short"}]
     names = {BANK: ("PMSB", "PM / SB"), SPARE: ("SPAR", "combos")}
     return d, names, combos

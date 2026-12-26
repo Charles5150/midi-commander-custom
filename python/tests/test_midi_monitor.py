@@ -171,5 +171,24 @@ class MonitorTest(unittest.TestCase):
             self.assertFalse(only.refresh())
 
 
+class HistoryTest(unittest.TestCase):
+    def test_clock_pushes_out_no_note(self):
+        # At 120 BPM the clock alone is 48 messages a second, and it is hidden
+        h = mm.History(keep=5)
+        h.extend([mm.Entry(0.0, "Keys", M("note_on", note=60))])
+        for i in range(20):
+            h.extend([mm.Entry(1.0 + i, "DAW", M("clock")),
+                      mm.Entry(1.5 + i, "Pedal", M("sysex", data=[mm.PEDAL_ID, 69]))])
+        h.extend([mm.Entry(30.0, "Keys", M("note_off", note=60))])
+        self.assertEqual([e.msg.type for e in h if mm.Filter().passes(e)], ["note_on", "note_off"])
+        self.assertEqual(len(h), 12)                # and five of each of the others
+        times = [e.time for e in h]
+        self.assertEqual(times, sorted(times))
+        h.extend(mm.Entry(40.0 + i, "Keys", M("note_on", note=i)) for i in range(9))
+        self.assertEqual([e.msg.note for e in h if mm.kind(e.msg) == "Notes"], [4, 5, 6, 7, 8])
+        h.clear()
+        self.assertEqual((len(h), list(h)), (0, []))
+
+
 if __name__ == "__main__":
     unittest.main()

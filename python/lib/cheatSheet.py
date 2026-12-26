@@ -99,6 +99,13 @@ class _Sheet:
         name, info = self.names.get(str(number), ("", ""))
         return " ".join(t for t in (str(number), name, info and f"({info})") if t)
 
+    def home(self, bank: str, button: str) -> tuple:
+        """Where a button's lists, label and options are: the same button of
+        Global_Bank when it is marked Global, as the pedal looks them up."""
+        shared = self.settings.get("Global_Bank", "")
+        own = self.rows["Button_Settings"].get((bank, button), {})
+        return (shared if shared.isdigit() and _yes(own.get("Global")) else bank, button)
+
     def channel(self, own: str) -> str:
         """The channel it goes out on: Global_Channel, when set, whatever its own."""
         everything = self.settings.get("Global_Channel", "")
@@ -180,15 +187,17 @@ class _Sheet:
 
     # --- the page ------------------------------------------------------------------
     def switch(self, bank: str, button: str) -> str:
-        short = self.rows["Button_Settings"].get((bank, button), {})
+        home = self.home(bank, button)
+        short = self.rows["Button_Settings"].get(home, {})
         label = short.get("Label", "")
-        long_label = self.rows["LongPress_Settings"].get((bank, button), {}).get("Long_Label", "")
+        long_label = self.rows["LongPress_Settings"].get(home, {}).get("Long_Label", "")
         lines = []
         for name, press in PRESSES:
-            for text in self.commands(self.rows[name].get((bank, button))):
+            for text in self.commands(self.rows[name].get(home)):
                 lines.append(f"<p><i>{press}:</i> {escape(text)}</p>")
-        flags = [t for col, t in (("Global", "global"), ("Momentary_Hold", "momentary when held"))
-                 if _yes(short.get(col))]
+        flags = [f"global, from bank {home[0]}"] if home[0] != bank else []
+        if _yes(short.get("Momentary_Hold")):
+            flags.append("momentary when held")
         if short.get("On_Label", ""):
             source = short.get("On_Label_Source")
             when = f"while {source}" if source in LABEL_SOURCES[1:] else "when on"
@@ -306,7 +315,7 @@ class _Sheet:
         for r in self.s.get("Combo_Settings", []):
             where = "every bank" if r.get("Bank", "") in ("", "All") else f"bank {r['Bank']}"
             run = (r.get("Run_Bank", ""), r.get("Run_Button", ""))
-            label = self.rows["Button_Settings"].get(run, {}).get("Label", "")
+            label = self.rows["Button_Settings"].get(self.home(*run), {}).get("Label", "")
             press = r.get("Run_List", "") or "Short"
             rows.append((f"{r['Switches']} together, in {where}",
                          f"bank {run[0]} button {run[1]}" + (f" {label}" if label else "")
