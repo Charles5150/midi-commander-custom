@@ -79,6 +79,10 @@ DEMO_LABELS = {              # a few banks' labels, to know the demo is loaded
 # and REC listens on CC 23
 FEEDBACK_CCS = [1, 2, 6, 7, 8, 9, 10, 11, 12, 14, 15, 18, 22, 23, 68]
 FEEDBACK_NOTES = [72]
+# The demo has Skip_Same_PC on, which drops a PC its channel is already on. One
+# from the computer counts as the channel's last, so this, which no button of
+# the demo sends, makes the next PC on channel 1 go out
+OTHER_PROGRAM = 127
 # Buttons that must not be left on: momentary CCs, back at their off value
 MOMENTARY_CCS = {(0, 3): 0, (0, 4): 0, (0, 13): 0, (0, 16): 0}
 # Banks the bursts go through: what entering and leaving each one sends
@@ -92,6 +96,9 @@ FLOOD_NOTES = range(100, 111)
 # pedal times it (firmware 0.65): the pass of the main loop it lands in, whose
 # longest step is drawing a whole screen, about 2 ms
 PRESS_LIMIT_MS = 5.0
+# A button of bank 2 the pedal times: it leaves out those with a long or a
+# double press and those in a combination, which wait on purpose. CC 11
+TIMED_BUTTON = "2"
 TEXTS = ["STRESS", "LOAD 1234", "A LONGER TEXT THAT HAS TO SCROLL", "X", "MIDI FLOOD"]
 
 results = []
@@ -147,6 +154,9 @@ class Link:
 
     def bank(self, number):
         self.cc(1, BANK_CC, number)
+
+    def forget_program(self):
+        self.out(mido.Message("program_change", channel=0, program=OTHER_PROGRAM))
 
     def press(self, button, down, remote=False):
         if remote:
@@ -222,7 +232,10 @@ class Link:
 
 
 class Flood:
-    """Incoming traffic at fixed rates, sent from the same loop as the sequence."""
+    """Incoming traffic at fixed rates, sent from the same loop as the sequence.
+    Without `clock` for the pedal's own to run: it gives way to one coming in."""
+
+    clock = True
 
     def __init__(self, link, rng):
         self.link = link
@@ -242,7 +255,7 @@ class Flood:
 
     def tick(self, now):
         link, rng = self.link, self.rng
-        if self.due("clock", now, 0.020):              # 125 BPM, followed by Clock_Follow
+        if self.clock and self.due("clock", now, 0.020):              # 125 BPM, followed by Clock_Follow
             link.out(mido.Message("clock"))
         if self.due("feedback cc", now, 0.007):
             link.cc(1, rng.choice(FLOOD_CCS), rng.randrange(128))
@@ -298,7 +311,9 @@ def sequence():
     s += tap("4") + tap("4") + tap("4")              # a toggled note, left on
     s += tap("B", hold=0.30) + tap("C", hold=0.30)   # pitch bend and back
     s += [("down", "3", 0.20, False), ("bank", 1, 0.30), ("up", "3", 0.30, False)]   # note held over a bank change
-    for b in ["1", "2", "A", "B"]:
+    # Not REC, which sends CC 1: in bank 2 that is pedal 1's, which waits for
+    # the foot to reach the value a button left it at (Takeover)
+    for b in ["2", "A", "B"]:
         s += tap(b, after=0.20)
     s += tap("C", after=0.20, remote=True) + tap("D", after=0.20, remote=True)
     s += tap("3", hold=0.15) + tap("4", hold=0.15, after=0.30)   # momentaries
@@ -311,11 +326,13 @@ def sequence():
 
 
 def reset(link):
-    """Every toggle the sequence touches off, through LED_Feedback: nothing is sent."""
+    """Every toggle the sequence touches off, through LED_Feedback, and the last
+    program on channel 1 one the demo does not use: nothing is sent."""
     for n in FEEDBACK_CCS:
         link.cc(1, n, 0)
     for n in FEEDBACK_NOTES:
         link.out(mido.Message("note_off", channel=0, note=n))
+    link.forget_program()
 
 
 def play(link, flood=None):
@@ -414,6 +431,7 @@ def bursts(link, rng, count):
     for _ in range(count):
         current = rng.choice([b for b in BURST_BANKS if b != current])
         asked.append(current)
+        link.forget_program()                       # so that bank 3 sends its PC every time
         link.bank(current)
         link.wait(rng.choice(spacings))
     link.wait(0.5)
@@ -422,10 +440,10 @@ def bursts(link, rng, count):
     stray = [k for k in sent if k not in known]
     # Bank 11 sends CC 59 on entering and leaving: on and off in turn, and
     # on at the end only when the bursts end on it; it started there, so the
-    # first is an off
+    # first is an off, and none at all means it was never left
     cc59 = [k[3] for k in sent if k[:3] == ("control_change", 0, 59)]
     wanted = [0 if n % 2 == 0 else 127 for n in range(len(cc59))]
-    paired = cc59 == wanted and (cc59[-1:] == [127]) == (current == 11) if cc59 else current != 11
+    paired = cc59 == wanted and (cc59[-1:] == [127]) == (current == 11) if cc59 else current == 11
     entered = sum(1 for b in asked if b == 3)
     pcs = sum(1 for k in sent if k[0] == "program_change")
     st = link.ask_state()
@@ -465,10 +483,13 @@ def streams(link, rng, seconds, timed):
     if timed:
         link.ask_latency()
     flood = Flood(link, rng)
+    flood.clock = False
     presses = 0
+    link.clocks = 0
+    link.midi = []
     end = time.monotonic() + seconds
     while time.monotonic() < end:
-        for name in ("B", "UP"):
+        for name in (TIMED_BUTTON, "UP"):
             link.press(name, True)
             link.wait(0.06, flood)
             link.press(name, False)
@@ -477,12 +498,16 @@ def streams(link, rng, seconds, timed):
         link.bank(2)
         link.wait(0.12, flood)
     flood.finish()
+    # What the pedal sent on its own: its clock, TREM's CC 14 and STRT's notes
+    own = {"clock": link.clocks, "LFO": sum(k[:3] == ("control_change", 0, 14) for k in link.midi),
+           "notes": sum(k[0] == "note_on" for k in link.midi)}
     link.wait(0.3)
     got = link.ask_latency() if timed else None
+    yield ("its own clock, LFO and sequence were running", all(own.values()), own)
     yield ("with its own clock, LFO and sequence running it still answers",
            got is not None if timed else link.ask_state() is not None, f"{presses} presses")
     if timed and got:
-        yield (f"no press took more than {PRESS_LIMIT_MS:g} ms to send", 0 < got["count"] and got["max"] < PRESS_LIMIT_MS,
+        yield (f"no press took more than {PRESS_LIMIT_MS:g} ms to send", got["count"] == presses and got["max"] < PRESS_LIMIT_MS,
                f"slowest {got['max']:.2f} ms of {got['count']}")
     own_streams(link, False)
     reset(link)
