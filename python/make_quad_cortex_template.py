@@ -3,7 +3,7 @@
 """Generate the Neural DSP Quad Cortex template, python/templates/Quad_Cortex.csv.
 
 The Quad Cortex has a fixed MIDI map, the "Incoming MIDI CC List" of its
-manual (CorOS 4.1.1), so the CC numbers below are its own and nothing has to
+manual (CorOS 4.2.0), so the CC numbers below are its own and nothing has to
 be assigned on it: only its MIDI channel, Settings > Device > MIDI, has to
 match CHANNEL.
 
@@ -33,7 +33,7 @@ CC_FS = ("35", "36", "37", "38", "39", "40", "41", "42")  # Footswitches A-H: an
 CC_SCENE = "43"         # 0-7 = scenes A-H
 CC_TAP = "44"           # any value is a tap
 CC_TUNER = "45"         # 64-127 opens, 0-63 closes
-CC_LOOPER = "48"        # 0-63 opens the Looper X view, 64-127 closes it
+CC_LOOPER = "48"        # 64-127 opens the Looper X view, 0-63 closes it; the manual of CorOS 4.1.1 had it the other way round
 CC_ONCE = "50"          # Looper X: 64-127 toggles each of these
 CC_HALF = "51"
 CC_REC = "53"           # record, then overdub
@@ -88,7 +88,7 @@ def build():
     d.cc(LOOP_BANK, "2", "PLAY", CC_PLAY, off=NO_SEND, ch=CHANNEL)
     d.cc(LOOP_BANK, "3", "UNDO", CC_UNDO, off=NO_SEND, ch=CHANNEL)
     # Opens the Looper X view on one press, closes it on the next
-    d.cc(LOOP_BANK, "4", "VIEW", CC_LOOPER, on="0", off=PRESS, toggle="Y", ch=CHANNEL)
+    d.cc(LOOP_BANK, "4", "VIEW", CC_LOOPER, on=PRESS, off="0", toggle="Y", ch=CHANNEL)
     looper_switch(d, LOOP_BANK, "A", "ONCE", CC_ONCE)
     looper_switch(d, LOOP_BANK, "B", "HALF", CC_HALF)
     looper_switch(d, LOOP_BANK, "C", "REV", CC_REV)
