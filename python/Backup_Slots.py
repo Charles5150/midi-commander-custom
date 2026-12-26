@@ -3,14 +3,16 @@
 """Back up every configuration slot of the Midi Commander at once, or restore them.
 
     Backup_Slots.py backup [folder]
-    Backup_Slots.py restore folder [--yes]
+    Backup_Slots.py restore folder [--yes] [--keep folder | --no-keep]
 
 A backup is a folder holding one CSV per slot that holds a configuration,
 slot1.csv to slot4.csv, in the same format as Flash_to_CSV.py writes, plus a
 backup.txt saying when it was made and what was in each slot. Any of the CSVs
 can be opened in the configurator or flashed on its own with CSV_to_Flash.py.
 
-Restoring writes each slotN.csv back to slot N, then restarts the pedal once.
+Restoring first keeps what those slots hold, as the configurator does before a
+write (lib/slotHistory.py), then writes each slotN.csv back to slot N and
+restarts the pedal once.
 Slots with no file in the backup are left as they are.
 """
 import argparse
@@ -27,6 +29,7 @@ from lib.midiDevice import (
     DeviceTimeout,
     MidiCommander,
 )
+from lib.slotHistory import history_dir, keep
 from lib.slotIO import FlashWriteError, SlotError, WriteCutShort, cannot_write, pack_sections, read_image, save_csv, select_slot, write_image
 
 SLOT_FILE = re.compile(r"^slot([1-9])\.csv$", re.IGNORECASE)
@@ -127,6 +130,31 @@ def read_slots(args: argparse.Namespace) -> int:
     return 0
 
 
+def keep_slots(dev, slots, folder):
+    """Keep what ``slots`` (0-3) hold in ``folder``, before they are replaced.
+    All are read before any is kept, and nothing is written to the pedal: a
+    slot that cannot be read raises, and the restore stops there."""
+    version = dev.get_version()
+    _, _, valid = select_slot(dev, None)
+    held = {}
+    for slot in slots:
+        if slot in valid:
+            select_slot(dev, slot)
+            print(f"Reading configuration slot {slot + 1}, to keep what it holds")
+            held[slot] = read_image(dev, version)
+    for slot, read in held.items():
+        try:
+            path = keep(slot, *read, folder=folder)
+        except OSError:
+            raise
+        except Exception as e:  # noqa: BLE001
+            # A write cut short leaves a slot like this, and restoring is how
+            # it is mended: there is no configuration in it to lose
+            print(f"WARNING: slot {slot + 1} held no readable configuration, so it was not kept ({e})")
+            continue
+        print(f"  kept as {path}" if path else f"  slot {slot + 1} is already kept as it is")
+
+
 def restore(args: argparse.Namespace) -> int:
     if not os.path.isdir(args.folder):
         print(f"ERROR: {args.folder} is not a folder")
@@ -159,6 +187,17 @@ def restore(args: argparse.Namespace) -> int:
 
     try:
         with MidiCommander() as dev:
+            if args.keep:
+                try:
+                    keep_slots(dev, sorted(packed), args.keep)
+                except (DeviceTimeout, SlotError) as e:
+                    print(f"ERROR: could not read what the slots hold, to keep it: {e}. "
+                          "Nothing was written to the pedal.")
+                    return 3
+                except OSError as e:
+                    print(f"ERROR: could not keep what the slots hold: {e}. "
+                          "Nothing was written to the pedal.")
+                    return 1
             for slot, (config, image) in packed.items():
                 target, _, _ = select_slot(dev, slot)
                 print(f"Writing configuration slot {target + 1}")
@@ -196,5 +235,11 @@ if __name__ == "__main__":
     r = sub.add_parser("restore", help="Write the slotN.csv files of a folder back to the pedal")
     r.add_argument("folder", help="Folder made by 'backup'")
     r.add_argument("--yes", "-y", action="store_true", help="Skip confirmation prompt")
+    k = r.add_mutually_exclusive_group()
+    k.add_argument("--keep", metavar="FOLDER", default=history_dir(),
+                   help="Where to keep what the slots held, a few per slot; defaults to the "
+                   "configurator's Previous versions, %(default)s")
+    k.add_argument("--no-keep", dest="keep", action="store_const", const=None,
+                   help="Replace the slots without reading and keeping them first")
     a = p.parse_args()
     sys.exit(backup(a) if a.command == "backup" else restore(a))

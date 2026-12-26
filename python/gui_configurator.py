@@ -5308,7 +5308,8 @@ class MidiCommanderGUI(ctk.CTk):
             "Restore Backup",
             "Write these files to the matching slots of the pedal, replacing what they hold?\n\n"
             + "\n".join(found)
-            + "\n\nSlots with no file are left as they are. The pedal restarts at the end.",
+            + "\n\nSlots with no file are left as they are. What the others hold now is kept first, in "
+            "Previous Versions of the Slots. The pedal restarts at the end.",
         ):
             return
         try:
@@ -5323,7 +5324,7 @@ class MidiCommanderGUI(ctk.CTk):
             return
         lines = [l.strip() for l in p.stdout.strip().splitlines()]
         left_out = list(dict.fromkeys(l for l in lines if l.startswith("WARNING: ")))
-        if left_out:        # an older firmware than the backup's: not all of it went in
+        if left_out:        # not all of it went in, or a slot could not be kept
             messagebox.showwarning("Restore Complete", "\n\n".join([lines[-1]] + left_out))
         else:
             messagebox.showinfo("Restore Complete", lines[-1])
@@ -5337,8 +5338,8 @@ class MidiCommanderGUI(ctk.CTk):
         win.transient(self)
         ctk.CTkLabel(
             win, font=FONT_SMALL, text_color=MUTED, justify="left", wraplength=520,
-            text=f"Before each write the configurator keeps what the slot held, the last {KEEP} "
-                 "of each slot. Write one back to undo a write, or open it to look first.",
+            text=f"Before each write or restore the configurator keeps what the slot held, the last {KEEP} "
+                 "of each slot. Write one back to undo it, or open it to look first.",
         ).pack(padx=16, pady=(14, 8), anchor="w")
         rows = ctk.CTkScrollableFrame(win, width=520, height=min(320, 44 * max(1, len(found))),
                                       fg_color=CARD_RAISED, corner_radius=10)

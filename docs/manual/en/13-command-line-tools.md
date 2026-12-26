@@ -138,7 +138,10 @@ With no folder given, it makes one named after the date and time. In a folder th
 
 1. It checks every file before touching the pedal.
 2. It lists the slots it will overwrite and asks first; `--yes` or `-y` skips the question.
-3. It writes each file to its slot, and restarts the pedal once at the end.
+3. It reads the slots it will overwrite and keeps what they hold in `Midi Commander/Previous versions` in your home folder, where the configurator's [Previous Versions of the Slots…](03-the-configurator.md) finds them: a few per slot. If one cannot be read or kept, it stops there and the pedal stays as it was. `--keep folder` keeps them somewhere else, and `--no-keep` skips this step.
+4. It writes each file to its slot, and restarts the pedal once at the end.
+
+A slot left half written by a write that failed may hold nothing that reads as a configuration. Then there is nothing to keep: it says so, and restores it.
 
 Slots with no file in the folder are left as they are. A restored backup gives the same bytes it was read from, except that settings a configuration from older firmware never had are written with the value the pedal was already using for them.
 
