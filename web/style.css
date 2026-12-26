@@ -131,6 +131,19 @@ select, input:not([type="checkbox"]):not([type="range"]), textarea {
   padding: 4px 8px;
   min-height: 32px;
 }
+/* Safari, and every browser on an iPad, gives a list its own height whatever the
+   page says, unless the page draws it. Only WebKit knows this font. */
+@supports (font: -apple-system-body) {
+  select {
+    -webkit-appearance: none;
+    appearance: none;
+    padding-right: 22px;
+    background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(-45deg, transparent 50%, var(--muted) 50%);
+    background-position: right 12px center, right 8px center;
+    background-size: 4px 4px;
+    background-repeat: no-repeat;
+  }
+}
 input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
 input.num { width: 76px; font-variant-numeric: tabular-nums; }
 input.short { width: 96px; }
