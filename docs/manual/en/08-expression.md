@@ -403,7 +403,7 @@ Optional; two rows, `Pedal` 1 and 2.
 
 | Column | Values | Meaning |
 |---|---|---|
-| `Min_ADC`, `Max_ADC` | 0–4095 | Calibrated heel and toe readings. Defaults 80 and 3900. |
+| `Min_ADC`, `Max_ADC` | 0–4095 | Calibrated heel and toe readings, the first at least 100 below the second. For a pedal that reads higher at the heel, the lower one first and `Invert` on. Defaults 80 and 3900. |
 | `Middle_Points` | Three readings, 0–4095 | What the pedal reads a quarter, half and three quarters of the way, apart by spaces: `2900 3670 3820`. All different, and between `Min_ADC` and `Max_ADC`. Empty for none. See [A pedal that does not rise evenly](#a-pedal-that-does-not-rise-evenly). Firmware 1.41. |
 | `Curve` | Linear / Log / Exp | Log is fast at the start of the travel, Exp is slow at the start. |
 | `Invert` | Y / N | Swap heel and toe. |
