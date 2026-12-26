@@ -1697,6 +1697,11 @@ function renderMidiMap(main) {
   const control = (f, row) => {
     const ctl = fieldControl(f, () => cell(sec, row, f.col), (v) => {
       setCell(sec, row, f.col, v);
+      // A Run needs a bank and a button, and an entry that was not one has none
+      if (f.col === "Out_Type" && v === "Run") {
+        if (cell(sec, row, "Run_Bank") === "") setCell(sec, row, "Run_Bank", "0");
+        if (cell(sec, row, "Run_Button") === "") setCell(sec, row, "Run_Button", "1");
+      }
       if (f.col.endsWith("_Type")) render();
     });
     return f.kind === "check" ? h("label", { class: "check" }, ctl, f.label) : labelled(f.label, ctl);
