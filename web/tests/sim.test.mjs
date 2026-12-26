@@ -3651,6 +3651,73 @@ test("an Exp Loop records how the pedal moves and plays it back in time until sw
   assert.deepEqual(cc11(), [], "at the heel, nothing more moves");
 });
 
+test("a bank twice in the setlist: Bank Up goes on past its second place, which the display shows (before 1.68, it went back to after the first)", async () => {
+  const twice = (more = "") => flashWith(packDemo([
+    "s = d['Setlist'].iloc[:5].copy()",
+    "s['Position'] = list('12345')",
+    "s['Bank_Number'] = ['0', '12', '0', '15', '13']",
+    "d['Setlist'] = s",
+    "g = d['Global_Settings']",
+    more,
+  ].join("\n")));
+  const sim = simWithDemo(await twice("g.loc[g.Label == 'Bank_Change_Mode', 'Value'] = 'Song CC'"));
+  const pedal = await Pedal.open(sim.access);
+  const bank = async () => (await running(sim, () => pedal.getState())).bank;
+  sim.run(10000);
+  const walk = async (id, times) => {
+    const banks = [];
+    for (let i = 0; i < times; i++) { tap(sim, id); sim.run(300); banks.push(await bank()); }
+    return banks;
+  };
+  assert.deepEqual(await walk(9, 6), [12, 0, 15, 13, 0, 12]);
+  assert.deepEqual(await walk(8, 6), [0, 13, 15, 0, 12, 0]);
+  await walk(9, 2);
+  assert.ok(infoLineIs(sim, "3/5>S04"), "HOME's second place");
+  sim.usbIn([0xb0, 32, 0]);                 // the computer asks for the first song, the same bank
+  sim.run(300);
+  assert.ok(infoLineIs(sim, "1/5>S01"));
+  sim.usbIn([0xb0, 32, 2]);                 // and for the third
+  sim.run(300);
+  assert.deepEqual(await walk(9, 1), [15]);
+
+  // A preview left to run out leaves the place where it was
+  const slow = simWithDemo(await twice("g.loc[g.Label == 'Bank_Preview', 'Value'] = '2'"));
+  slow.run(10000);
+  tap(slow, 9);
+  tap(slow, 0);                             // confirmed: bank 12
+  tap(slow, 9);
+  tap(slow, 0);                             // HOME again, its second place
+  tap(slow, 9);
+  slow.run(3000);                           // bank 15 previewed, and not taken
+  assert.ok(infoLineIs(slow, "3/5>S04"));
+});
+
+test("a bank switch momentary when held lets go of what a Wait held back once it is out (before 1.68, the note stayed on)", async () => {
+  const sim = simWithDemo(await flashWith(packDemo([
+    "g = d['Global_Settings']",
+    "g.loc[g.Label == 'Bank_Switch_Mode', 'Value'] = 'MIDI only'",
+    "s = d['BankSwitch_Settings'].astype(object)",
+    "s = s[(s.Switch == 'Up') & (s.Press == 'Short')].copy()",
+    "s['Momentary_Hold'] = 'Y'",
+    "s[['A_CommandType', 'A_Channel_(PC/CC/Note/PB)', 'A_Number_(PC/CC/Note)', 'A_OnValue_(CC/PB)', 'A_OffValue_(CC)', 'A_Toggle_(CC/PB/Note)']] = ['CC', '1', '20', '127', '0', 'N']",
+    "s[['B_CommandType', 'B_Duration_(Note/PB)']] = ['Wait', '500']",
+    "s[['C_CommandType', 'C_Channel_(PC/CC/Note/PB)', 'C_Number_(PC/CC/Note)', 'C_Velocity_(Note)', 'C_Toggle_(CC/PB/Note)']] = ['Note', '1', '60', '100', 'N']",
+    "d['BankSwitch_Settings'] = s",
+  ].join("\n"))));
+  sim.run(10000);
+  const seen = watch(sim);
+  const usb = () => seen.splice(0).filter((m) => m.startsWith("USB")).map((m) => m.slice(4));
+  tap(sim, 9);
+  sim.run(1000);
+  assert.deepEqual(usb(), ["b0 14 7f", "90 3c 64", "b0 14 00", "80 3c 00"]);
+  sim.footswitch(9, true);
+  sim.run(1500);
+  assert.deepEqual(usb(), ["b0 14 7f", "90 3c 64"]);
+  sim.footswitch(9, false);
+  sim.run(100);
+  assert.deepEqual(usb(), ["b0 14 00", "80 3c 00"]);
+});
+
 test("the AbleSet, MultiTracks Playback, Camelot Pro and Logic Live Loops templates send what the manual says", async () => {
   const open = async (file) => {
     const sim = simWithDemo(await flashWith(packDemo(`d = read_config_csv('templates/${file}')`)));

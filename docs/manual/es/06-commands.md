@@ -596,7 +596,7 @@ Así, un botón cuenta con `Add 1` y un máximo de 3, y otro envía el `PC` 10, 
 
 **El banco como valor.** Con `Bank` en `Number` (**Value** en el configurador), un `Use` pone el número del banco en el que está el comando, de 0 a 31, en vez de un valor guardado; con `Setlist`, el puesto de la canción en el setlist, contado desde 1. Así, una sola lista, `Value Bank, Use` encima de un `PC`, carga el programa 5 en el banco 5 y el 6 en el banco 6, y [se copia tal cual a todos los bancos](04-banks.md#la-misma-lista-en-muchos-bancos). `OnValue` lo desplaza: 10 envía el programa 15 en el banco 5, y −1 con `Setlist` envía el programa 0 en la primera canción.
 
-- `Setlist` es el puesto en el setlist que se está siguiendo: 0 si la pedalera no sigue ninguno o si el banco no está en él. Un banco que está dos veces cuenta en su primer puesto.
+- `Setlist` es el puesto en el setlist que se está siguiendo: 0 si la pedalera no sigue ninguno o si el banco no está en él. Un banco que está dos veces cuenta en el puesto en el que está la pedalera (antes del firmware 1.68, en el primero).
 - En una lista de una [página](04-banks.md#segunda-página), `Bank` es el número de la propia página y `Setlist`, el puesto del banco desde el que se abrió.
 - Una nota mantenida mientras cambia el banco se suelta en el mismo número con el que sonó.
 - La suma se queda entre 0 y 127, y solo un `Use` admite `Bank` y `Setlist`.

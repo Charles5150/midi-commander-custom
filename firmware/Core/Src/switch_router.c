@@ -39,6 +39,7 @@ uint8_t sw_button_is_toggle(uint8_t bank, uint8_t sw);
 static bool switch_down(GPIO_TypeDef *port, uint16_t pin);
 
 // Command lists and the pauses inside them, see run_cmd_list further down
+#define PENDING_OWNER_BANK_SW	(0x40)	// a bank switch's momentary list, Down's and then Up's
 #define PENDING_OWNER_NONE	(0xFF)	// a list with no button to release
 #define PENDING_OWNER_COMBO	(MIDI_NUM_SWITCHES)	// the list of a combination of two
 #define LIST_SKIP_BANK		(0x01)	// bank change commands are ignored in this list
@@ -997,6 +998,7 @@ static uint8_t home_bank(void){
  */
 static uint8_t preview_bank = 0xFF;
 static uint32_t preview_tick = 0;
+static uint8_t preview_from;		// the place in the setlist it began at
 static uint8_t preview_held = 0;	// buttons whose press confirmed, until let go
 
 static uint32_t bank_preview_ms(void){
@@ -1175,6 +1177,7 @@ void sw_request_list(uint8_t bank, uint8_t which, bool on){
  * remembers through power off (state_store.c) until the configuration changes.
  */
 static uint8_t setlist_active;
+static uint8_t setlist_at;	// the place in it last stepped to, see setlist_find
 static bool setlist_notice;	// show which, once the bank change is through
 
 static const uint8_t *setlist_banks(uint8_t which){
@@ -1220,31 +1223,36 @@ static void setlist_select(uint8_t which){
 		return;
 	}
 	setlist_active = which;
+	setlist_at = 0;
 	pending_bank = l[0];
 	setlist_notice = true;
 	state_store_mark_dirty();
 }
 
+// Where a bank is in the setlist, -1 for nowhere: the place the pedal is at
+// when it is that bank's, as a song can be played twice, or the first
+static int16_t setlist_find(const uint8_t *l, uint8_t n, uint8_t bank){
+	if(setlist_at < n && l[setlist_at] == bank) return setlist_at;
+	for(uint8_t i=0; i<n; i++) if(l[i] == bank) return i;
+	return -1;
+}
+
 static uint8_t setlist_step(uint8_t n, uint8_t from, int16_t delta){
 	const uint8_t *l = setlist_banks(setlist_active);
-	int16_t idx = -1;
-	for(uint8_t i=0; i<n; i++){
-		if(l[i] == from){ idx = i; break; }
-	}
+	int16_t j = setlist_find(l, n, from);
 	// Off the list: Up enters at the start, Down at the end
-	if(idx < 0) return l[(delta >= 0) ? 0 : n - 1];
-	int16_t j = idx + delta;
+	if(j < 0) j = (delta >= 0) ? 0 : n - 1;
+	else j += delta;
 	while(j < 0) j += n;
 	while(j >= n) j -= n;
+	setlist_at = (uint8_t)j;
+	display_request_refresh();	// the place, when the bank is the same
 	return l[j];
 }
 
 // A bank's place in the setlist followed, counted from 1; 0 when it has none
 static uint8_t setlist_place(uint8_t bank){
-	const uint8_t *l = setlist_banks(setlist_active);
-	uint8_t n = setlist_len();
-	for(uint8_t i=0; i<n; i++) if(l[i] == bank) return i + 1;
-	return 0;
+	return (uint8_t)(setlist_find(setlist_banks(setlist_active), setlist_len(), bank) + 1);
 }
 
 /*
@@ -3639,14 +3647,19 @@ static bool bank_switch_hold(uint8_t which){
 
 static void bank_switch_hold_down(uint8_t which){
 	uint8_t list = (uint8_t)(which * 2);
+	pending_flush_owner(PENDING_OWNER_BANK_SW + which);
 	bank_switch_flipped(list);
-	run_cmd_list(bank_switch_rom(list, 0, 0), 0, 0, bank_switch_toggle[list], PENDING_OWNER_NONE, LIST_SKIP_BANK, true);
+	run_cmd_list(bank_switch_rom(list, 0, 0), 0, 0, bank_switch_toggle[list], PENDING_OWNER_BANK_SW + which, LIST_SKIP_BANK, true);
 }
 
 static void bank_switch_hold_up(uint8_t which, bool held){
 	uint8_t list = (uint8_t)(which * 2);
+	bool back = held && bank_list_has_toggle(list);
+	if(back) pending_flush_owner(PENDING_OWNER_BANK_SW + which);
+	// Still at a Wait: let go once the rest has gone out, as a button is
+	if(pending_defer_release(PENDING_OWNER_BANK_SW + which, 0)) return;
 	run_list_up(bank_switch_rom(list, 0, 0), 0, bank_switch_toggle[list], LIST_SKIP_BANK);
-	if(held && bank_list_has_toggle(list)) fire_bank_switch_cmds(which, false);	// back as it was
+	if(back) fire_bank_switch_cmds(which, false);	// back as it was
 }
 
 static void bank_switch_goto(uint8_t target, bool as_page){
@@ -3672,6 +3685,7 @@ static void bank_switch_press(uint8_t which, int16_t delta, bool long_press){
 		return;
 	}
 	uint8_t from = (preview_bank < MIDI_NUM_BANKS) ? preview_bank : current;
+	if(from != preview_bank) preview_from = setlist_at;
 	uint8_t to = bank_step_from(from, delta);
 	if(to == current){
 		preview_end();	// back where you are: nothing to confirm
@@ -3716,7 +3730,10 @@ static void preview_switches(uint32_t now){
 		latency_end();
 	}
 	uint32_t wait = (preview_bank & PREVIEW_DIRECT) ? DIRECT_WAIT_MS : bank_preview_ms();
-	if(preview_bank != 0xFF && (now - preview_tick) >= wait) preview_end();
+	if(preview_bank != 0xFF && (now - preview_tick) >= wait){
+		if(preview_bank < MIDI_NUM_BANKS) setlist_at = preview_from;
+		preview_end();
+	}
 }
 
 static void handle_bank_switch(bank_press_t *bp, GPIO_TypeDef *port, uint16_t pin,
@@ -3855,6 +3872,7 @@ static void switch_config(uint8_t target){
 	combo_held = 0xFF;
 	locked = false;		// the new one may hold no Lock to undo it
 	setlist_active = 0;	// its shows are others
+	setlist_at = 0;
 	pending_bank = 0xFF;
 	pending_page = 0xFF;
 
@@ -4755,6 +4773,8 @@ void handle_switches(void){
 		if(!n){
 			if(index < MIDI_NUM_BANKS) goto_bank(index);
 		} else if(index < n){
+			setlist_at = index;
+			display_request_refresh();
 			goto_bank(setlist_banks(setlist_active)[index]);
 		}
 	}
