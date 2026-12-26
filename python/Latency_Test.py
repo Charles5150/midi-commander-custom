@@ -15,10 +15,10 @@ active, like the stress test:
     python3 python/Latency_Test.py [--presses 60]
 
 Presses are sent over SysEx, so no foot is needed. The same presses are timed
-with the line quiet and then under load: a running clock, an LFO and a step
+with the line quiet and then under load: its own clock, an LFO and a step
 sequencer sending, and a flood of incoming MIDI, texts and screen reads that
-keep the display redrawing. Two kinds are timed: a toggle button (BLNK in
-bank 2, CC 15) and Bank Up from bank 2, which draws the next bank of the
+keep the display redrawing. Two kinds are timed: a toggle button (REVS in
+bank 2, CC 11) and Bank Up from bank 2, which draws the next bank of the
 demo's setlist and sends the bank switch's own CC and that bank's program
 change. The pedal is left on the bank it was on.
 """
@@ -58,14 +58,14 @@ def round_trip(link, count):
 
 
 def presses(link, count, flood=None):
-    """count taps of BLNK in bank 2 and count Bank Ups from it, as the pedal timed them."""
+    """count taps of REVS in bank 2 and count Bank Ups from it, as the pedal timed them."""
     button, bank = [], []
     link.ask_latency()
     for i in range(count):
         jitter = (i % 7) * 0.004
-        link.press("B", True)
+        link.press(st.TIMED_BUTTON, True)
         link.wait(0.06 + jitter, flood)
-        link.press("B", False)
+        link.press(st.TIMED_BUTTON, False)
         link.wait(0.06, flood)
         got = link.ask_latency()
         button += got["samples"] if got else []
@@ -131,6 +131,7 @@ def main():
 
         st.own_streams(link, True)
         flood = st.Flood(link, random.Random(seed))
+        flood.clock = False            # the pedal's own runs, and gives way to one coming in
         lbutton, lbank, lexpected = presses(link, args.presses, flood)
         flood.finish()
         link.wait(0.3)
