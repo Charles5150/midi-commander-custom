@@ -306,7 +306,7 @@ A tuner, a panic, a tap tempo: the things that should be under the same foot all
 Instead, set one bank aside for them with **Global buttons bank** (`Global_Bank`) in the Global tab, write those buttons there once, and in every other bank tick **Global** (`Global` `Y`) on the buttons that should follow it. On the pedal the setting is `GLOBBANK` in the [editor](10-editing-on-the-pedal.md), the bank number as the editor shows it or 0 for none.
 
 - A global button takes everything from the same button of that bank: its short, long and double press lists, its label on the display, its light mode, its exclusive group and whether it is on. So the tuner is lit in every bank at once, and switching it off in one switches it off in all of them.
-- What is written on the button in its own bank is left alone and never sent: a button cannot be global and be something of its own as well.
+- What is written on the button in its own bank is left alone and never sent: a button cannot be global and be something of its own as well. The sentences in its editor say what it takes: "Global: it is button D of bank 30. Pressed, it taps the tempo."
 - The bank set aside is an ordinary bank otherwise. You can stand on it, its own buttons work as they always did, and it is where the global buttons are edited, on the pedal or in the configurator. Its own buttons never follow anything, so nothing can go round in circles.
 - `Global_Bank` set to `Off`, which is what every configuration written before this holds, redirects nothing and every button is its own again.
 - Like the macros, it gives configuration room back rather than taking it: what it saves is the copies.

@@ -827,6 +827,57 @@ class FlashWriteErrorTest(unittest.TestCase):
         self.assertIn("byte 160", str(ctx.exception))
         self.assertEqual(pedal.writes[160], WRITE_TRIES)
 
+    def test_unplugged_in_the_middle_leaves_the_slot_incomplete_and_says_so(self):
+        import argparse
+        import contextlib
+        import io
+        import tempfile
+        from unittest import mock
+        import Backup_Slots
+        import CSV_to_Flash
+        from lib import midiDevice as md
+
+        class Unplugged(FakePedal):
+            """Goes away at a block, or as it is asked to erase; its port then
+            says nothing, as on a Mac, or fails, as elsewhere."""
+            def __init__(self, at, fails):
+                super().__init__()
+                self.at, self.fails, self.gone = at, fails, False
+
+            def send(self, data):
+                erase = data[0] == md.SYSEX_CMD_ERASE_FLASH and self.at is None
+                write = data[0] == md.SYSEX_CMD_WRITE_FLASH and ((data[1] << 7) | data[2]) * 16 == self.at
+                self.gone = self.gone or erase or write
+                if not self.gone:
+                    super().send(data)
+                elif self.fails:
+                    raise RuntimeError("the port is gone")
+
+            def read_chunk(self, *args, **kw):
+                raise md.DeviceTimeout("No response 57 from device")
+
+            def wait_for_sysex(self, rsp, timeout=2.0):
+                if self.gone:
+                    raise md.DeviceTimeout(f"No response {rsp} from device")
+                return super().wait_for_sysex(rsp, timeout)
+
+        with tempfile.TemporaryDirectory() as folder:
+            with open(DEMO_CSV, encoding="utf-8-sig") as f, \
+                    open(os.path.join(folder, "slot1.csv"), "w", encoding="utf-8") as out:
+                out.write(f.read())
+            for at, fails in ((None, False), (160, False), (160, True)):
+                for tool, run in (
+                        (CSV_to_Flash, lambda: CSV_to_Flash.main(argparse.Namespace(csv_file=DEMO_CSV, slot=None, yes=True))),
+                        (Backup_Slots, lambda: Backup_Slots.restore(argparse.Namespace(folder=folder, yes=True, keep=None)))):
+                    with self.subTest(at=at, fails=fails, tool=tool.__name__):
+                        pedal = Unplugged(at, fails)
+                        with mock.patch.object(tool, "MidiCommander", lambda: pedal), \
+                                mock.patch.object(tool, "select_slot", lambda dev, slot: (0, 0, [0])), \
+                                contextlib.redirect_stdout(io.StringIO()) as out:
+                            self.assertEqual(run(), 4)
+                        self.assertIn("in the middle of the write", out.getvalue())
+                        self.assertIn("slot is incomplete", out.getvalue())
+
     def test_csv_to_flash_reports_it(self):
         import argparse
         import contextlib

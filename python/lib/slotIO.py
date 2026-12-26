@@ -34,6 +34,11 @@ class FlashWriteError(Exception):
     """The pedal answered that it could not erase or write its flash (0.71 on)."""
 
 
+class WriteCutShort(DeviceTimeout):
+    """The pedal went away between the erase and the last block: unplugged, or
+    no longer answering. What is in the slot is part of a configuration."""
+
+
 def _quiet(*_args):
     pass
 
@@ -155,7 +160,8 @@ def _write_chunk(dev, x, chunk, log):
 
 
 def write_image(dev, config, image, log=_quiet, progress=None):
-    """Erase the selected slot and write ``image`` into it.
+    """Erase the selected slot and write ``image`` into it. Once the erase is
+    sent, a pedal that goes away raises WriteCutShort.
 
     Firmware older than 0.26 has no double press area: the configuration is
     then written on its own, marked as having none. Older than 0.90 has no
@@ -180,6 +186,15 @@ def write_image(dev, config, image, log=_quiet, progress=None):
             image[GLOBAL_SETTINGS_DOUBLE_STORED] = 0
             image = bytes(image)
 
+    try:
+        _erase_and_write(dev, image, log, progress)
+    except FlashWriteError:
+        raise
+    except Exception as e:  # noqa: BLE001 - a port that is gone fails in its own way on each system
+        raise WriteCutShort(f"the pedal went away in the middle of the write: {e}") from e
+
+
+def _erase_and_write(dev, image, log, progress):
     log("Erasing Flash Settings")
     dev.send([SYSEX_CMD_ERASE_FLASH, 0x42, 0x24])
     if dev.wait_for_sysex(SYSEX_RSP_ERASE_FLASH, timeout=5.0):

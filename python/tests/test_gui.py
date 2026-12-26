@@ -90,6 +90,20 @@ class GuiTest(unittest.TestCase):
         self.assertIn("while held, and 0 on release", app.says_label.cget("text"))
         self.assertEqual(g.kind_of("PC"), "pc")
 
+    def test_a_global_button_says_what_it_follows(self):
+        app = self.app
+        app.load_csv(CSVS[0])
+        app.tabview.set("Buttons")
+        app.bank_selector.set("13")
+        app.on_bank_change("13")
+        app.button_widgets["D"].invoke()
+        app.update()
+        self.assertEqual(app.says_label.cget("text"), "Global: it is button D of bank 30. Pressed, it taps the tempo.")
+        self.assertIn("bank 30. Held, it records a run of presses.", app.held_says_label.cget("text"))
+        app.button_global.deselect()
+        app._say_button()
+        self.assertEqual(app.says_label.cget("text"), "Pressed, it does nothing yet.")
+
     def test_the_editor_in_three_parts(self):
         # When pressed, When held, Light and label, one under the other (#208):
         # both lists on show, each with its sentence
@@ -252,9 +266,18 @@ class GuiTest(unittest.TestCase):
             there += ["Pedal", "Pads"]
             wait("listening to 3 inputs")
             self.assertEqual(app.monitor_port.cget("values"), [g.MONITOR_ALL_PORTS, "Keys", "Pedal", "Pads"])
+            app.monitor_port.set(g.MONITOR_ALL_PORTS)
+            app._monitor_filter_changed()
+            # A note is still there once the clock has run for a while
+            app._monitor_clear()
+            m, e = g.midi_monitor.mido.Message, g.midi_monitor.Entry
+            app.monitor.queue.append(e(0.0, "Keys", m("note_on", note=61)))
+            app.monitor.queue.extend(e(1.0 + i / 48, "Pads", m("clock")) for i in range(g.midi_monitor.KEEP + 10))
+            wait(f"listening to 3 inputs  \u2014  {g.midi_monitor.KEEP + 1} messages, 1 shown")
+            app._monitor_filter_changed()
+            self.assertIn("Note On 61", app.monitor_text.get("1.0", "end"))
+            app._monitor_clear()
             app._monitor_toggle()
-        app.monitor_port.set(g.MONITOR_ALL_PORTS)
-        app._monitor_filter_changed()
 
     def test_the_self_test(self):
         # The live poll's rounds, against a make believe pedal on 1.40
@@ -376,6 +399,15 @@ class GuiTest(unittest.TestCase):
         editor._remode("Value", "Set")
         v = editor.values()
         self.assertEqual((v["KeyMode_(Key)"], v["OnValue_(CC/PB)"], v["OffValue_(CC)"]), ("Set", "", "127"))
+
+    def test_a_map_entry_made_a_run_has_a_bank(self):
+        app = self.app
+        app.load_csv(CSVS[0])
+        w = app.midi_map_widgets[0]
+        self.assertEqual(w["Run_Bank"].value(), "")
+        w["Out_Type"].set("Run")
+        w["Out_Type"].cget("command")("Run")
+        self.assertEqual((w["Run_Bank"].value(), w["Run_Button"].value()), ("0", "1"))
 
     def test_a_cheat_sheet_of_what_is_edited(self):
         from unittest import mock
@@ -531,6 +563,7 @@ class GuiTest(unittest.TestCase):
                     mock.patch.object(g.messagebox, "showerror") as error:
                 app.flash_device()
             error.assert_called_once()
+            return error.call_args.args[1]
 
         def restore(code, said):
             app._pedal_holds("Active")
@@ -549,6 +582,10 @@ class GuiTest(unittest.TestCase):
             flash(3, erased + "Device stopped responding: none\n")
             self.assertIsNone(app.on_pedal)
             self.assertIsNone(app.not_on_pedal)
+            said = flash(4, erased + "ERROR: the pedal went away in the middle of the write: no answer. "
+                                     "The slot is incomplete: flash it again.\n")
+            self.assertIn("slot is incomplete", said)
+            self.assertIsNone(app.on_pedal)
 
             restore(1, "No matching MIDI device found: none\n")
             self.assertIsNotNone(app.on_pedal)
@@ -794,7 +831,7 @@ class GuiTest(unittest.TestCase):
         shown = {str(w): w.grid_info() for w in app.grid_slaves()}
         size = (app.winfo_width(), app.winfo_height())
         app.bank_selector.focus_set()
-        focus = app.focus_get()
+        focus = app.focus_lastfor()      # focus_get is None with another window in front
         probe = tk.Frame(app.tabview, width=2, height=2)
         probe.place(x=0, y=0)
         app.update()
@@ -809,7 +846,7 @@ class GuiTest(unittest.TestCase):
         # All back where it was
         self.assertEqual({str(w): w.grid_info() for w in app.grid_slaves()}, shown)
         self.assertEqual((app.winfo_width(), app.winfo_height()), size)
-        self.assertEqual(app.focus_get(), focus)
+        self.assertEqual(app.focus_lastfor(), focus)
         self.assertTrue(app.tabview.winfo_viewable())
         # And when the file cannot be filled in
         with self.assertRaises(ValueError):

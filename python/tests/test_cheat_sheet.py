@@ -105,6 +105,31 @@ class CheatSheetTest(unittest.TestCase):
         # A bank with nothing in it is left out
         self.assertNotIn("Bank 31 ", page.replace("Bank 31 S01", ""))
 
+    def test_a_global_button_is_the_one_it_follows(self):
+        # It came out blank: what is written in its own bank is never used
+        def cell(sections, bank, button):
+            page = cheat_sheet(sections)
+            block = page[page.index(f"<h3>Bank {bank} "):]
+            block = block[block.index(f'<span class="id">{button}</span>'):]
+            return re.sub("<[^>]*>", "", block[:block.index("</div>")])
+
+        sections = read_config_csv(DEMO)
+        there = cell(sections, 30, "D")
+        self.assertRegex(there, "^DTAP / REC *Press: Tap tempo *Long: Tap Action Record")
+        self.assertEqual(cell(sections, 13, "D"), there + "global, from bank 30")
+        # What it holds of its own is not said, and a combination runs the other too
+        df = sections["Button_Settings"] = sections["Button_Settings"].astype(object)
+        mine = (df["Bank_Number"].astype(str) == "13") & (df["Button_Identifier"] == "D")
+        df.loc[mine, ["Label", "A_CommandType", "A_KeyMode_(Key)"]] = ["MINE", "Bank", "Up"]
+        self.assertEqual(cell(sections, 13, "D"), there + "global, from bank 30")
+        combos = sections["Combo_Settings"] = sections["Combo_Settings"].astype(object)
+        combos.loc[combos.index[0], ["Run_Bank", "Run_Button", "Run_List"]] = ["13", "D", "Short"]
+        self.assertIn("<td>bank 13 button D TAP</td>", cheat_sheet(sections))
+        # With no bank set aside it is its own again
+        set_global(sections, "Global_Bank", "Off")
+        self.assertTrue(cell(sections, 13, "D").startswith("DMINE"))
+        self.assertNotIn("global", cell(sections, 13, "D"))
+
     def test_a_known_device_names_its_commands(self):
         page = cheat_sheet(template("HX_Stomp"))
         self.assertIn("HX Stomp: Snapshot 1", page)

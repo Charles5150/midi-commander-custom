@@ -30,7 +30,7 @@ from lib.midiDevice import (
     MidiCommander,
 )
 from lib.slotHistory import history_dir, keep
-from lib.slotIO import FlashWriteError, SlotError, pack_sections, read_image, save_csv, select_slot, write_image
+from lib.slotIO import FlashWriteError, SlotError, WriteCutShort, pack_sections, read_image, save_csv, select_slot, write_image
 
 SLOT_FILE = re.compile(r"^slot([1-9])\.csv$", re.IGNORECASE)
 
@@ -197,6 +197,9 @@ def restore(args: argparse.Namespace) -> int:
     except DeviceNotFound as e:
         print(f"No matching MIDI device found: {e}")
         return 1
+    except WriteCutShort as e:
+        print(f"ERROR: {e}. That slot is incomplete: restore it again.")
+        return 4
     except DeviceTimeout as e:
         print(f"Device stopped responding: {e}")
         return 3

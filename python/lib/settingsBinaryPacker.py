@@ -1,4 +1,4 @@
-from lib.cmdBinaryPacker import cell_text, ranged_int
+from lib.cmdBinaryPacker import cell_text, ranged_int, yes_no
 from lib.displayText import display_bytes
 from lib.flashLayout import BANK_JUMP_DISABLED, default_int
 
@@ -63,6 +63,11 @@ def _setting(df, label) -> str:
     return cell_text(df.loc[label, "Value"]) if label in df.index else ""
 
 
+def _on(df, label) -> bool:
+    """A Y/N setting, off when it is empty or missing."""
+    return yes_no(_setting(df, label), label)
+
+
 def _channel_setting(df, label, off_word) -> int:
     """A channel setting that can also be off: 0 for ``off_word`` (or empty),
     else 1-16."""
@@ -82,7 +87,7 @@ def pack_global_settings(df):
     # channels); the firmware expects the 0-15 wire value. Empty is 1.
     midi_channel = ranged_int(_setting(df, "MIDI_Channel"), 1, 16, "MIDI_Channel", 1)
     bin_list[GLOBAL_SETTINGS_CHANNEL] = midi_channel - 1
-    if "Y" in _setting(df, "RealTime_Passthrough").upper():
+    if _on(df, "RealTime_Passthrough"):
         bin_list[GLOBAL_SETTINGS_REALTIME_PASS] = 0x1
 
     # Expression Pedal CC numbers, CC 11 and CC 4 when empty or missing
@@ -91,10 +96,11 @@ def pack_global_settings(df):
 
     # Bank Up / Down LED modes: 0 Normal, 1 Reverse, 2 AlwaysOn
     def get_led_mode(val):
-        s = str(val).upper()
+        s = cell_text(val).upper()
         if "REVERSE" in s: return 1
         if "ALWAYS" in s: return 2
-        return 0
+        if s in ("", "NORMAL"): return 0
+        raise ValueError(f"Bank_Up_LED_Mode and Bank_Down_LED_Mode must be Normal, Reverse or AlwaysOn, not {val!r}")
 
     if "Bank_Up_LED_Mode" in df.index:
         bin_list[GLOBAL_SETTINGS_BANK_UP_LED] = get_led_mode(df.loc["Bank_Up_LED_Mode", "Value"])
@@ -103,7 +109,7 @@ def pack_global_settings(df):
         bin_list[GLOBAL_SETTINGS_BANK_DOWN_LED] = get_led_mode(df.loc["Bank_Down_LED_Mode", "Value"])
 
     # USB to DIN thru: forward channel/system common/foreign SysEx (Y/N)
-    if "USB_MIDI_Thru" in df.index and "Y" in str(df.loc["USB_MIDI_Thru", "Value"]).upper():
+    if _on(df, "USB_MIDI_Thru"):
         bin_list[GLOBAL_SETTINGS_USB_THRU] = USB_THRU_ON
 
     # One USB MIDI port, or three: the pedal, the DIN output and the pedal
@@ -117,11 +123,11 @@ def pack_global_settings(df):
         raise ValueError(f"USB_Ports must be 1 or 3, not {ports!r}")
 
     # Don't resend a PC the channel is already on (firmware 1.27), same byte
-    if "Skip_Same_PC" in df.index and "Y" in str(df.loc["Skip_Same_PC", "Value"]).upper():
+    if _on(df, "Skip_Same_PC"):
         bin_list[GLOBAL_SETTINGS_USB_THRU] |= PC_SKIP_SAME
 
     # Restore last bank and toggle states at power on (Y/N)
-    if "Remember_State" in df.index and "Y" in str(df.loc["Remember_State", "Value"]).upper():
+    if _on(df, "Remember_State"):
         bin_list[GLOBAL_SETTINGS_REMEMBER_STATE] = 0x1
 
     # Long press threshold in ms, stored in 10 ms units (100..2500 ms)
@@ -157,34 +163,21 @@ def pack_global_settings(df):
 
     # Let an incoming Program Change or Control Change select a bank, or with
     # Song PC / Song CC the song at that place in the setlist (firmware 1.38)
-    mode_text = str(df.loc["Bank_Change_Mode", "Value"]).strip().upper() if "Bank_Change_Mode" in df.index else "OFF"
-    mode_text = " ".join(mode_text.split())
-    if mode_text.startswith("SONG"):
-        mode = BANK_CHANGE_MODES.get(mode_text, 0)
-    else:
-        mode = BANK_CHANGE_MODES.get(mode_text[:2], 0) if mode_text[:2] in ("PC", "CC") else 0
-    bin_list[GLOBAL_SETTINGS_BANK_CHANGE_MODE] = mode
+    mode_text = " ".join((_setting(df, "Bank_Change_Mode").upper().replace("_", " ") or "OFF").split())
+    if mode_text in ("N", "NO", "NONE", "0"):
+        mode_text = "OFF"
+    if mode_text[:2] in ("PC", "CC"):
+        mode_text = mode_text[:2]
+    if mode_text not in BANK_CHANGE_MODES:
+        raise ValueError(f"Bank_Change_Mode must be Off, PC, CC, Song PC or Song CC, not {mode_text!r}")
+    bin_list[GLOBAL_SETTINGS_BANK_CHANGE_MODE] = BANK_CHANGE_MODES[mode_text]
 
-    ch_text = str(df.loc["Bank_Change_Channel", "Value"]).strip() if "Bank_Change_Channel" in df.index else "Any"
-    if ch_text.upper().startswith("A") or ch_text == "":
-        channel = 0
-    else:
-        try:
-            channel = max(0, min(16, int(float(ch_text))))
-        except ValueError:
-            channel = 0
-    bin_list[GLOBAL_SETTINGS_BANK_CHANGE_CHANNEL] = channel
+    bin_list[GLOBAL_SETTINGS_BANK_CHANGE_CHANNEL] = _channel_setting(df, "Bank_Change_Channel", "Any")
 
-    cc = 0
-    if "Bank_Change_CC" in df.index:
-        try:
-            cc = max(0, min(127, int(float(str(df.loc["Bank_Change_CC", "Value"])))))
-        except ValueError:
-            cc = 0
-    bin_list[GLOBAL_SETTINGS_BANK_CHANGE_CC] = cc
+    bin_list[GLOBAL_SETTINGS_BANK_CHANGE_CC] = ranged_int(_setting(df, "Bank_Change_CC"), 0, 127, "Bank_Change_CC", 0)
 
     # Global Bank Up/Down switch mode
-    mode_text = str(df.loc["Bank_Switch_Mode", "Value"]).strip().upper() if "Bank_Switch_Mode" in df.index else "BANK"
+    mode_text = _setting(df, "Bank_Switch_Mode").upper() or "BANK"
     mode_text = mode_text.replace(" ", "").replace("_", "")
     if mode_text == "PAGE":
         bsm = 3
@@ -194,8 +187,11 @@ def pack_global_settings(df):
         bsm = 2
     elif "MIDI" in mode_text:
         bsm = 1
-    else:
+    elif mode_text.startswith("BANK"):
         bsm = 0
+    else:
+        raise ValueError(f"Bank_Switch_Mode must be Bank, Bank+MIDI, MIDI only, Page or Page+MIDI, "
+                         f"not {_setting(df, 'Bank_Switch_Mode')!r}")
     bin_list[GLOBAL_SETTINGS_BANK_SWITCH_MODE] = bsm
 
     name = str(df.loc["ConfigName"].Value)
@@ -214,22 +210,22 @@ def pack_global_settings(df):
     bin_list[GLOBAL_SETTINGS_SLEEP_AFTER_MIN] = max(0, min(60, sleep_min))
 
     # Bank Up/Down follow the Setlist section instead of bank numbers
-    if "Setlist_Mode" in df.index and "Y" in str(df.loc["Setlist_Mode", "Value"]).upper():
+    if _on(df, "Setlist_Mode"):
         bin_list[GLOBAL_SETTINGS_SETLIST_MODE] = 1
         # ... and the display shows the place in it and the next song
-        if "Setlist_Display" in df.index and "Y" in str(df.loc["Setlist_Display", "Value"]).upper():
+        if _on(df, "Setlist_Display"):
             bin_list[GLOBAL_SETTINGS_SETLIST_MODE] = SETLIST_SHOWN
 
     # Adopt the tempo of MIDI clock arriving over USB
-    if "Clock_Follow" in df.index and "Y" in str(df.loc["Clock_Follow", "Value"]).upper():
+    if _on(df, "Clock_Follow"):
         bin_list[GLOBAL_SETTINGS_CLOCK_FOLLOW] = 1
 
     # Incoming CC and notes over USB set the toggle buttons that send them
-    if "LED_Feedback" in df.index and "Y" in str(df.loc["LED_Feedback", "Value"]).upper():
+    if _on(df, "LED_Feedback"):
         bin_list[GLOBAL_SETTINGS_LED_FEEDBACK] |= LED_FEEDBACK_HOST
 
     # What a toggle sends sets the other toggles sending the same, in the same byte
-    if "Link_Toggles" in df.index and "Y" in str(df.loc["Link_Toggles", "Value"]).upper():
+    if _on(df, "Link_Toggles"):
         bin_list[GLOBAL_SETTINGS_LED_FEEDBACK] |= LED_FEEDBACK_LINK
 
     # Bar and beat on the display while a clock runs, in bars of this many
@@ -284,14 +280,13 @@ def pack_global_settings(df):
 
     # Editing on the pedal: locked, the two bank switches held together no
     # longer open the editor, so nothing can be changed by accident on stage.
-    lock = str(df.loc["Edit_Lock", "Value"]).strip() if "Edit_Lock" in df.index else "N"
-    bin_list[GLOBAL_SETTINGS_EDIT_LOCK] = 1 if lock.upper().startswith("Y") else 0
+    bin_list[GLOBAL_SETTINGS_EDIT_LOCK] = 1 if _on(df, "Edit_Lock") else 0
 
     # Two way: the pedal asks a Kemper, or a GT-1000, to report itself and
     # follows what comes back, the rig or the patch on the display and the
     # effects on the LEDs. One unit at a time: they share the byte.
-    kemper = _setting(df, "Kemper_Mode").upper().startswith("Y")
-    gt1000 = _setting(df, "GT1000_Mode").upper().startswith("Y")
+    kemper = _on(df, "Kemper_Mode")
+    gt1000 = _on(df, "GT1000_Mode")
     if kemper and gt1000:
         raise ValueError("Kemper_Mode and GT1000_Mode cannot both be Y: the pedal talks to one of them")
     bin_list[GLOBAL_SETTINGS_KEMPER_MODE] = TWO_WAY_KEMPER if kemper else TWO_WAY_GT1000 if gt1000 else 0
@@ -331,8 +326,7 @@ def pack_global_settings(df):
         raise ValueError(f"Boot_Banner must be Off, Slow, Normal or Fast, not {banner!r}")
     bin_list[GLOBAL_SETTINGS_BANNER] = BANNER_SPEEDS[banner.upper()]
     # Its byte also says whether the gig view is on from power on (1.32)
-    gig = str(df.loc["Gig_View", "Value"]).strip() if "Gig_View" in df.index else "N"
-    if gig.upper().startswith("Y"):
+    if _on(df, "Gig_View"):
         bin_list[GLOBAL_SETTINGS_BANNER] |= GIG_VIEW_ON
     # And what the display shows of MIDI: a mark as it comes in, the last message
     monitor = str(df.loc["MIDI_Monitor", "Value"]).strip() if "MIDI_Monitor" in df.index else "Off"
@@ -342,8 +336,7 @@ def pack_global_settings(df):
         raise ValueError(f"MIDI_Monitor must be Off, Mark, In or All, not {monitor!r}")
     bin_list[GLOBAL_SETTINGS_BANNER] |= MIDI_MONITORS[monitor.upper()] << MIDI_MONITOR_SHIFT
     # And whether the press that wakes the pedal from sleep only wakes it
-    silent = str(df.loc["Silent_Wake", "Value"]).strip() if "Silent_Wake" in df.index else "N"
-    if silent.upper().startswith("Y"):
+    if _on(df, "Silent_Wake"):
         bin_list[GLOBAL_SETTINGS_BANNER] |= SILENT_WAKE
 
     # Bank preview: Bank Up / Down only show the bank there, and one of the

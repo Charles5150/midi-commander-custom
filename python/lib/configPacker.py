@@ -355,10 +355,10 @@ def pack_combos(df) -> bytes:
         except ValueError:
             bank = -1
         if not 0 <= bank < NUM_BANKS:
-            raise ValueError(f"Combination {switches}: Run_Bank must be a bank 0-31, not {row.get('Run_Bank')!r}")
+            raise ValueError(f"Combination {switches}: Run_Bank must be a bank 0-31, not {_cell(row.get('Run_Bank'))!r}")
         button = _cell(row.get("Run_Button")).upper()
         if button not in BUTTON_IDS:
-            raise ValueError(f"Combination {switches}: Run_Button must be one of {', '.join(BUTTON_IDS)}, not {row.get('Run_Button')!r}")
+            raise ValueError(f"Combination {switches}: Run_Button must be one of {', '.join(BUTTON_IDS)}, not {_cell(row.get('Run_Button'))!r}")
         list_text = _cell(row.get("Run_List")) or cbp.MACRO_LISTS[0]
         lists = {m.upper(): i for i, m in enumerate(cbp.MACRO_LISTS)}
         if list_text.upper() not in lists:
@@ -437,7 +437,7 @@ def pack_midi_map(df) -> bytes:
                     raise ValueError(f"Run_Bank must be a bank 0-{NUM_BANKS - 1}")
                 button = _cell(row.get("Run_Button")).upper()
                 if button not in BUTTON_IDS:
-                    raise ValueError(f"Run_Button must be one of {', '.join(BUTTON_IDS)}, not {row.get('Run_Button')!r}")
+                    raise ValueError(f"Run_Button must be one of {', '.join(BUTTON_IDS)}, not {_cell(row.get('Run_Button'))!r}")
                 lists = {m.upper(): i for i, m in enumerate(cbp.MACRO_LISTS)}
                 list_text = (_cell(row.get("Run_List")) or cbp.MACRO_LISTS[0]).upper()
                 if list_text not in lists:
@@ -453,7 +453,7 @@ def pack_midi_map(df) -> bytes:
                 out_min = _map_number(lo_text or hi_text, "Out_Min", 0xFF)
                 out_max = _map_number(hi_text or lo_text, "Out_Max", 0xFF)
                 entry += [out_channel, out_number, out_min, out_max]
-            keep = 1 if _cell(row.get("Keep")).upper().startswith("Y") else 0
+            keep = 1 if cbp.yes_no(_cell(row.get("Keep")), "Keep") else 0
             entry += [keep, 0xFF]
         out[(n - 1) * MIDI_MAP_STRIDE : n * MIDI_MAP_STRIDE] = bytes(entry)
     return bytes(out)
@@ -746,7 +746,8 @@ def expression_send_on_bank(df) -> int:
     if df is not None:
         for _, row in df.iterrows():
             pedal = _pedal(row)
-            if pedal in ("1", "2") and str(row.get("Send_On_Bank", "")).strip().upper().startswith("Y"):
+            if pedal in ("1", "2") and cbp.yes_no(
+                    cbp.cell_text(row.get("Send_On_Bank")), f"Expression pedal {pedal}: Send_On_Bank"):
                 bits |= sbp.EXP_SEND_ON_BANK << (int(pedal) - 1)
     return bits
 
@@ -875,11 +876,14 @@ def pack_expression_settings(df) -> bytes:
         lo = max(0, min(4095, _to_int(get("Min_ADC"), 80)))
         hi = max(0, min(4095, _to_int(get("Max_ADC"), 3900)))
         # Linear, Log or Logarithmic, Exp or Exponential
-        c = str(get("Curve")).strip().upper()
+        c = cbp.cell_text(get("Curve")).upper()
+        if not c.startswith(("LIN", "LOG", "EXP")) and c != "":
+            raise ValueError(f"Expression pedal {i + 1}: Curve must be Linear, Log or Exp, not {get('Curve')!r}")
         curve = EXP_CURVES["LOG"] if c.startswith("LOG") else EXP_CURVES["EXP"] if c.startswith("EXP") else EXP_CURVES["LINEAR"]
-        invert = 1 if str(get("Invert")).strip().upper().startswith("Y") else 0
-        ch_text = str(get("Channel")).strip()
-        channel = 0 if ch_text.upper().startswith("G") or ch_text == "" else max(0, min(16, _to_int(ch_text, 0)))
+        invert = 1 if cbp.yes_no(cbp.cell_text(get("Invert")), f"Expression pedal {i + 1}: Invert") else 0
+        ch_text = cbp.cell_text(get("Channel"))
+        channel = 0 if ch_text.upper().startswith("G") or ch_text in ("", "0") else cbp.ranged_int(
+            ch_text, 1, 16, f"Expression pedal {i + 1}: Channel, when not Global,")
 
         # Switch behaviour: a button per direction (0xFF when unused) and levels
         def button(key):
@@ -1200,7 +1204,7 @@ def pack_config(sections: dict, has_double=None) -> bytes:
                                          cbp.reset_on_bank_value(row.get("Reset_On_Bank", "")),
                                          cbp.instant_press_value(row.get("Instant_Press", "")),
                                          cbp.reload_when_lit_value(row.get("Reload_When_Lit", "")),
-                                         cbp._yes_no(row.get("Off_After_Hold"), "Off_After_Hold"))
+                                         cbp.yes_no(row.get("Off_After_Hold"), "Off_After_Hold"))
     out += cbp.pack_button_led_modes(light_modes, groups, holds, flashes, globals_)
     out += list(labels)
 
