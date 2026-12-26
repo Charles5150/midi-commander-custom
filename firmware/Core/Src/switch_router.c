@@ -3881,7 +3881,17 @@ void sw_trigger_button(uint8_t sw){
 	// A quick tap: the down list, then the up list, exactly like a foot press
 	bool saved = exact_press;
 	exact_press = true;
+	// The foot may be holding this switch since another bank: its release, and
+	// what it repeats, are still that press's
+	sw_t *s = &a_sw_obj[sw];
+	uint8_t bank = s->press_bank, first = s->repeat_first;
+	uint8_t *list = s->repeat_list;
+	bool reloaded = s->reloaded;
 	fire_short_tap(sw);
+	s->press_bank = bank;
+	s->repeat_list = list;
+	s->repeat_first = first;
+	s->reloaded = reloaded;
 	exact_press = saved;
 }
 
