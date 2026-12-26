@@ -48,10 +48,12 @@ def help_for_system(problem):
     if problem == "tk":
         if system == "Darwin":
             return (f"This Python has no Tk, which the configurator's window needs. With Homebrew: "
-                    f"brew install python-tk@{version}. Or install Python from python.org, which has it.")
+                    f"brew install python-tk@{version}. Or install Python from python.org, which has it, "
+                    f"delete the .venv folder and run this again.")
         if system == "Linux":
             return "This Python has no Tk. On Debian or Ubuntu: sudo apt install python3-tk"
-        return "This Python has no Tk. Install Python from python.org and tick tcl/tk in the installer."
+        return "This Python has no Tk. Install Python from python.org, ticking tcl/tk in the installer, " \
+               "delete the .venv folder and run this again."
     if problem == "venv":
         if system == "Linux":
             return f"On Debian or Ubuntu: sudo apt install python{version}-venv  (or python3-venv)"
@@ -78,12 +80,25 @@ def fail(text):
     sys.exit(1)
 
 
+def runs(*args):
+    """Whether the environment's Python runs with these arguments."""
+    try:
+        return subprocess.run([str(venv_python()), *args], capture_output=True).returncode == 0
+    except OSError:
+        return False
+
+
 def make_venv():
-    if venv_python().exists():
+    if runs("-c", ""):
         return
+    # One is there but its Python is gone: updated, or uninstalled. Nothing in
+    # it runs any more, so it is made again from scratch
+    gone = (VENV / "pyvenv.cfg").exists()
+    if gone:
+        say("The Python this was set up with is no longer there: setting it up again.")
     say(f"Making the Python environment in {VENV} (once) ...")
     try:
-        venv.create(VENV, with_pip=True)
+        venv.create(VENV, with_pip=True, clear=gone)
     except Exception as e:           # Debian's python3 without ensurepip, a folder we cannot write
         fail(f"Could not make it: {e}\n{help_for_system('venv')}")
     if not venv_python().exists():
@@ -95,6 +110,9 @@ def install():
     if STAMP.exists() and STAMP.read_text().strip() == digest:
         return
     say("Installing what the tools need (once, a minute or two) ...")
+    if not runs("-c", "import pip"):
+        # Making the environment was cut short, before pip was in it
+        subprocess.call([str(venv_python()), "-m", "ensurepip", "--upgrade"])
     cmd = [str(venv_python()), "-m", "pip", "install", "--disable-pip-version-check", "-r", str(REQUIREMENTS)]
     if subprocess.call(cmd) != 0:
         fail("Installing failed; the messages above say what.\n" + help_for_system("pip"))
