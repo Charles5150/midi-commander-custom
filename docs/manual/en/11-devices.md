@@ -179,7 +179,7 @@ Under **Global Settings > MIDI/Tempo**, set the MIDI Channel to 1 and Tx/Rx MIDI
 
 Bank Up / Down step through the presets, and a long press jumps ten. The scene buttons are an exclusive group, so the LED and the display show the scene last picked; pressing the lit one again darkens it without sending anything. The footswitch buttons act as if you stepped on the Quad Cortex's own, so they switch whatever is assigned to it in the mode it is in, and the expression pedals move its Expression Pedal 1 and 2. Button 4 of the looper bank opens the Looper X view on one press and closes it on the next; One Shot, Half Speed and Reverse light while they are on, counted from when the looper was opened.
 
-The Quad Cortex has a fixed MIDI map, so it needs no assignments: under **Settings > Device > MIDI**, set its MIDI Channel to 1, or OMNI. The template sends, from the Quad Cortex manual (CorOS 4.1.1):
+The Quad Cortex has a fixed MIDI map, so it needs no assignments: under **Settings > Device > MIDI**, set its MIDI Channel to 1, or OMNI. The template sends, from the Quad Cortex manual (CorOS 4.2.0):
 
 | Function | CC | Values |
 |---|---|---|
@@ -189,7 +189,7 @@ The Quad Cortex has a fixed MIDI map, so it needs no assignments: under **Settin
 | Scene | 43 | 0–5, scenes A–F |
 | Tap Tempo | 44 | 127, on the press only |
 | Tuner | 45 | 127 opens, 0 closes |
-| Looper X view | 48 | 0 opens, 127 closes |
+| Looper X view | 48 | 127 opens, 0 closes |
 | Looper X One Shot, Half Speed, Reverse | 50, 51, 55 | 127, each one a switch |
 | Looper X Record / Overdub, Play / Stop, Undo / Redo | 53, 54, 56 | 127, on the press only |
 
@@ -442,6 +442,7 @@ The Bank Select's values are the other way round from what one would think, 1 fo
 | A B C D, 1 2 3 4 | Presets P01–P08, as CC 1 with the preset's number. They are a group, so the lit one is the preset you are on, and pressing it lit loads it again |
 | Long press | The button's module on or off, CC 44–51 at 127 and 0: FX1, DRV, AMP and IR on A–D, EQ, FX2, DLY and RVB on 1–4 |
 | A and B together | The tuner, CC 58 |
+| Expression pedals | 1 is the Smart Box's expression, CC 11, which the Pocket Master's MIDI list does not have; 2 is the preset volume, CC 7, from 0 to 100 |
 
 Contributed by geppo1988, from his fork's device maps; not tried here, as there is no Sonicake at hand. To put it in a bank of your own configuration, save bank 0 as a [song](04-banks.md#songs-a-bank-in-a-file-of-its-own) and load it there.
 
@@ -538,18 +539,18 @@ Tap tempo and the looper are only for the GX's own switches: no ASSIGN target re
 
 ## Universal Audio UAFX template
 
-**`python/templates/UAFX.csv`** is for the UAFX pedals with two footswitches, the amps (Dream '65, Ruby '63, Lion '68, Woodrow '55, Enigmatic '82, Anti 1992, Knuckles '92, OX Stomp) and Golden, Starlight, Astra, Galaxy '74, Del-Verb and Max, which take MIDI over USB since UAFX 2.0. A UAFX pedal is a USB device, as this pedal is, so a USB MIDI host box goes between them. MIDI is off on the UAFX until its channel is set in the **UAFX Control** app: set it to 1.
+**`python/templates/UAFX.csv`** is for the UAFX pedals with two footswitches, the amps (Dream '65, Ruby '63, Lion '68, Woodrow '55, Enigmatic '82, Anti 1992, Knuckles '92, OX Stomp) and Golden, Starlight, Astra, Galaxy '74, Del-Verb and Max, which take MIDI over USB since UAFX 2.0. A UAFX pedal is a USB device, as this pedal is, so a USB MIDI host box goes between them. MIDI is off on the UAFX until its channels are set in the **UAFX Control** app, one for **MIDI Program Change** and another for **MIDI CC**: set both to 1. A Program Change loads whatever preset the app has in that slot, so give each preset you want its slot there too (**•••** next to the preset, **Assign to PC Slot**).
 
 | Banks | Buttons |
 |---|---|
-| 0–29, `P001`–`P117` | 1 2 3 4 load presets 1–120 of the pedal, Program Changes 0–119, an exclusive group. A and B are the left and right footswitches, D bypasses the pedal |
+| 0–29, `P001`–`P117` | 1 2 3 4 load the presets in the first 120 Program Change slots, Program Changes 0–119, an exclusive group. A and B are the left and right footswitches, D bypasses the pedal |
 
 | Function | CC | Values |
 |---|---|---|
 | Left, right footswitch | 12, 13 | 1 as the button goes down, 0 as it comes up, as a foot on the pedal would |
 | Bypass | 19 | 0 bypasses, lit; 1 turns the pedal on again |
 
-These are the CCs the UAFX pedals share; Universal Audio still calls their CC control a beta, and firmware 2.0.2 fixed how bypass, Program Change and CC go together, so update the pedal first. The knobs have CCs too, but each pedal its own, so the expression pedals send nothing here (`Speed`): point one at a knob's CC in the configurator, or pick the pedal under **More devices** in the **Device** menu for its whole map. Max, Galaxy '74 and Del-Verb have no presets, so on those only A, B and D do anything. Tried on the pedal and the simulated pedal: every button sends what the tables say. Not yet tried with a UAFX pedal.
+These are the CCs the UAFX pedals share; Universal Audio still calls their CC control a beta, and firmware 2.0.2 fixed how bypass, Program Change and CC go together, so update the pedal first. The knobs have CCs too, but each pedal its own, so the expression pedals send nothing here (`Speed`): point one at a knob's CC in the configurator, or pick the pedal under **More devices** in the **Device** menu for its whole map. **Store preset**, in the same menu, is the pedal's STORE switch, held while your foot is down: keep the button down until the preset's LED blinks fast. Max, Galaxy '74 and Del-Verb have no presets, so on those only A, B and D do anything. Tried on the pedal and the simulated pedal: every button sends what the tables say. Not yet tried with a UAFX pedal.
 
 ## Ten momentary switches
 
@@ -590,7 +591,7 @@ It only reads the concert. A patch without a Program Change, on a Bank Select or
 
 ### Gig Performer
 
-**`python/templates/Gig_Performer.csv`**. Gig Performer gives each rackspace a Program Change out of the box, from 0 in their order.
+**`python/templates/Gig_Performer.csv`**. Gig Performer gives each rackspace a Program Change out of the box, from 0 in their order. In the Setlist view a Program Change picks a song part instead, so there each bank calls the part that has its number; and sorting the rackspaces renumbers them, unless you give their variations a fixed number (double click on the variation).
 
 | Banks | Buttons |
 |---|---|
