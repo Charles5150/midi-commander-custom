@@ -96,7 +96,7 @@ Most commands have an "on" and an "off": a CC's `OnValue` and `OffValue`, a note
 | `Toggle` | `Duration` | What happens |
 |---|---|---|
 | N | 0 | On when pressed, off when released: momentary. |
-| N | more than 0 | On when pressed, off automatically after the duration, even if still held. Notes, pitch bend and keys only; a CC ignores the duration. |
+| N | more than 0 | On when pressed, off automatically after the duration, even if still held. Pressed again before that, the duration starts again (firmware 1.68). Notes, pitch bend and keys only; a CC ignores the duration. |
 | Y | | The first press sends on, the next sends off, and so on. |
 
 Toggle state is kept per button and per bank, and drives the LED and the display cell.

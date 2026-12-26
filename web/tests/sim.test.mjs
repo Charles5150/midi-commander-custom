@@ -3255,6 +3255,57 @@ test("Media clicks the mouse: a press clicks, Toggle holds the button for a drag
   assert.deepEqual(seen, ["keys 02 cd 00", "keys 02 00 00"], "the media keys as before");
 });
 
+// Bank HOME's buttons, one command after another: { column: value }
+const homeLists = (lists) => packDemo([
+  "import json",
+  "b = d['Button_Settings'] = d['Button_Settings'].astype(object)",
+  "for s in ('LongPress_Settings', 'DoublePress_Settings', 'Combo_Settings'): d[s] = d[s].iloc[0:0]",
+  `for sw, cmds in json.loads(${JSON.stringify(JSON.stringify(lists))}).items():`,
+  "    r = (b.Bank_Number.astype(str) == '0') & (b.Button_Identifier.astype(str) == sw)",
+  "    b.loc[r, [c for c in b.columns if c[1:2] == '_' and c[0] in 'ABCDEFGHIJ']] = ''",
+  "    for k, cmd in zip('ABCDEFGHIJ', cmds):",
+  "        for c, v in cmd.items(): b.loc[r, next(x for x in b.columns if x.startswith(k + '_' + c))] = v",
+].join("\n"));
+
+test("a Key Down with no Duration stays pressed when the foot rises, and one Up lets go of one Down (before 1.68, both let go again)", async () => {
+  const key = (mode, mods, name) => ({ CommandType: "Key", KeyMode: mode, Number: mods, OnValue: name });
+  const sim = simWithDemo(await flashWith(homeLists({
+    1: [key("Down", "2", "a")], 2: [key("Up", "2", "a")], 3: [key("Down", "2", "")], 4: [key("Normal", "0", "b")],
+  })));
+  sim.run(10000);
+  const seen = watch(sim);
+  const keys = (mods, code) => `keys 01 ${hex([mods, 0, code, 0, 0, 0, 0, 0])}`;
+  const press = (id) => { tap(sim, id); sim.run(300); return seen.splice(0); };
+  assert.deepEqual(press(0), [keys(2, 4)], "Shift+A, still down");
+  assert.deepEqual(press(2), [keys(2, 4)], "Shift, held twice");
+  assert.deepEqual(press(1), [keys(2, 0)], "A let go, and one of the two Shifts");
+  assert.deepEqual(press(3), [keys(2, 5), keys(2, 0)], "Shift+B, a tap as ever");
+});
+
+test("a note with a Duration: numbered by a Use it lets go of its own number, and played again it lasts its whole time (before 1.68, a note stayed on)", async () => {
+  const note = { CommandType: "Note", Channel: "1", Number: "60", Velocity: "100", Duration: "120", Toggle: "N" };
+  const sim = simWithDemo(await flashWith(homeLists({
+    1: [{ CommandType: "Value", KeyMode: "Add", Number: "1", OnValue: "5" }, { CommandType: "Value", KeyMode: "Use", Number: "1" }, note],
+    2: [note],
+  })));
+  sim.run(10000);
+  const seen = watch(sim);
+  const usb = () => seen.splice(0).filter((m) => m.startsWith("USB")).map((m) => m.slice(4));
+  tap(sim, 0);
+  sim.run(200);
+  tap(sim, 0);
+  sim.run(1000);
+  assert.deepEqual(usb(), ["90 05 64", "90 0a 64", "80 05 00", "80 0a 00"]);
+
+  tap(sim, 1);
+  sim.run(300);
+  tap(sim, 1);
+  sim.run(350);                             // past the end of the first one
+  assert.deepEqual(usb(), ["90 3c 64", "90 3c 64"], "still sounding");
+  sim.run(300);
+  assert.deepEqual(usb(), ["80 3c 00", "80 3c 00"]);
+});
+
 test("the Mackie Control template: a button pressed and let go as on the surface, its LED following the DAW", async () => {
   const sim = simWithDemo(await flashWith(packDemo("d = read_config_csv('templates/Mackie_Control.csv')")));
   const seen = watch(sim);

@@ -331,7 +331,7 @@ These go to the computer over USB as a keyboard would, not as MIDI, so they work
 |---|---|
 | `OnValue` | The key: a single character (`a`, `7`) or one of `enter`, `esc`, `tab`, `space`, `backspace`, `minus`, `equal`, `leftbr`, `rightbr`, `backslash`, `semicolon`, `quote`, `grave`, `comma`, `dot`, `slash`, `f1`–`f12`, the arrows `up`, `down`, `left`, `right`, and `home`, `end`, `pageup`, `pagedown`, `delete`. Empty: the modifiers alone |
 | `Number` | The modifiers, added up: 1 Ctrl, 2 Shift, 4 Alt, 8 Cmd/Win, so 3 is Ctrl+Shift |
-| `KeyMode` | `Normal` taps the key, held for `Duration` if set. `Down` presses it and leaves it pressed, `Up` releases it, both after waiting `Duration`, so one button can build a combination across several slots. The wait holds back the commands below it, like a [`Wait`](#pauses), while the rest of the pedal keeps going |
+| `KeyMode` | `Normal` taps the key, held for `Duration` if set. `Down` presses it and leaves it pressed, also when the foot rises (with no `Duration`, from firmware 1.68), `Up` releases it, both after waiting `Duration`, so one button can build a combination across several slots. The wait holds back the commands below it, like a [`Wait`](#pauses), while the rest of the pedal keeps going |
 | `Toggle` | `Y` holds the key until the next press |
 
 ### Media keys
@@ -592,7 +592,7 @@ So `Add 1` with a top of 2 counts 0, 1, 2, 0, 1… on successive presses. `KeyMo
 | `OnValue` | What to add to it, −64 to 63; empty is 0. The sum stays within 0–127 |
 | `OffValue` | Where it goes: `Number` (the default) is a `PC`'s program, a `CC`'s controller or a note; `Value` a `CC`'s `OnValue`, a note's velocity or a `SysEx` command's `VV`; `Off` a `CC`'s `OffValue` |
 
-So one button counts with `Add 1` and a top of 3, and another sends `PC` 10, 11, 12 or 13 with `Value 1, Use, 10` above a `PC`: which guitar is in hand, or which song, chooses the patch a press loads, with no chain of `If`s. A momentary note sends its note off on the same note, worked out again on the release. A `Chan` or an `If` may stand above or below the `Use`; a command moved by a `Ramp`, `LFO`, `Seq` or `Exp` `Add` keeps its own values. *Firmware 1.53 or later*; older firmware takes `Use` as `Set`, which changes the value instead.
+So one button counts with `Add 1` and a top of 3, and another sends `PC` 10, 11, 12 or 13 with `Value 1, Use, 10` above a `PC`: which guitar is in hand, or which song, chooses the patch a press loads, with no chain of `If`s. A momentary note sends its note off on the same note, worked out again on the release; one with a `Duration`, on the note it was played with (before firmware 1.68 that one could stay on). A `Chan` or an `If` may stand above or below the `Use`; a command moved by a `Ramp`, `LFO`, `Seq` or `Exp` `Add` keeps its own values. *Firmware 1.53 or later*; older firmware takes `Use` as `Set`, which changes the value instead.
 
 **The bank as a value.** With `Bank` in `Number` (**Value** in the configurator), a `Use` puts in the number of the bank the command is in, 0 to 31, instead of a stored value; with `Setlist`, the song's place in the setlist, counted from 1. So one list, `Value Bank, Use` above a `PC`, loads program 5 in bank 5 and program 6 in bank 6, and [copies as it is to every bank](04-banks.md#the-same-list-in-many-banks). `OnValue` moves it: 10 sends program 15 in bank 5, and −1 with `Setlist` sends program 0 for the first song.
 
