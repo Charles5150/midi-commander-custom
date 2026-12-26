@@ -64,7 +64,7 @@ The configurator and the command line tools are Python programs in this reposito
    - Windows: double click **Start Configurator.bat**. If Windows SmartScreen stops it, **More info** and **Run anyway**.
    - Linux: `./start-configurator.sh` in a terminal.
 
-   The first time it makes a Python environment in the `.venv` folder and installs what the tools need, a minute or two; after that it opens the configurator straight away. When something is missing it says what to install on your system. `--check` sets up and checks without opening the configurator.
+   The first time it makes a Python environment in the `.venv` folder and installs what the tools need, a minute or two; after that it opens the configurator straight away. When something is missing it says what to install on your system. If the Python it used is updated or uninstalled later, it sets itself up again. `--check` sets up and checks without opening the configurator.
 
 <details><summary>The same by hand, in a terminal</summary>
 
