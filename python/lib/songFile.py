@@ -245,7 +245,7 @@ def _same(a, b, name) -> bool:
             extras = [cbp.pack_button_led_modes([_cell(row.get("Light_Mode")) or "Normal"],
                                                 [_cell(row.get("Group"))], [_cell(row.get("Momentary_Hold"))],
                                                 [_cell(row.get("Tempo_Flash"))], [_cell(row.get("Global"))])]
-            extras += [cbp._yes_no(_cell(row.get(c)), c) for c in ("Reset_On_Bank", "Instant_Press", "Reload_When_Lit", "Off_After_Hold")]
+            extras += [cbp.yes_no(_cell(row.get(c)), c) for c in ("Reset_On_Bank", "Instant_Press", "Reload_When_Lit", "Off_After_Hold")]
         return packed, labels, _cell(row.get(LABELS.get(name, ""))), extras
     return what(a) == what(b)
 
@@ -537,8 +537,16 @@ def load_song(sections: dict, song: dict, bank):
 
     notes += _numbered(song, s)
     glob = sections.get("Global_Settings")
-    shares = glob is not None and any(_cell(r.get("Label")) == "Global_Bank" and _cell(r.get("Value")) not in ("", "Off")
-                                      for _, r in glob.iterrows())
+    shared = next((_cell(r.get("Value")) for _, r in glob.iterrows() if _cell(r.get("Label")) == "Global_Bank"), "") \
+        if glob is not None else ""
+    shares = shared not in ("", "Off")
+    if shares and _bank(shared) == t:
+        followed = {_button(r.get(BUTTON)) for _, r in sections[BUTTONS].iterrows()
+                    if _bank(r.get(BANK)) != t and _cell(r.get("Global")).upper() in ("Y", "YES", "1", "TRUE")}
+        if followed:
+            notes.append(f"bank {t} is the global buttons bank: button{'s' if len(followed) > 1 else ''} "
+                         f"{', '.join(sorted(followed))} marked Global in other banks will do what the song's "
+                         f"do{'es' if len(followed) == 1 else ''}")
     marked = [_button(r.get(BUTTON)) for _, r in song[BUTTONS].iterrows()
               if _bank(r.get(BANK)) == s and _cell(r.get("Global")).upper() in ("Y", "YES", "1", "TRUE")]
     if marked and not shares:

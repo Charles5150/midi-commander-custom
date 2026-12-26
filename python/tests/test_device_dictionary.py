@@ -138,6 +138,13 @@ class GuessTest(unittest.TestCase):
 
 
 class BridgeTest(unittest.TestCase):
+    def test_a_switch_that_is_held_is_let_go(self):
+        # The UAFX's: 1 holds the switch, 0 lets it go
+        entries = {e["name"]: e for e in dd.find("UAFX")["commands"]}
+        for name in ("Footswitch left", "Footswitch right", "Store preset"):
+            f = dd.fields(entries[name])
+            self.assertEqual((f["OnValue_(CC/PB)"], f["OffValue_(CC)"], f["Toggle_(CC/PB/Note)"]), ("1", "0", "N"), name)
+
     def test_the_page_gets_the_dictionary(self):
         devices = json.loads(bridge.devices_json())
         self.assertEqual([d["name"] for d in devices], [d["name"] for d in dd.DEVICES])
